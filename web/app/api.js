@@ -1,0 +1,41 @@
+// All calls to the backend. The only secret here is the user's own login token, kept in this browser.
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const TOKEN = "cravegenie_token";
+
+export const hasToken = () => Boolean(localStorage.getItem(TOKEN));
+export const saveToken = (token) => localStorage.setItem(TOKEN, token);
+export const forgetToken = () => localStorage.removeItem(TOKEN);
+
+// Sends a request. If it fails, throws an Error with the backend's own message.
+async function send(path, method = "GET", body) {
+  const headers = { "Content-Type": "application/json" };
+  if (hasToken()) headers.Authorization = `Bearer ${localStorage.getItem(TOKEN)}`;
+  const response = await fetch(API + path, { method, headers, body: body && JSON.stringify(body) });
+  if (!response.ok) {
+    const answer = await response.json().catch(() => ({}));
+    const error = new Error(answer.error?.message || "Please check what you entered and try again.");
+    error.status = response.status;
+    throw error;
+  }
+  return response;
+}
+
+export async function call(path, method, body) {
+  const response = await send(path, method, body);
+  return response.status === 204 ? null : response.json();
+}
+
+// Sends a chat message and calls onEvent for every event while the answer streams in.
+export async function streamChat(message, onEvent) {
+  const response = await send("/api/chat", "POST", { message });
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let waiting = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    waiting += value;
+    const events = waiting.split("\n\n");
+    waiting = events.pop(); // the last piece may be only half an event
+    for (const event of events) onEvent(JSON.parse(event.replace("data: ", "")));
+  }
+}
