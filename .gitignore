@@ -20,3 +20,6 @@ node_modules/
 .next/
 # Next.js writes this file by itself
 web/AGENTS.md
+
+# When the evals called the LLM
+evals/results/llm_calls.json
