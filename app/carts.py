@@ -27,6 +27,11 @@ def read_cart(conn, user):
             "delivery_fee": 0, "tax": 0, "total": item_total, "eta_minutes": eta}
 
 
+def lock_cart(conn, user):
+    """Make other requests for this user's cart wait until this transaction ends."""
+    return conn.execute("SELECT * FROM carts WHERE user_id = %s FOR UPDATE", (user["id"],)).fetchone()
+
+
 def view_cart(user):
     with transaction() as conn:
         return read_cart(conn, user)
@@ -44,8 +49,7 @@ def add_to_cart(user, request):
         raise ServiceError("bad_quantity", "Add at least 1", 422)
 
     with transaction() as conn:
-        # Lock this user's cart, so two requests at once cannot overwrite each other.
-        cart = conn.execute("SELECT * FROM carts WHERE user_id = %s FOR UPDATE", (user["id"],)).fetchone()
+        cart = lock_cart(conn, user)
 
         # Removing is always allowed, even if the dish is no longer safe for the user.
         if request.quantity == 0:

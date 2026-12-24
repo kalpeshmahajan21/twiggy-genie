@@ -33,3 +33,25 @@
 - An allergen we do not recognise blocks the dish. We do not guess.
 - There are only 8 tools and none removes a dish, so `add_to_cart` has a "set" mode. Setting 0 removes it.
 - One restaurant per cart, and only restaurants in the user's city.
+
+## Stage 2: 25 Dec 2026
+
+**Built:** preview, place, track, cancel, all section 12 safety tests. Also: token expiry, clearer allergen words, and a lock so tests only run on a database whose name ends in `_test`.
+
+**What broke**
+- I first picked a test restaurant I thought was in Bengaluru. It was in Pune, so the "too far" rule blocked every order. I switched to one that is really in Bengaluru.
+- The full test run on Neon was slow (over 2 minutes), because each query travels to Singapore. Test files now run side by side.
+
+**Where AI helped**
+- Claude Code wrote the 42 order tests first (all failed), then the code. In throwaway copies it then removed the expiry, ownership, single-use and lock checks one at a time. The tests caught each one.
+
+**Decided**
+- The confirmation id is tied to a fingerprint of dishes, quantities, prices, total and address. Any change needs a new preview.
+- Placing an order cancels all other open ids of that user, so an old id cannot order the same cart again later.
+- Another user's id gets the same answer as a made-up one, so it reveals nothing.
+- Above Rs 2,000 the first id is used up and a second one is issued. Exactly Rs 2,000 is not asked again.
+- Status times: ACCEPTED after 1 minute, PREPARING after 3, OUT_FOR_DELIVERY after the prep time, DELIVERED at the ETA. So cancelling is possible for 3 minutes.
+- Login tokens last 7 days. Eval tokens last until the end of 5 Feb 2027, India time.
+
+**Open**
+- Four dish names do not fit their labels (docs/label_review.csv). Waiting for my decision.

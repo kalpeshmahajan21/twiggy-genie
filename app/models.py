@@ -1,4 +1,5 @@
 """Shapes of everything that goes in and out. The MCP server will reuse these."""
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -142,3 +143,42 @@ class Cart(BaseModel):
     tax: int
     total: int
     eta_minutes: int | None
+
+
+# ---------- Orders ----------
+
+class PreviewRequest(BaseModel):
+    budget: int | None = Field(default=None, gt=0, description="Budget the user just stated. Defaults to the profile budget")
+
+
+class Preview(Cart):
+    address: str
+    budget_warning: str | None
+    confirmation_id: str
+    expires_at: datetime
+
+
+class PlaceOrder(BaseModel):
+    confirmation_id: str = Field(max_length=100, description="The id from preview_order, sent after the user says yes")
+
+
+class Order(BaseModel):
+    id: str
+    status: Literal["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]
+    restaurant_name: str
+    items: list[CartItem]
+    item_total: int
+    delivery_fee: int
+    tax: int
+    total: int
+    address: str
+    placed_at: datetime
+    eta_minutes: int
+    minutes_left: int
+
+
+class PlaceResult(BaseModel):
+    status: Literal["placed", "needs_second_confirmation"]
+    message: str
+    order: Order | None = None
+    confirmation_id: str | None = Field(default=None, description="New id to send if a second confirmation is needed")

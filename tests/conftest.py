@@ -18,14 +18,16 @@ from app.db import close_pool, transaction  # noqa: E402
 from app.main import app  # noqa: E402
 from app.seed import seed  # noqa: E402
 
-TABLES = "cart_items, carts, tokens, users, dishes, restaurants"
+TABLES = "order_items, orders, confirmations, cart_items, carts, tokens, users, dishes, restaurants"
 
 
 @pytest.fixture(scope="session", autouse=True)
 def database():
-    with transaction() as conn:
-        conn.execute(f"DROP TABLE IF EXISTS {TABLES} CASCADE")
-    seed()
+    # KEEP_TEST_TABLES=1 lets several test files run side by side after one fresh start.
+    if not os.environ.get("KEEP_TEST_TABLES"):
+        with transaction() as conn:
+            conn.execute(f"DROP TABLE IF EXISTS {TABLES} CASCADE")
+        seed()
     yield
     close_pool()
 
@@ -61,6 +63,18 @@ class User:
 
     def cart(self):
         return self.get("/api/cart").json()
+
+    def preview(self, **body):
+        return self.client.post("/api/orders/preview", json=body, headers=self.headers)
+
+    def place(self, confirmation_id):
+        return self.client.post("/api/orders", json={"confirmation_id": confirmation_id}, headers=self.headers)
+
+    def track(self, order_id):
+        return self.get(f"/api/orders/{order_id}")
+
+    def cancel(self, order_id):
+        return self.client.post(f"/api/orders/{order_id}/cancel", headers=self.headers)
 
 
 @pytest.fixture

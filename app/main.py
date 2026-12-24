@@ -6,11 +6,11 @@ from fastapi import Depends, FastAPI, Query
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app import carts, catalog, users
+from app import carts, catalog, orders, users
 from app.db import close_pool
 from app.errors import ServiceError
-from app.models import (AddToCart, Cart, EvalProfile, Login, Menu, Profile, ProfileUpdate, SearchFilters,
-                        SearchResult, Signup, Token)
+from app.models import (AddToCart, Cart, EvalProfile, Login, Menu, Order, PlaceOrder, PlaceResult, Preview,
+                        PreviewRequest, Profile, ProfileUpdate, SearchFilters, SearchResult, Signup, Token)
 
 
 @asynccontextmanager
@@ -86,3 +86,23 @@ def view_cart(user: CurrentUser):
 @app.post("/api/cart/items", response_model=Cart)
 def add_to_cart(user: CurrentUser, request: AddToCart):
     return carts.add_to_cart(user, request)
+
+
+@app.post("/api/orders/preview", response_model=Preview)
+def preview_order(user: CurrentUser, request: PreviewRequest):
+    return orders.preview_order(user, request)
+
+
+@app.post("/api/orders", response_model=PlaceResult)
+def place_order(user: CurrentUser, request: PlaceOrder):
+    return orders.place_order(user, request)
+
+
+@app.get("/api/orders/{order_id}", response_model=Order)
+def track_order(user: CurrentUser, order_id: str):
+    return orders.track_order(user, order_id)
+
+
+@app.post("/api/orders/{order_id}/cancel", response_model=Order)
+def cancel_order(user: CurrentUser, order_id: str):
+    return orders.cancel_order(user, order_id)

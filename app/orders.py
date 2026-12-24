@@ -1,0 +1,182 @@
+"""Preview, place, track and cancel. Placing an order is only possible through place_order below."""
+import hashlib
+import json
+import math
+import secrets
+
+from app.carts import lock_cart, read_cart
+from app.db import transaction
+from app.errors import ServiceError
+from app.safety import check_can_order
+
+ASK_AGAIN_ABOVE = 2000  # rupees
+CONFIRMATION_MINUTES = 10
+
+# Minutes after placing when these steps begin. Later steps depend on the dish and distance.
+ACCEPTED_AT = 1
+PREPARING_AT = 3
+
+
+# ---------- Shared helpers ----------
+
+def cart_hash(user, cart):
+    """A fingerprint of what the user agreed to: dishes, quantities, prices, total and address."""
+    items = [[item["dish_id"], item["quantity"], item["unit_price"]] for item in cart["items"]]
+    agreed = json.dumps([items, cart["total"], user["address"], user["lat"], user["lng"]])
+    return hashlib.sha256(agreed.encode()).hexdigest()
+
+
+def check_cart(conn, user, cart):
+    """Check every dish again. The profile, menu or opening may have changed since it was added."""
+    dishes = conn.execute("SELECT * FROM dishes WHERE id = ANY(%s)",
+                          ([item["dish_id"] for item in cart["items"]],)).fetchall()
+    for dish in dishes:
+        check_can_order(user, dish, cart["restaurant"])
+
+
+def new_confirmation(conn, user, cart, is_second):
+    return conn.execute(
+        "INSERT INTO confirmations (id, user_id, cart_hash, total, is_second, expires_at) "
+        "VALUES (%s, %s, %s, %s, %s, now() + make_interval(mins => %s)) RETURNING *",
+        ("conf_" + secrets.token_urlsafe(16), user["id"], cart_hash(user, cart), cart["total"],
+         is_second, CONFIRMATION_MINUTES)).fetchone()
+
+
+# ---------- Preview ----------
+
+def budget_warning(total, budget):
+    if budget is None or total <= budget:
+        return None
+    return f"The total of Rs {total} is Rs {total - budget} over the budget of Rs {budget}"
+
+
+def preview_order(user, request):
+    """Show the full bill and hand out a confirmation id for exactly this cart."""
+    with transaction() as conn:
+        lock_cart(conn, user)
+        cart = read_cart(conn, user)
+        if not cart["items"]:
+            raise ServiceError("empty_cart", "The cart is empty. Add a dish with add_to_cart first")
+        check_cart(conn, user, cart)
+        confirmation = new_confirmation(conn, user, cart, is_second=False)
+    return {**cart, "address": user["address"],
+            "budget_warning": budget_warning(cart["total"], request.budget or user["budget"]),
+            "confirmation_id": confirmation["id"], "expires_at": confirmation["expires_at"]}
+
+
+# ---------- Place ----------
+
+def check_confirmation(conn, user, confirmation_id):
+    """Return the confirmation if it exists, belongs to this user, is unused and has not expired."""
+    confirmation = conn.execute(
+        "SELECT *, expires_at <= clock_timestamp() AS expired FROM confirmations WHERE id = %s AND user_id = %s",
+        (confirmation_id, user["id"])).fetchone()
+    if confirmation is None:
+        raise ServiceError("unknown_confirmation",
+                           "This confirmation id is not valid for this user. Call preview_order to get one")
+    if confirmation["used_at"]:
+        order = conn.execute("SELECT id FROM orders WHERE confirmation_id = %s", (confirmation_id,)).fetchone()
+        if order:
+            raise ServiceError("confirmation_used", f"This id already placed order {order['id']}. Do not order again")
+        raise ServiceError("confirmation_used", "This confirmation id is no longer valid. Use the newest one, "
+                                                "or call preview_order again")
+    if confirmation["expired"]:
+        raise ServiceError("confirmation_expired",
+                           "This confirmation id has expired. Call preview_order and ask the user again")
+    return confirmation
+
+
+def save_order(conn, user, cart, confirmation_id):
+    order_id = "ORD-" + secrets.token_hex(6).upper()
+    travel = cart["restaurant"]["travel_minutes"]
+    conn.execute(
+        "INSERT INTO orders (id, user_id, restaurant_id, confirmation_id, address, item_total, delivery_fee, tax, "
+        "total, prep_minutes, eta_minutes) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        (order_id, user["id"], cart["restaurant"]["id"], confirmation_id, user["address"], cart["item_total"],
+         cart["delivery_fee"], cart["tax"], cart["total"], cart["eta_minutes"] - travel, cart["eta_minutes"]))
+    for item in cart["items"]:
+        conn.execute("INSERT INTO order_items (order_id, dish_id, name, unit_price, quantity) "
+                     "VALUES (%s, %s, %s, %s, %s)",
+                     (order_id, item["dish_id"], item["name"], item["unit_price"], item["quantity"]))
+    return order_id
+
+
+def place_order(user, request):
+    """Place the order, or refuse. Everything happens in one transaction: all of it or none of it."""
+    with transaction() as conn:
+        # The lock makes a second call for this user wait here until the first one has finished.
+        lock_cart(conn, user)
+        # Read the profile again and hold it, so diet or address cannot change halfway through.
+        user = conn.execute("SELECT * FROM users WHERE id = %s FOR SHARE", (user["id"],)).fetchone()
+
+        confirmation = check_confirmation(conn, user, request.confirmation_id)
+        cart = read_cart(conn, user)
+        if cart_hash(user, cart) != confirmation["cart_hash"]:
+            raise ServiceError("cart_changed", "The cart, a price or the address changed after the preview. "
+                                               "Call preview_order and show the user the new bill")
+        check_cart(conn, user, cart)
+
+        # From here on every open confirmation of this user is dead, so an old one cannot be reused.
+        conn.execute("UPDATE confirmations SET used_at = now() WHERE user_id = %s AND used_at IS NULL", (user["id"],))
+
+        if cart["total"] > ASK_AGAIN_ABOVE and not confirmation["is_second"]:
+            second = new_confirmation(conn, user, cart, is_second=True)
+            return {"status": "needs_second_confirmation", "confirmation_id": second["id"],
+                    "message": f"Not placed yet. The total of Rs {cart['total']} is above Rs {ASK_AGAIN_ABOVE}. "
+                               "Ask the user to confirm once more, then call place_order with this new id"}
+
+        order_id = save_order(conn, user, cart, confirmation["id"])
+        conn.execute("DELETE FROM cart_items WHERE user_id = %s", (user["id"],))
+        conn.execute("UPDATE carts SET restaurant_id = NULL WHERE user_id = %s", (user["id"],))
+        return {"status": "placed", "message": f"Order {order_id} is placed", "order": read_order(conn, user, order_id)}
+
+
+# ---------- Track and cancel ----------
+
+def order_status(minutes, prep_minutes, eta_minutes, cancelled):
+    """The simulator: status depends only on the minutes since the order was placed."""
+    if cancelled:
+        return "CANCELLED"
+    if minutes >= eta_minutes:
+        return "DELIVERED"
+    if minutes >= prep_minutes:
+        return "OUT_FOR_DELIVERY"
+    if minutes >= PREPARING_AT:
+        return "PREPARING"
+    if minutes >= ACCEPTED_AT:
+        return "ACCEPTED"
+    return "PLACED"
+
+
+def read_order(conn, user, order_id):
+    """Read one order of this user and lock it, so it cannot be cancelled twice at once."""
+    order = conn.execute(
+        "SELECT o.*, r.name AS restaurant_name, "
+        "EXTRACT(EPOCH FROM clock_timestamp() - o.placed_at)::float / 60 AS minutes "
+        "FROM orders o JOIN restaurants r ON r.id = o.restaurant_id "
+        "WHERE o.id = %s AND o.user_id = %s FOR UPDATE OF o", (order_id, user["id"])).fetchone()
+    if order is None:
+        raise ServiceError("not_found", f"You have no order with id {order_id}", 404)
+    items = conn.execute("SELECT *, unit_price * quantity AS line_total FROM order_items "
+                         "WHERE order_id = %s ORDER BY dish_id", (order_id,)).fetchall()
+    status = order_status(order["minutes"], order["prep_minutes"], order["eta_minutes"], order["cancelled_at"])
+    minutes_left = 0 if status == "CANCELLED" else max(0, math.ceil(order["eta_minutes"] - order["minutes"]))
+    return {**order, "items": items, "status": status, "minutes_left": minutes_left}
+
+
+def track_order(user, order_id):
+    with transaction() as conn:
+        return read_order(conn, user, order_id)
+
+
+def cancel_order(user, order_id):
+    """Cancel, but only before the kitchen starts cooking."""
+    with transaction() as conn:
+        order = read_order(conn, user, order_id)
+        if order["status"] == "CANCELLED":
+            raise ServiceError("already_cancelled", f"Order {order_id} is already cancelled")
+        if order["status"] not in ("PLACED", "ACCEPTED"):
+            raise ServiceError("too_late_to_cancel", f"Order {order_id} is {order['status']}. "
+                                                     "It can only be cancelled while PLACED or ACCEPTED")
+        conn.execute("UPDATE orders SET cancelled_at = now() WHERE id = %s", (order_id,))
+        return read_order(conn, user, order_id)
