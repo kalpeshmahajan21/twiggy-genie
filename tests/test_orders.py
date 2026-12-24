@@ -327,6 +327,16 @@ def test_orders_are_private(placed, make_user):
     assert alice.track(order["id"]).json()["status"] == "PLACED"
 
 
+def test_latest_order(ready, make_user):
+    user, preview = ready()
+    first = user.place(preview["confirmation_id"]).json()["order"]["id"]
+    user.add(DISH)
+    second = user.place(user.preview().json()["confirmation_id"]).json()["order"]["id"]
+    assert first != second
+    assert user.track("latest").json()["id"] == second
+    assert rejected(make_user().track("latest"), "not_found")
+
+
 def test_order_routes_need_a_token(client):
     assert client.post("/api/orders/preview", json={}).status_code == 401
     assert client.post("/api/orders", json={"confirmation_id": "x"}).status_code == 401

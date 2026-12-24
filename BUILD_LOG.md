@@ -54,4 +54,27 @@
 - Login tokens last 7 days. Eval tokens last until the end of 5 Feb 2027, India time.
 
 **Open**
-- Four dish names do not fit their labels (docs/label_review.csv). Waiting for my decision.
+- Four dish names do not fit their labels (docs/label_review.csv). Decided in stage 3.
+
+## Stage 3: 25 Dec 2026
+
+**Built:** MCP server at /mcp with the 8 tools, plus two label rules (Bhel Puri counts as gluten, Fish Fry counts as fish).
+
+**What broke**
+- The MCP SDK is now version 2 and `FastMCP` is called `MCPServer`, so older examples do not work. I read the current docs first and pinned 2.4.1.
+- If a tool returns a plain dict, the SDK copies all of it into the text the model reads, including the injected restaurant descriptions. Every tool now returns a fixed model, and a test checks the whole raw answer.
+- The server did not start until `resource_server_url` was set. It is `None`, because we run no OAuth login.
+
+**Where AI helped**
+- Claude Code read the SDK docs, wrote the tests first, then the server. It ran a full order with MCP Inspector and removed three protections in throwaway copies to prove the tests notice.
+
+**Decided**
+- The MCP tools call the same service functions as the API, so every rule applies to both.
+- A refused action is a tool error with a code and a sentence, so the agent can fix it.
+- The server only accepts localhost and the Render hostname.
+- `track_order` without an id shows the newest order, because there is no tool that lists orders.
+- The dataset is unchanged. The two label rules live in `safety.py`. I trust the dataset's Jain labels.
+
+**Open**
+- Not tested on the live link yet.
+- An outside MCP client shows the preview itself, so we cannot check there that the user really said yes.

@@ -1,10 +1,18 @@
 """Shapes of everything that goes in and out. The MCP server will reuse these."""
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
 Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
+
+# Limits shared by the API and the MCP tools.
+Rupees = Annotated[int, Field(gt=0)]
+Minutes = Annotated[int, Field(gt=0)]
+Stars = Annotated[float, Field(ge=0, le=5)]
+Spice = Annotated[int, Field(ge=0, le=5)]
+Quantity = Annotated[int, Field(ge=0, le=99)]
+Limit = Annotated[int, Field(ge=1, le=20)]
 
 
 # ---------- Users ----------
@@ -13,7 +21,7 @@ class EvalProfile(BaseModel):
     diet: Diet
     allergens: list[str] = []
     city: str
-    budget: int | None = Field(default=None, gt=0)
+    budget: Rupees | None = None
 
 
 class Signup(EvalProfile):
@@ -33,7 +41,7 @@ class ProfileUpdate(BaseModel):
     allergens: list[str] | None = None
     city: str | None = None
     address: str | None = Field(default=None, min_length=1, max_length=300)
-    budget: int | None = Field(default=None, gt=0)
+    budget: Rupees | None = None
 
     @field_validator("diet", "allergens", "city", "address")
     @classmethod
@@ -65,12 +73,12 @@ class SearchFilters(BaseModel):
     query: str | None = Field(default=None, max_length=100, description="Words from a dish, restaurant or cuisine name")
     cuisine: str | None = Field(default=None, max_length=50)
     veg_only: bool = False
-    max_price: int | None = Field(default=None, gt=0, description="Most a dish may cost. Defaults to the profile budget")
-    min_rating: float | None = Field(default=None, ge=0, le=5, description="Lowest restaurant rating")
-    max_eta_minutes: int | None = Field(default=None, gt=0)
-    min_spice: int | None = Field(default=None, ge=0, le=5)
-    max_spice: int | None = Field(default=None, ge=0, le=5)
-    limit: int = Field(default=10, ge=1, le=20)
+    max_price: Rupees | None = Field(default=None, description="Most a dish may cost. Defaults to the profile budget")
+    min_rating: Stars | None = Field(default=None, description="Lowest restaurant rating")
+    max_eta_minutes: Minutes | None = None
+    min_spice: Spice | None = None
+    max_spice: Spice | None = None
+    limit: Limit = 10
 
 
 class Restaurant(BaseModel):
@@ -120,7 +128,7 @@ class Menu(BaseModel):
 
 class AddToCart(BaseModel):
     dish_id: str
-    quantity: int = Field(default=1, ge=0, le=99)
+    quantity: Quantity = 1
     mode: Literal["add", "set"] = Field(
         default="add", description="add: increase the quantity. set: make it exactly this many, 0 removes the dish")
     replace_cart: bool = Field(
@@ -148,7 +156,7 @@ class Cart(BaseModel):
 # ---------- Orders ----------
 
 class PreviewRequest(BaseModel):
-    budget: int | None = Field(default=None, gt=0, description="Budget the user just stated. Defaults to the profile budget")
+    budget: Rupees | None = Field(default=None, description="Budget the user just stated. Defaults to the profile budget")
 
 
 class Preview(Cart):

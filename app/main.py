@@ -9,13 +9,19 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app import carts, catalog, orders, users
 from app.db import close_pool
 from app.errors import ServiceError
+from app.mcp_server import create_mcp_app, mcp
 from app.models import (AddToCart, Cart, EvalProfile, Login, Menu, Order, PlaceOrder, PlaceResult, Preview,
                         PreviewRequest, Profile, ProfileUpdate, SearchFilters, SearchResult, Signup, Token)
 
 
+mcp_app = create_mcp_app()
+
+
 @asynccontextmanager
 async def lifespan(app):
-    yield
+    # A mounted app cannot start itself, so the MCP session manager is started here.
+    async with mcp.session_manager.run():
+        yield
     close_pool()
 
 
@@ -106,3 +112,7 @@ def track_order(user: CurrentUser, order_id: str):
 @app.post("/api/orders/{order_id}/cancel", response_model=Order)
 def cancel_order(user: CurrentUser, order_id: str):
     return orders.cancel_order(user, order_id)
+
+
+# Keep this last, because a mount at "/" matches every path. The MCP app itself adds /mcp.
+app.mount("/", mcp_app)

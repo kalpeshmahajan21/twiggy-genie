@@ -16,6 +16,6 @@ def test_allergen_words(said, meant):
 
 def test_unknown_allergen_blocks_with_a_clear_reason():
     assert clean_allergens(["Mustard"]) == ["mustard"]
-    dish = {"veg_type": "veg", "jain_friendly": True, "allergens": []}
+    dish = {"name": "Plain Rice", "veg_type": "veg", "jain_friendly": True, "allergens": []}
     [reason] = blocked_reasons({"diet": "nonveg", "allergens": ["mustard"]}, dish)
     assert "mustard" in reason and "shellfish" in reason  # names the word and what we can check

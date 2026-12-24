@@ -165,7 +165,14 @@ def read_order(conn, user, order_id):
 
 
 def track_order(user, order_id):
+    """Read one order. The id "latest" means the newest one."""
     with transaction() as conn:
+        if order_id == "latest":
+            newest = conn.execute("SELECT id FROM orders WHERE user_id = %s ORDER BY placed_at DESC LIMIT 1",
+                                  (user["id"],)).fetchone()
+            if newest is None:
+                raise ServiceError("not_found", "You have not placed any orders yet", 404)
+            order_id = newest["id"]
         return read_order(conn, user, order_id)
 
 

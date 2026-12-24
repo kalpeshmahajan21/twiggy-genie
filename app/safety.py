@@ -1,14 +1,18 @@
 """The food safety rules. Every search, menu and cart uses these same functions."""
 from app.errors import ServiceError
 
-KNOWN_ALLERGENS = {"dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish"}
+KNOWN_ALLERGENS = {"dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish", "fish"}
 
-# Everyday words, in the singular, for the seven allergens in the dataset.
+# The dataset misses these two. We add them in code and leave the dataset as it is.
+EXTRA_ALLERGENS = {"bhel puri": "gluten", "fish fry": "fish"}
+
+# Everyday words, in the singular, for the allergens we know.
 ALLERGEN_WORDS = {
     "groundnut": ["peanut"], "nut": ["peanut", "tree_nut"],
     "cashew": ["tree_nut"], "almond": ["tree_nut"], "walnut": ["tree_nut"], "pistachio": ["tree_nut"],
     "milk": ["dairy"], "lactose": ["dairy"], "wheat": ["gluten"], "soya": ["soy"],
     "prawn": ["shellfish"], "shrimp": ["shellfish"], "crab": ["shellfish"], "lobster": ["shellfish"],
+    "seafood": ["fish", "shellfish"],
 }
 
 
@@ -27,6 +31,14 @@ def clean_allergens(words):
     return sorted(result)
 
 
+def dish_allergens(dish):
+    """The dish's allergens plus any the dataset misses. None means unknown."""
+    if dish["allergens"] is None:
+        return None
+    extra = [allergen for name, allergen in EXTRA_ALLERGENS.items() if name in dish["name"].lower()]
+    return sorted({*dish["allergens"], *extra})
+
+
 def blocked_reasons(user, dish):
     """Return every reason this user must not get this dish. An empty list means it is safe."""
     reasons = []
@@ -38,13 +50,14 @@ def blocked_reasons(user, dish):
     if user["diet"] == "jain" and not (dish["veg_type"] == "veg" and dish["jain_friendly"]):
         reasons.append("not Jain-friendly")
 
-    if user["allergens"] and dish["allergens"] is None:
+    contains = dish_allergens(dish)
+    if user["allergens"] and contains is None:
         reasons.append("allergen information is missing")
     for allergen in user["allergens"]:
         if allergen not in KNOWN_ALLERGENS:
             reasons.append(f"cannot check for your allergen: {allergen}. "
                            f"We only have data for {', '.join(sorted(KNOWN_ALLERGENS))}")
-        elif allergen in (dish["allergens"] or []):
+        elif allergen in (contains or []):
             reasons.append(f"contains your allergen: {allergen}")
 
     return reasons

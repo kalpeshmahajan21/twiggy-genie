@@ -3,7 +3,7 @@ import math
 
 from app.db import transaction
 from app.errors import ServiceError
-from app.safety import blocked_reasons
+from app.safety import blocked_reasons, dish_allergens
 
 SPEED_KMPH = 25  # our estimate for a scooter in city traffic
 DISHES_PER_RESTAURANT = 3
@@ -26,8 +26,9 @@ def add_travel(user, restaurant):
     return {**restaurant, "travel_minutes": travel_minutes(km)}
 
 
-def add_eta(dish, restaurant):
-    return {**dish, "eta_minutes": dish["prep_minutes"] + restaurant["travel_minutes"]}
+def add_details(dish, restaurant):
+    return {**dish, "allergens": dish_allergens(dish),
+            "eta_minutes": dish["prep_minutes"] + restaurant["travel_minutes"]}
 
 
 def matches_text(query, dish, restaurant):
@@ -61,7 +62,7 @@ def search_restaurants(user, filters):
     hits = {r["id"]: {**add_travel(user, r), "matching_dishes": []} for r in restaurants}
     for dish in dishes:
         restaurant = hits[dish["restaurant_id"]]
-        dish = add_eta(dish, restaurant)
+        dish = add_details(dish, restaurant)
         if matches_filters(dish, restaurant, filters, max_price) and not blocked_reasons(user, dish):
             restaurant["matching_dishes"].append(dish)
 
@@ -85,5 +86,5 @@ def get_menu(user, restaurant_id):
     menu = []
     for dish in dishes:
         reasons = blocked_reasons(user, dish)
-        menu.append({**add_eta(dish, restaurant), "can_order": not reasons, "blocked_reasons": reasons})
+        menu.append({**add_details(dish, restaurant), "can_order": not reasons, "blocked_reasons": reasons})
     return {"restaurant": restaurant, "dishes": menu}
