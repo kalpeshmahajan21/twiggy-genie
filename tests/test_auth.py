@@ -1,6 +1,8 @@
 import uuid
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from app.db import transaction
 from tests.conftest import error_code
 
@@ -85,6 +87,13 @@ def test_eval_token_rejects_bad_values(client):
     assert client.post("/api/eval/token", json={**good, "diet": "vegan"}).status_code == 422
     unknown_city = client.post("/api/eval/token", json={**good, "city": "Paris"})
     assert unknown_city.status_code == 422 and error_code(unknown_city) == "unknown_city"
+
+
+@pytest.mark.parametrize("said, city", [
+    ("Bangalore", "Bengaluru"), ("bombay", "Mumbai"), (" Madras ", "Chennai"), ("NEW DELHI", "Delhi"),
+])
+def test_other_city_names(make_user, said, city):
+    assert make_user(city=said).get("/api/me").json()["city"] == city
 
 
 def token_rows(client, headers):

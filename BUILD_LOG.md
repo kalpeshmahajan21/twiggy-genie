@@ -1,4 +1,4 @@
-# Build log
+# Build log: CraveGenie, the AI ordering assistant for Twiggy
 
 ## Stage 0: 25 Dec 2026
 

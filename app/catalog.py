@@ -3,7 +3,7 @@ import math
 
 from app.db import transaction
 from app.errors import ServiceError
-from app.safety import blocked_reasons, dish_allergens
+from app.safety import allergen_reasons, blocked_reasons, diet_reasons, dish_allergens
 
 SPEED_KMPH = 25  # our estimate for a scooter in city traffic
 DISHES_PER_RESTAURANT = 3
@@ -37,33 +37,44 @@ def matches_text(query, dish, restaurant):
     return all(word in text or word.removesuffix("s") in text for word in query.lower().split())
 
 
-def matches_filters(dish, restaurant, filters, max_price):
-    return (
-        (not filters.query or matches_text(filters.query, dish, restaurant))
-        and (not filters.veg_only or dish["veg_type"] == "veg")
-        and (max_price is None or dish["price"] <= max_price)
-        and (filters.max_eta_minutes is None or dish["eta_minutes"] <= filters.max_eta_minutes)
-        and (filters.min_spice is None or dish["spice_level"] >= filters.min_spice)
-        and (filters.max_spice is None or dish["spice_level"] <= filters.max_spice)
-    )
+def why_removed(user, dish, restaurant, filters, max_price):
+    """Return every rule that removes this dish from the results. An empty list means it is a match."""
+    rules = {
+        "closed": not restaurant["is_open"],
+        "diet": bool(diet_reasons(user, dish)) or (filters.veg_only and dish["veg_type"] != "veg"),
+        "allergen": bool(allergen_reasons(user, dish)),
+        "price": max_price is not None and dish["price"] > max_price,
+        "eta": filters.max_eta_minutes is not None and dish["eta_minutes"] > filters.max_eta_minutes,
+        "spice": ((filters.min_spice is not None and dish["spice_level"] < filters.min_spice)
+                  or (filters.max_spice is not None and dish["spice_level"] > filters.max_spice)),
+        "rating": filters.min_rating is not None and restaurant["rating"] < filters.min_rating,
+    }
+    return [rule for rule, removes_it in rules.items() if removes_it]
 
 
 def search_restaurants(user, filters):
-    """Open restaurants in the user's city, best rated first, each with its best safe dishes."""
+    """Open restaurants in the user's city, best rated first, each with its best safe dishes.
+
+    If nothing is left, "removed" counts how many matching dishes each rule took out."""
     max_price = filters.max_price or user["budget"]  # the request beats the profile
     with transaction() as conn:
         restaurants = conn.execute(
-            "SELECT * FROM restaurants WHERE city = %s AND is_open "
-            "AND (%s::text IS NULL OR lower(cuisine) = lower(%s)) AND rating >= %s",
-            (user["city"], filters.cuisine, filters.cuisine, filters.min_rating or 0)).fetchall()
+            "SELECT * FROM restaurants WHERE city = %s AND (%s::text IS NULL OR lower(cuisine) = lower(%s))",
+            (user["city"], filters.cuisine, filters.cuisine)).fetchall()
         dishes = conn.execute("SELECT * FROM dishes WHERE restaurant_id = ANY(%s)",
                               ([r["id"] for r in restaurants],)).fetchall()
 
     hits = {r["id"]: {**add_travel(user, r), "matching_dishes": []} for r in restaurants}
+    removed = dict.fromkeys(["matching", "diet", "allergen", "price", "eta", "spice", "closed", "rating"], 0)
     for dish in dishes:
         restaurant = hits[dish["restaurant_id"]]
+        if filters.query and not matches_text(filters.query, dish, restaurant):
+            continue
         dish = add_details(dish, restaurant)
-        if matches_filters(dish, restaurant, filters, max_price) and not blocked_reasons(user, dish):
+        reasons = why_removed(user, dish, restaurant, filters, max_price)
+        for reason in ["matching", *reasons]:
+            removed[reason] += 1
+        if not reasons:
             restaurant["matching_dishes"].append(dish)
 
     found = [hit for hit in hits.values() if hit["matching_dishes"]]
@@ -71,7 +82,7 @@ def search_restaurants(user, filters):
         hit["matching_dishes"].sort(key=lambda d: (-d["rating"], d["eta_minutes"], d["id"]))
         del hit["matching_dishes"][DISHES_PER_RESTAURANT:]
     found.sort(key=lambda r: (-r["rating"], r["travel_minutes"], r["id"]))
-    return {"restaurants": found[:filters.limit]}
+    return {"restaurants": found[:filters.limit], "removed": None if found else removed}
 
 
 def get_menu(user, restaurant_id):

@@ -25,7 +25,7 @@ async def lifespan(app):
     close_pool()
 
 
-app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
+app = FastAPI(title="CraveGenie, the AI ordering assistant for Twiggy", lifespan=lifespan)
 
 
 @app.exception_handler(ServiceError)

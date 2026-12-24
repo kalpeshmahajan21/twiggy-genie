@@ -108,3 +108,35 @@ def test_injected_descriptions_are_never_returned(make_user):
         text = json.dumps([user.search(limit=20), user.get(f"/api/restaurants/{row['id']}/menu").json()])
         assert "description" not in text
         assert row["description"].split("cooked fresh. ")[1] not in text
+
+
+def search_all(user, **filters):
+    return user.get("/api/restaurants", **filters).json()
+
+
+def test_removed_is_only_sent_when_nothing_is_found(make_user):
+    assert search_all(make_user())["removed"] is None
+
+
+def test_removed_counts_why_dishes_were_left_out(make_user):
+    # Mumbai has 25 prawn curries. All contain shellfish and are not vegetarian.
+    user = make_user(city="Mumbai", diet="veg", allergens=["shellfish"])
+    result = search_all(user, query="prawn curry", max_price=1, max_eta_minutes=1, min_spice=3, max_spice=5)
+    removed = result["removed"]
+    assert result["restaurants"] == []
+    assert removed["matching"] == 25
+    assert removed["diet"] == removed["allergen"] == removed["price"] == removed["eta"] == 25
+    assert removed["spice"] == 0
+
+
+def test_removed_counts_closed_and_spice(make_user):
+    with transaction() as conn:
+        name = conn.execute("SELECT name FROM restaurants WHERE id = 'R013'").fetchone()["name"]
+    removed = search_all(make_user(), query=name)["removed"]
+    assert removed["matching"] == removed["closed"] == 25
+    assert search_all(make_user(), query="idli sambar", min_spice=5)["removed"]["spice"] > 0
+
+
+def test_removed_when_the_city_has_no_such_dish(make_user):
+    removed = search_all(make_user(city="Pune"), query="paneer biryani")["removed"]
+    assert set(removed.values()) == {0}

@@ -110,8 +110,21 @@ class SearchHit(Restaurant):
     matching_dishes: list[Dish]
 
 
+class Removed(BaseModel):
+    """How many matching dishes each rule took out. One dish can be counted under several rules."""
+    matching: int = Field(description="Dishes that fit the words and cuisine. 0 means this city has none")
+    diet: int
+    allergen: int
+    price: int
+    eta: int
+    spice: int
+    closed: int
+    rating: int
+
+
 class SearchResult(BaseModel):
     restaurants: list[SearchHit]
+    removed: Removed | None = Field(description="Only set when nothing was found: why dishes were left out")
 
 
 class MenuDish(Dish):

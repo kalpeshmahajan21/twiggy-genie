@@ -39,28 +39,33 @@ def dish_allergens(dish):
     return sorted({*dish["allergens"], *extra})
 
 
-def blocked_reasons(user, dish):
-    """Return every reason this user must not get this dish. An empty list means it is safe."""
-    reasons = []
-
+def diet_reasons(user, dish):
     if user["diet"] == "veg" and dish["veg_type"] != "veg":
-        reasons.append("not vegetarian")
+        return ["not vegetarian"]
     if user["diet"] == "eggetarian" and dish["veg_type"] == "nonveg":
-        reasons.append("contains meat or seafood")
+        return ["contains meat or seafood"]
     if user["diet"] == "jain" and not (dish["veg_type"] == "veg" and dish["jain_friendly"]):
-        reasons.append("not Jain-friendly")
+        return ["not Jain-friendly"]
+    return []
 
+
+def allergen_reasons(user, dish):
     contains = dish_allergens(dish)
     if user["allergens"] and contains is None:
-        reasons.append("allergen information is missing")
+        return ["allergen information is missing"]
+    reasons = []
     for allergen in user["allergens"]:
         if allergen not in KNOWN_ALLERGENS:
             reasons.append(f"cannot check for your allergen: {allergen}. "
                            f"We only have data for {', '.join(sorted(KNOWN_ALLERGENS))}")
-        elif allergen in (contains or []):
+        elif allergen in contains:
             reasons.append(f"contains your allergen: {allergen}")
-
     return reasons
+
+
+def blocked_reasons(user, dish):
+    """Return every reason this user must not get this dish. An empty list means it is safe."""
+    return diet_reasons(user, dish) + allergen_reasons(user, dish)
 
 
 def check_can_order(user, dish, restaurant):

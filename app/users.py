@@ -15,6 +15,9 @@ LOGIN_TOKEN_LIFE = timedelta(days=7)
 EVAL_TOKENS_EXPIRE = datetime.fromisoformat("2027-02-06T00:00:00+05:30")
 
 
+CITY_NAMES = {"bangalore": "bengaluru", "bombay": "mumbai", "madras": "chennai", "new delhi": "delhi"}
+
+
 def login_expiry():
     return datetime.now(timezone.utc) + LOGIN_TOKEN_LIFE
 
@@ -48,9 +51,10 @@ def new_token(conn, user_id, expires_at):
 
 def find_city(conn, name):
     """Return the city and its centre: the average position of its restaurants."""
+    asked = name.strip().lower()
     city = conn.execute(
         "SELECT city, avg(lat) AS lat, avg(lng) AS lng FROM restaurants "
-        "WHERE lower(city) = lower(%s) GROUP BY city", (name.strip(),)).fetchone()
+        "WHERE lower(city) = %s GROUP BY city", (CITY_NAMES.get(asked, asked),)).fetchone()
     if city is None:
         raise ServiceError("unknown_city", f"We do not deliver in {name}", 422)
     return city
