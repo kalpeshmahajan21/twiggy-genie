@@ -45,7 +45,8 @@ def test_no_total_budget(text):
 @pytest.mark.parametrize("newest_first, language", [
     (["order something spicy under 300"], "English"), (["I want to order naan bread"], "English"), ([], "English"),
     (["bhai kuch accha khana order karo"], "Hinglish"), (["300 ke andar biryani chahiye"], "Hinglish"),
-    (["मुझे कुछ मीठा चाहिए"], "Hindi"),
+    (["मुझे कुछ मीठा चाहिए"], "Hindi in Devanagari script"),
+    (["हाँ, ऑर्डर कर दो", "bhai kuch khana"], "Hindi in Devanagari script"),
     (["ok", "kuch meetha chahiye"], "Hinglish"),  # a bare yes keeps the language of the message before it
     (["yes", "a dessert please"], "English"), (["haan"], "Hinglish"),
 ])

@@ -61,7 +61,7 @@ def reply_language(newest_first):
     """English, Hindi or Hinglish, from the user's messages. A bare "ok" keeps the language used before it."""
     for text in newest_first:
         if re.search("[\u0900-\u097f]", text):
-            return "Hindi"
+            return "Hindi in Devanagari script"
         if HINGLISH_WORDS & set(re.findall(r"[a-z]+", text.lower())):
             return "Hinglish"
         if not is_clear_yes(text):

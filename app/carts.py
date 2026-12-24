@@ -46,7 +46,7 @@ def remove_item(conn, user, dish_id):
 def add_to_cart(user, request):
     """Add a dish, or set its exact quantity. Nothing is saved if any check fails."""
     if request.mode == "add" and request.quantity == 0:
-        raise ServiceError("bad_quantity", "Add at least 1", 422)
+        raise ServiceError("bad_quantity", "To remove a dish, use mode set with quantity 0", 422)
 
     with transaction() as conn:
         cart = lock_cart(conn, user)

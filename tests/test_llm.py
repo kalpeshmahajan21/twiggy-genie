@@ -87,3 +87,9 @@ def test_tools_can_be_switched_off(gemini):
     asked = gemini(sse(TEXT))
     ask(allow_tools=False)
     assert asked[0][1]["toolConfig"]["functionCallingConfig"]["mode"] == "NONE"
+
+
+def test_every_retry_is_logged_without_the_key(gemini, caplog):
+    gemini(httpx2.Response(429), sse(TEXT))
+    ask()
+    assert "gemini-3.5-flash-lite: busy (429)" in caplog.text and "fake" not in caplog.text

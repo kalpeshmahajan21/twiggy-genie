@@ -297,3 +297,9 @@ def test_leaving_before_the_answer_starts_does_not_block_the_user(server, make_u
             await asyncio.sleep(0.05)
     asyncio.run(asyncio.wait_for(leave_at_once(), 30))
     assert profile["id"] not in agent.busy_users
+
+
+def test_removing_without_set_mode_tells_the_model_how(chat, script):
+    seen = script([call("add_to_cart", dish_id=DISH)], [call("add_to_cart", dish_id=DISH, quantity=0)], "ok")
+    chat()[1]("remove the dosa")
+    assert "mode set" in last_result(seen[2]["contents"], "add_to_cart")["error"]

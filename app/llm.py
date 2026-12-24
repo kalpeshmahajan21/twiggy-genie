@@ -1,6 +1,7 @@
 """The only file that talks to the LLM. To change the model, set LLM_MODEL. To change the provider, edit this file."""
 import asyncio
 import json
+import logging
 import os
 
 import httpx2
@@ -16,6 +17,9 @@ TRANSPORT = None  # tests put a pretend Gemini here
 
 # Sometimes the model writes a tool call as text. A normal reply never starts with one of these.
 LEAKED_TOOL_CALL = ("<", "`", "{", "[", "call:", "print(", "default_api")
+
+
+log = logging.getLogger("cravegenie")
 
 
 class LLMError(Exception):
@@ -48,6 +52,7 @@ async def stream(system, contents, tools, allow_tools=True):
             return
         except TryAgain as error:
             reason = f"{model}: {error}"
+            log.warning("LLM attempt failed. %s", reason)
             if started:
                 break  # the user already saw half an answer, so do not start a second one
     raise LLMError(reason)
