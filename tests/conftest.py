@@ -1,6 +1,10 @@
 import os
+import socket
+import threading
+import time
 
 import pytest
+import uvicorn
 from dotenv import load_dotenv
 
 from tests.db_guard import refusal_reason
@@ -18,7 +22,7 @@ from app.db import close_pool, transaction  # noqa: E402
 from app.main import app  # noqa: E402
 from app.seed import seed  # noqa: E402
 
-TABLES = "order_items, orders, confirmations, cart_items, carts, tokens, users, dishes, restaurants"
+TABLES = "chat_messages, order_items, orders, confirmations, cart_items, carts, tokens, users, dishes, restaurants"
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -35,6 +39,23 @@ def database():
 @pytest.fixture(scope="session")
 def client(database):
     return TestClient(app)
+
+
+@pytest.fixture(scope="session")
+def server(database):
+    """The real app on a real port, for MCP and chat."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    running = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=running.run)
+    thread.start()
+    while not running.started:
+        assert thread.is_alive(), "the server did not start"
+        time.sleep(0.05)
+    yield f"http://127.0.0.1:{port}"
+    running.should_exit = True
+    thread.join()
 
 
 class User:

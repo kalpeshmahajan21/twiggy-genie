@@ -1,37 +1,16 @@
 """Talks to a real running server at /mcp with the official MCP client."""
 import asyncio
 import json
-import socket
-import threading
-import time
 
 import httpx2
 import pytest
-import uvicorn
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from app.db import transaction
-from app.main import app
 
 TOOLS = {"search_restaurants", "get_menu", "add_to_cart", "view_cart",
          "preview_order", "place_order", "track_order", "cancel_order"}
-
-
-@pytest.fixture(scope="module")
-def server(database):
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-    running = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
-    thread = threading.Thread(target=running.run)
-    thread.start()
-    while not running.started:
-        assert thread.is_alive(), "the server did not start"
-        time.sleep(0.05)
-    yield f"http://127.0.0.1:{port}"
-    running.should_exit = True
-    thread.join()
 
 
 class McpUser:

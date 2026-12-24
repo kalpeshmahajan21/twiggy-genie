@@ -102,3 +102,13 @@ CREATE TABLE IF NOT EXISTS order_items (
     quantity   INTEGER NOT NULL CHECK (quantity > 0),
     PRIMARY KEY (order_id, dish_id)
 );
+
+-- The chat. "user" rows are only what the person typed, so a yes can be checked against them.
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role       TEXT NOT NULL CHECK (role IN ('user', 'model', 'tool')),
+    parts      JSONB NOT NULL,  -- kept as the LLM sent it, because it needs its signatures back
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS chat_messages_user ON chat_messages(user_id, id);

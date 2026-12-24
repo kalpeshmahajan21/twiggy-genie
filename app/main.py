@@ -1,16 +1,18 @@
 """HTTP routes. They only pass requests to the service functions; every rule lives there."""
+import os
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Query
-from fastapi.responses import JSONResponse
+from fastapi import Depends, FastAPI, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app import carts, catalog, orders, users
+from app import agent, carts, catalog, chat_store, orders, users
 from app.db import close_pool
 from app.errors import ServiceError
 from app.mcp_server import create_mcp_app, mcp
-from app.models import (AddToCart, Cart, EvalProfile, Login, Menu, Order, PlaceOrder, PlaceResult, Preview,
+from app.models import (AddToCart, Cart, ChatHistory, ChatMessage, EvalProfile, Login, Menu, Order, PlaceOrder, PlaceResult, Preview,
                         PreviewRequest, Profile, ProfileUpdate, SearchFilters, SearchResult, Signup, Token)
 
 
@@ -26,6 +28,11 @@ async def lifespan(app):
 
 
 app = FastAPI(title="CraveGenie, the AI ordering assistant for Twiggy", lifespan=lifespan)
+
+# Only our own website may call the API from a browser.
+WEB_ORIGINS = os.environ.get("WEB_ORIGINS", "http://localhost:3000,https://cravegenie.vercel.app").split(",")
+app.add_middleware(CORSMiddleware, allow_origins=WEB_ORIGINS, allow_methods=["*"],
+                   allow_headers=["Authorization", "Content-Type"])
 
 
 @app.exception_handler(ServiceError)
@@ -112,6 +119,24 @@ def track_order(user: CurrentUser, order_id: str):
 @app.post("/api/orders/{order_id}/cancel", response_model=Order)
 def cancel_order(user: CurrentUser, order_id: str):
     return orders.cancel_order(user, order_id)
+
+@app.post("/api/chat")
+async def chat(user: CurrentUser, message: ChatMessage, request: Request):
+    """Stream the answer as server-sent events: text, tool_start, tool_end, cart, preview, error, done."""
+    token = request.headers["authorization"].split(" ", 1)[1]
+    port = request.scope["server"][1]  # the port we are running on, so the agent can call our own /mcp
+    events = agent.start_message(user, token, port, message.message)
+    return StreamingResponse(events, media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/chat", response_model=ChatHistory)
+def read_chat(user: CurrentUser):
+    return chat_store.read_chat(user)
+
+
+@app.delete("/api/chat", status_code=204)
+def clear_chat(user: CurrentUser):
+    chat_store.clear_chat(user)
 
 
 # Keep this last, because a mount at "/" matches every path. The MCP app itself adds /mcp.

@@ -203,3 +203,26 @@ class PlaceResult(BaseModel):
     message: str
     order: Order | None = None
     confirmation_id: str | None = Field(default=None, description="New id to send if a second confirmation is needed")
+
+
+# ---------- Chat ----------
+
+class ChatMessage(BaseModel):
+    message: str = Field(max_length=1000)
+
+    @field_validator("message")
+    @classmethod
+    def not_empty(cls, value):
+        value = value.replace("\x00", "").strip()
+        if not value:
+            raise ValueError("cannot be empty")
+        return value
+
+
+class ChatLine(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str
+
+
+class ChatHistory(BaseModel):
+    messages: list[ChatLine]
