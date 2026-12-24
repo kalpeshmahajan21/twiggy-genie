@@ -1,0 +1,144 @@
+"""Shapes of everything that goes in and out. The MCP server will reuse these."""
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
+
+
+# ---------- Users ----------
+
+class EvalProfile(BaseModel):
+    diet: Diet
+    allergens: list[str] = []
+    city: str
+    budget: int | None = Field(default=None, gt=0)
+
+
+class Signup(EvalProfile):
+    email: str = Field(max_length=254, pattern=r"^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$")
+    password: str = Field(min_length=8, max_length=128)
+    address: str = Field(min_length=1, max_length=300)
+
+
+class Login(BaseModel):
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=128)
+
+
+class ProfileUpdate(BaseModel):
+    """Only the fields that are sent get changed. Budget may be null, which clears it."""
+    diet: Diet | None = None
+    allergens: list[str] | None = None
+    city: str | None = None
+    address: str | None = Field(default=None, min_length=1, max_length=300)
+    budget: int | None = Field(default=None, gt=0)
+
+    @field_validator("diet", "allergens", "city", "address")
+    @classmethod
+    def not_null(cls, value):
+        if value is None:
+            raise ValueError("cannot be null")
+        return value
+
+
+class Token(BaseModel):
+    token: str
+
+
+class Profile(BaseModel):
+    id: int
+    email: str | None
+    diet: Diet
+    allergens: list[str]
+    city: str
+    address: str
+    lat: float
+    lng: float
+    budget: int | None
+
+
+# ---------- Restaurants and dishes ----------
+
+class SearchFilters(BaseModel):
+    query: str | None = Field(default=None, max_length=100, description="Words from a dish, restaurant or cuisine name")
+    cuisine: str | None = Field(default=None, max_length=50)
+    veg_only: bool = False
+    max_price: int | None = Field(default=None, gt=0, description="Most a dish may cost. Defaults to the profile budget")
+    min_rating: float | None = Field(default=None, ge=0, le=5, description="Lowest restaurant rating")
+    max_eta_minutes: int | None = Field(default=None, gt=0)
+    min_spice: int | None = Field(default=None, ge=0, le=5)
+    max_spice: int | None = Field(default=None, ge=0, le=5)
+    limit: int = Field(default=10, ge=1, le=20)
+
+
+class Restaurant(BaseModel):
+    id: str
+    name: str
+    city: str
+    cuisine: str
+    rating: float
+    price_band: int
+    open_hours: str
+    is_open: bool
+    travel_minutes: int
+
+
+class Dish(BaseModel):
+    id: str
+    name: str
+    veg_type: Literal["veg", "egg", "nonveg"]
+    jain_friendly: bool
+    spice_level: int
+    allergens: list[str] | None = Field(description="null means unknown")
+    price: int
+    rating: float
+    prep_minutes: int
+    eta_minutes: int
+
+
+class SearchHit(Restaurant):
+    matching_dishes: list[Dish]
+
+
+class SearchResult(BaseModel):
+    restaurants: list[SearchHit]
+
+
+class MenuDish(Dish):
+    can_order: bool
+    blocked_reasons: list[str]
+
+
+class Menu(BaseModel):
+    restaurant: Restaurant
+    dishes: list[MenuDish]
+
+
+# ---------- Cart ----------
+
+class AddToCart(BaseModel):
+    dish_id: str
+    quantity: int = Field(default=1, ge=0, le=99)
+    mode: Literal["add", "set"] = Field(
+        default="add", description="add: increase the quantity. set: make it exactly this many, 0 removes the dish")
+    replace_cart: bool = Field(
+        default=False, description="Empty the cart first if it holds another restaurant's dishes")
+
+
+class CartItem(BaseModel):
+    dish_id: str
+    name: str
+    unit_price: int
+    quantity: int
+    line_total: int
+
+
+class Cart(BaseModel):
+    restaurant: Restaurant | None
+    items: list[CartItem]
+    item_total: int
+    delivery_fee: int
+    tax: int
+    total: int
+    eta_minutes: int | None

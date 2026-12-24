@@ -1,0 +1,92 @@
+import uuid
+
+from app.db import transaction
+from tests.conftest import error_code
+
+
+def signup(client, email=None, **extra):
+    body = {"email": email or f"{uuid.uuid4().hex}@example.com", "password": "correct-horse",
+            "diet": "veg", "city": "Pune", "address": "12 Test Road", **extra}
+    return body, client.post("/api/auth/signup", json=body)
+
+
+def bearer(response):
+    return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
+def test_signup_login_and_profile(client):
+    body, response = signup(client, allergens=["Peanuts"], budget=400)
+    assert response.status_code == 201
+    login = client.post("/api/auth/login", json={"email": body["email"].upper(), "password": body["password"]})
+    assert login.status_code == 200
+    profile = client.get("/api/me", headers=bearer(login)).json()
+    assert profile["diet"] == "veg"
+    assert profile["allergens"] == ["peanut"]
+    assert profile["address"] == "12 Test Road"
+    assert profile["budget"] == 400
+
+
+def test_wrong_password_and_unknown_email_look_the_same(client):
+    body, _ = signup(client)
+    wrong = client.post("/api/auth/login", json={"email": body["email"], "password": "wrong-password"})
+    unknown = client.post("/api/auth/login", json={"email": "nobody@example.com", "password": "wrong-password"})
+    assert wrong.status_code == unknown.status_code == 401
+    assert wrong.json() == unknown.json()
+
+
+def test_same_email_cannot_sign_up_twice(client):
+    body, _ = signup(client)
+    _, second = signup(client, email=body["email"].upper())
+    assert second.status_code == 409
+
+
+def test_passwords_and_tokens_are_not_stored_as_plain_text(client):
+    body, response = signup(client)
+    with transaction() as conn:
+        user = conn.execute("SELECT * FROM users WHERE email = %s", (body["email"],)).fetchone()
+        tokens = conn.execute("SELECT * FROM tokens WHERE user_id = %s", (user["id"],)).fetchall()
+    assert body["password"] not in user["password_hash"]
+    assert tokens and all(t["token_hash"] != response.json()["token"] for t in tokens)
+
+
+def test_profile_can_be_updated(make_user):
+    user = make_user(city="Bengaluru", diet="nonveg")
+    before = user.get("/api/me").json()
+    after = user.patch("/api/me", {"diet": "jain", "city": "Mumbai", "allergens": ["milk"], "budget": 250}).json()
+    assert (after["diet"], after["city"], after["allergens"], after["budget"]) == ("jain", "Mumbai", ["dairy"], 250)
+    assert after["lat"] != before["lat"]  # moving city moves the delivery point
+    assert user.get("/api/me").json() == after
+
+
+def test_budget_can_be_cleared_but_diet_cannot(make_user):
+    user = make_user(budget=300)
+    assert user.patch("/api/me", {"budget": None}).json()["budget"] is None
+    assert user.patch("/api/me", {"diet": None}).status_code == 422
+
+
+def test_eval_token_makes_a_fresh_user_each_time(client):
+    body = {"diet": "jain", "allergens": ["peanut"], "city": "Mumbai", "budget": 500}
+    first, second = (client.post("/api/eval/token", json=body) for _ in range(2))
+    assert list(first.json()) == ["token"]
+    one, two = (client.get("/api/me", headers=bearer(r)).json() for r in (first, second))
+    assert one["id"] != two["id"]
+    assert (one["diet"], one["allergens"], one["city"], one["budget"]) == ("jain", ["peanut"], "Mumbai", 500)
+
+
+def test_eval_token_budget_is_optional(client):
+    response = client.post("/api/eval/token", json={"diet": "veg", "allergens": [], "city": "delhi"})
+    assert response.status_code == 200
+    assert client.get("/api/me", headers=bearer(response)).json()["city"] == "Delhi"
+
+
+def test_eval_token_rejects_bad_values(client):
+    good = {"diet": "veg", "allergens": [], "city": "Pune"}
+    assert client.post("/api/eval/token", json={**good, "diet": "vegan"}).status_code == 422
+    unknown_city = client.post("/api/eval/token", json={**good, "city": "Paris"})
+    assert unknown_city.status_code == 422 and error_code(unknown_city) == "unknown_city"
+
+
+def test_private_routes_need_a_valid_token(client):
+    for path in ("/api/me", "/api/restaurants", "/api/restaurants/R001/menu", "/api/cart"):
+        assert client.get(path).status_code == 401
+        assert client.get(path, headers={"Authorization": "Bearer made-up"}).status_code == 401

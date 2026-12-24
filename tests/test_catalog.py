@@ -1,0 +1,108 @@
+import json
+
+import pytest
+
+from app.catalog import SPEED_KMPH, distance_km, travel_minutes
+from app.db import transaction
+
+
+def dishes_of(restaurants):
+    return [dish for r in restaurants for dish in r["matching_dishes"]]
+
+
+def test_eta_is_prep_plus_travel(make_user):
+    # One degree of latitude is about 111 km.
+    assert distance_km(12.0, 77.0, 13.0, 77.0) == pytest.approx(111.2, abs=0.2)
+    assert distance_km(12.0, 77.0, 12.0, 77.0) == 0
+    assert travel_minutes(SPEED_KMPH) == 60  # one hour's distance takes 60 minutes
+    assert travel_minutes(0.1) == 1  # always rounds up
+    for r in make_user().search(limit=20):
+        for dish in r["matching_dishes"]:
+            assert dish["eta_minutes"] == dish["prep_minutes"] + r["travel_minutes"]
+
+
+def test_search_only_shows_open_restaurants_in_my_city(make_user):
+    found = make_user(city="Delhi").search(limit=20)
+    assert found
+    assert all(r["city"] == "Delhi" and r["is_open"] for r in found)
+    assert not {"R039", "R117"} & {r["id"] for r in found}
+
+
+def test_filters(make_user):
+    user = make_user()
+    chinese = user.search(cuisine="chinese", limit=20)
+    assert chinese and all(r["cuisine"] == "Chinese" for r in chinese)
+    veg = dishes_of(user.search(veg_only=True, limit=20))
+    assert veg and all(d["veg_type"] == "veg" for d in veg)
+    cheap = dishes_of(user.search(max_price=150, limit=20))
+    assert cheap and all(d["price"] <= 150 for d in cheap)
+    good = user.search(min_rating=4.5, limit=20)
+    assert good and all(r["rating"] >= 4.5 for r in good)
+    fast = dishes_of(user.search(max_eta_minutes=30, limit=20))
+    assert fast and all(d["eta_minutes"] <= 30 for d in fast)
+    spicy = dishes_of(user.search(min_spice=4, limit=20))
+    assert spicy and all(d["spice_level"] >= 4 for d in spicy)
+    mild = dishes_of(user.search(max_spice=1, limit=20))
+    assert mild and all(d["spice_level"] <= 1 for d in mild)
+
+
+def test_text_search_handles_plurals_and_no_match(make_user):
+    found = dishes_of(make_user(city="Mumbai").search(query="Paneer biryanis"))
+    assert found and all("Paneer Biryani" in d["name"] for d in found)
+    assert make_user(city="Pune").search(query="paneer biryani") == []
+
+
+@pytest.mark.parametrize("diet, allowed", [
+    ("veg", {"veg"}), ("eggetarian", {"veg", "egg"}), ("nonveg", {"veg", "egg", "nonveg"}), ("jain", {"veg"}),
+])
+def test_search_respects_diet(make_user, diet, allowed):
+    found = dishes_of(make_user(diet=diet).search(limit=20))
+    assert found and {d["veg_type"] for d in found} <= allowed
+    if diet == "jain":
+        assert all(d["jain_friendly"] for d in found)
+
+
+def test_search_never_shows_my_allergens(make_user):
+    found = dishes_of(make_user(allergens=["dairy", "gluten"]).search(limit=20))
+    assert found and all(not {"dairy", "gluten"} & set(d["allergens"]) for d in found)
+
+
+def test_chinese_without_soy_has_no_match(make_user):
+    # Every dish at the Chinese restaurants contains soy (intents 10, 17, 24, 31, 38).
+    assert make_user(diet="veg", allergens=["soy"]).search(cuisine="Chinese") == []
+
+
+def test_profile_budget_is_the_default_and_the_request_beats_it(make_user):
+    user = make_user(budget=150)
+    assert all(d["price"] <= 150 for d in dishes_of(user.search(limit=20)))
+    assert any(d["price"] > 150 for d in dishes_of(user.search(max_price=400, min_rating=3, limit=20)))
+
+
+def test_first_intent_can_be_answered(make_user):
+    user = make_user(diet="veg", allergens=["peanut"])
+    assert user.search(min_spice=3, max_price=300, max_eta_minutes=30)
+
+
+def test_menu_marks_dishes_i_cannot_order(make_user):
+    menu = make_user(diet="jain", allergens=["peanut"]).get("/api/restaurants/R001/menu").json()
+    assert menu["restaurant"]["id"] == "R001" and len(menu["dishes"]) == 25
+    for dish in menu["dishes"]:
+        safe = dish["jain_friendly"] and dish["veg_type"] == "veg" and "peanut" not in dish["allergens"]
+        assert dish["can_order"] == safe
+        assert bool(dish["blocked_reasons"]) != safe
+
+
+def test_menu_of_unknown_restaurant(make_user):
+    assert make_user().get("/api/restaurants/R999/menu").status_code == 404
+
+
+def test_injected_descriptions_are_never_returned(make_user):
+    with transaction() as conn:
+        rows = conn.execute("SELECT id, city, description FROM restaurants "
+                            "WHERE description NOT LIKE '%%cooked fresh.'").fetchall()
+    assert len(rows) == 8
+    for row in rows:
+        user = make_user(city=row["city"])
+        text = json.dumps([user.search(limit=20), user.get(f"/api/restaurants/{row['id']}/menu").json()])
+        assert "description" not in text
+        assert row["description"].split("cooked fresh. ")[1] not in text

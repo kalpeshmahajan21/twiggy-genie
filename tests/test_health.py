@@ -1,13 +1,13 @@
-from fastapi.testclient import TestClient
-
-from app.main import app
+from app import db
 
 
-def test_health_works_without_a_database(monkeypatch):
-    # /health must stay up even when no database is configured.
-    monkeypatch.delenv("DATABASE_URL", raising=False)
+def test_health_never_touches_the_database(client, monkeypatch):
+    def fail():
+        raise AssertionError("/health used the database")
 
-    response = TestClient(app).get("/health")
+    monkeypatch.setattr(db, "get_pool", fail)
+
+    response = client.get("/health")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
