@@ -78,3 +78,27 @@
 **Open**
 - Not tested on the live link yet.
 - An outside MCP client shows the preview itself, so we cannot check there that the user really said yes.
+
+## Stage 4: 25 Dec 2026
+
+**Built:** the name CraveGenie, old city names (Bangalore, Bombay, Madras, New Delhi), reasons for an empty search, the chat agent with `/api/chat`, and a plain Next.js website.
+
+**What broke**
+- A checking script of ours printed the Gemini key in the Claude Code session. It was never committed or pushed. The script now reports errors by type only, and the key must be replaced.
+- The website built without errors, but the chat page crashed in the browser. In new Chrome versions `scrollIntoView()` returns a Promise, and React treated it as a clean-up function. Only opening the page showed this.
+- In the first try with the real model, English questions got Hinglish answers. The code now detects the language and tells the model which one to use.
+- Eight conversations with the real model showed three more faults: it named four dishes instead of three, it answered Hindi script in English letters, and it could not remove a dish because our error message did not say how. All three were fixed and those conversations were run again. The Hindi fix needed a second try, because the model copied its own earlier replies. The model did not hit the removal error again, so only a test covers that fix. All conversations are in `docs/stage4_conversations.md`.
+
+**Where AI helped**
+- Claude Code read the Gemini docs, wrote the tests with a fake LLM first, then the agent and the website. It removed four chat rules in throwaway copies, and the tests caught each one.
+
+**Decided**
+- The model never decides what counts as a yes. `chat_rules.py` accepts only messages made fully of yes words, so "Yes, but add a coke" is refused.
+- A yes counts only if it came after the newest bill. This also blocks the second id above Rs 2,000 in the same turn.
+- A budget typed in the chat beats the number the model sends, and it applies to the total.
+- The agent is a normal MCP client of our own `/mcp`. No database connection is held while it waits, so the server cannot block itself. A test runs 12 chats at once.
+- Main model Gemini 3.5 Flash-Lite. When it is busy: wait 2 seconds, try again, then use Gemini 3.1 Flash-Lite.
+
+**Open**
+- Not tested on the live link yet.
+- The rule checks that the user said yes after the bill, but not which question they were answering.
