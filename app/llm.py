@@ -31,7 +31,7 @@ class TryAgain(Exception):
 
 
 async def stream(system, contents, tools, allow_tools=True):
-    """Yield ("text", piece) while the model talks, then one ("parts", all_parts) at the end.
+    """Yield ("text", piece) while the model talks, then ("usage", tokens) and one ("parts", all_parts) at the end.
 
     If the model is busy: wait a moment, try once more, then use the backup model.
     """
@@ -47,7 +47,7 @@ async def stream(system, contents, tools, allow_tools=True):
         started = False
         try:
             async for event in ask_once(model, body):
-                started = True
+                started = started or event[0] == "text"
                 yield event
             return
         except TryAgain as error:
@@ -60,7 +60,7 @@ async def stream(system, contents, tools, allow_tools=True):
 
 async def ask_once(model, body):
     """One request to one model."""
-    parts = []
+    parts, usage = [], {}
     headers = {"x-goog-api-key": os.environ.get("GEMINI_API_KEY", "")}
     try:
         async with httpx2.AsyncClient(timeout=TIMEOUT_SECONDS, transport=TRANSPORT) as http:
@@ -72,7 +72,9 @@ async def ask_once(model, body):
                 async for line in response.aiter_lines():
                     if not line.startswith("data: "):
                         continue
-                    for part in read_parts(json.loads(line[6:])):
+                    chunk = json.loads(line[6:])
+                    usage = chunk.get("usageMetadata") or usage  # the last chunk has the final numbers
+                    for part in read_parts(chunk):
                         parts.append(part)
                         if part.get("text"):
                             if len(parts) == 1 and part["text"].lstrip().startswith(LEAKED_TOOL_CALL):
@@ -80,6 +82,9 @@ async def ask_once(model, body):
                             yield "text", part["text"]
     except httpx2.TransportError as error:
         raise TryAgain(type(error).__name__) from None
+    if usage:
+        output = usage.get("candidatesTokenCount", 0) + usage.get("thoughtsTokenCount", 0)  # thinking is paid as output
+        yield "usage", {"model": model, "input_tokens": usage.get("promptTokenCount", 0), "output_tokens": output}
     if not any(part.get("text") or "functionCall" in part for part in parts):
         raise TryAgain("empty answer")
     yield "parts", parts

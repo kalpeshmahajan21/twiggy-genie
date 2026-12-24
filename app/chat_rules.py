@@ -67,3 +67,55 @@ def reply_language(newest_first):
         if not is_clear_yes(text):
             break
     return "English"
+
+
+# The bill and the final question are written here, not by the model, so a yes always answers the same clear question.
+BILL_WORDS = {
+    "English": {
+        "title": "Your bill from {restaurant}:",
+        "total": "Total: Rs {total}. Arrives in about {eta} minutes.",
+        "over": "This is Rs {over} over your budget of Rs {budget}.",
+        "second": "Orders above Rs 2,000 need a second yes.",
+        "question": "Place this order for Rs {total}? (yes/no)",
+    },
+    "Hinglish": {
+        "title": "{restaurant} se aapka bill:",
+        "total": "Total: Rs {total}. Lagbhag {eta} minute mein pahunchega.",
+        "over": "Yeh aapke Rs {budget} ke budget se Rs {over} zyada hai.",
+        "second": "Rs 2,000 se upar ke order ke liye dobara haan chahiye.",
+        "question": "Rs {total} ka yeh order place kar doon? (haan/nahi)",
+    },
+    "Hindi in Devanagari script": {
+        "title": "{restaurant} से आपका बिल:",
+        "total": "कुल: Rs {total}. लगभग {eta} मिनट में पहुँचेगा।",
+        "over": "यह आपके Rs {budget} के बजट से Rs {over} ज़्यादा है।",
+        "second": "Rs 2,000 से ऊपर के ऑर्डर के लिए दोबारा हाँ चाहिए।",
+        "question": "Rs {total} का यह ऑर्डर कर दूँ? (हाँ/नहीं)",
+    },
+}
+
+
+def bill_text(bill, language, second=False):
+    """The whole bill in the user's language. The last line is always the yes or no question."""
+    words = BILL_WORDS[language]
+    total, budget = bill["total"], bill.get("budget")
+    lines = [words["title"].format(restaurant=bill["restaurant"]["name"])]
+    lines += [f"{item['quantity']} x {item['name']}: Rs {item['line_total']}" for item in bill["items"]]
+    lines.append(words["total"].format(total=total, eta=bill["eta_minutes"]))
+    if budget and total > budget:
+        lines.append(words["over"].format(over=total - budget, budget=budget))
+    if second:
+        lines.append(words["second"])
+    lines.append(words["question"].format(total=total))
+    return "\n".join(lines)
+
+
+def asks_for_yes(text, total):
+    """True if this reply ended with our question for exactly this total."""
+    return text.endswith(tuple(words["question"].format(total=total) for words in BILL_WORDS.values()))
+
+
+def remove_questions(text):
+    """Drop every sentence with a question mark, so the model cannot ask something next to our question."""
+    sentences = re.split(r"(?<=[.!?।\n])\s+", text)
+    return " ".join(sentence for sentence in sentences if "?" not in sentence).strip()

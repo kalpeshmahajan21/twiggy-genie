@@ -59,8 +59,8 @@ def preview_order(user, request):
             raise ServiceError("empty_cart", "The cart is empty. Add a dish with add_to_cart first")
         check_cart(conn, user, cart)
         confirmation = new_confirmation(conn, user, cart, is_second=False)
-    return {**cart, "address": user["address"],
-            "budget_warning": budget_warning(cart["total"], request.budget or user["budget"]),
+    budget = request.budget or user["budget"]
+    return {**cart, "address": user["address"], "budget": budget, "budget_warning": budget_warning(cart["total"], budget),
             "confirmation_id": confirmation["id"], "expires_at": confirmation["expires_at"]}
 
 

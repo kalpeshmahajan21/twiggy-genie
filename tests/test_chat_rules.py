@@ -1,6 +1,6 @@
 import pytest
 
-from app.chat_rules import is_clear_yes, reply_language, stated_budget
+from app.chat_rules import bill_text, is_clear_yes, remove_questions, reply_language, stated_budget, asks_for_yes
 
 
 @pytest.mark.parametrize("text", [
@@ -52,3 +52,41 @@ def test_no_total_budget(text):
 ])
 def test_reply_language(newest_first, language):
     assert reply_language(newest_first) == language
+
+
+HINDI = "Hindi in Devanagari script"
+BILL = {"restaurant": {"name": "Chaat Hub 1"}, "eta_minutes": 17, "total": 686, "budget": 400,
+        "items": [{"name": "Mysore Masala Dosa", "quantity": 2, "line_total": 686}]}
+
+
+@pytest.mark.parametrize("language, question", [
+    ("English", "Place this order for Rs 686? (yes/no)"),
+    ("Hinglish", "Rs 686 ka yeh order place kar doon? (haan/nahi)"),
+    (HINDI, "Rs 686 का यह ऑर्डर कर दूँ? (हाँ/नहीं)"),
+])
+def test_bill_says_everything_and_ends_with_one_question(language, question):
+    text = bill_text(BILL, language)
+    assert text.endswith(question) and text.count("?") == 1
+    for fact in ("2 x Mysore Masala Dosa", "Rs 686", "Chaat Hub 1", "17", "Rs 286", "Rs 400"):  # 286 over the budget
+        assert fact in text
+    assert asks_for_yes(text, 686) and not asks_for_yes(text, 343) and not asks_for_yes("Want it?", 686)
+
+
+def test_bill_without_a_budget_problem_does_not_mention_one():
+    assert "budget" not in bill_text({**BILL, "budget": 700}, "English")
+    assert "budget" not in bill_text({**BILL, "budget": None}, "English")
+
+
+def test_second_bill_says_why_we_ask_again():
+    text = bill_text({**BILL, "total": 3430}, "English", second=True)
+    assert "2,000" in text and text.endswith("Place this order for Rs 3430? (yes/no)")
+
+
+@pytest.mark.parametrize("text, left", [
+    ("Rated 4.7 and spicy. Shall I order it?", "Rated 4.7 and spicy."),
+    ("Good pick! Want naan? Or a cheaper one? Vada Pav is Rs 92.", "Good pick! Vada Pav is Rs 92."),
+    ("यह हल्का है। ऑर्डर कर दूँ?", "यह हल्का है।"),
+    ("Shall I place it?", ""),
+])
+def test_remove_questions(text, left):
+    assert remove_questions(text) == left

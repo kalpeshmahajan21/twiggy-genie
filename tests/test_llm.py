@@ -93,3 +93,10 @@ def test_every_retry_is_logged_without_the_key(gemini, caplog):
     gemini(httpx2.Response(429), sse(TEXT))
     ask()
     assert "gemini-3.5-flash-lite: busy (429)" in caplog.text and "fake" not in caplog.text
+
+
+def test_reports_tokens_including_thinking(gemini):
+    usage = {"promptTokenCount": 100, "candidatesTokenCount": 5, "thoughtsTokenCount": 3}
+    chunk = {"candidates": [{"content": {"parts": [{"text": "Hi"}]}}], "usageMetadata": usage}
+    gemini(httpx2.Response(200, text=f"data: {json.dumps(chunk)}\n\n"))
+    assert ("usage", {"model": "gemini-3.5-flash-lite", "input_tokens": 100, "output_tokens": 8}) in ask()

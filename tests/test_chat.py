@@ -119,7 +119,7 @@ def test_llm_failure_is_explained_and_the_chat_still_works(chat, script, monkeyp
         yield
     monkeypatch.setattr(llm, "stream", broken)
     events = say("hi")
-    assert of_type(events, "error") and events[-1]["type"] == "done"
+    assert "busy" in of_type(events, "error")[0]["message"] and events[-1]["type"] == "done"
     script("Hello again")
     assert of_type(say("hi"), "text")
 
@@ -303,3 +303,83 @@ def test_removing_without_set_mode_tells_the_model_how(chat, script):
     seen = script([call("add_to_cart", dish_id=DISH)], [call("add_to_cart", dish_id=DISH, quantity=0)], "ok")
     chat()[1]("remove the dosa")
     assert "mode set" in last_result(seen[2]["contents"], "add_to_cart")["error"]
+
+
+# ---------- Our code asks the final question ----------
+
+def reply(events):
+    return "".join(e["text"] for e in of_type(events, "text"))
+
+
+def test_yes_to_two_dosas_over_budget_is_exactly_clear(chat, script):
+    script([call("add_to_cart", dish_id=DISH, quantity=2)], [call("preview_order")],
+           "Crisp and spicy. Do you want a cheaper one? Or shall I order?", place_newest, "Ordered!")
+    user, say = chat()
+    text = reply(say("two mysore dosas under 400"))
+    assert text.count("?") == 1 and text.endswith("Place this order for Rs 686? (yes/no)")
+    assert "2 x Mysore Masala Dosa" in text and "Rs 286 over your budget of Rs 400" in text
+    assert user.get("/api/chat").json()["messages"][-1]["text"] == text  # saved exactly as shown
+    say("yes")
+    order = user.track("latest").json()
+    assert order["total"] == 686 and [(i["dish_id"], i["quantity"]) for i in order["items"]] == [(DISH, 2)]
+
+
+def test_a_yes_after_another_message_needs_a_new_bill(chat, script):
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Good one.", "It is medium spicy. Want it?",
+           place_newest, [call("preview_order")], "Here it is.", place_newest, "Ordered!")
+    user, say = chat()
+    say("order a dosa")
+    say("is it spicy?")
+    events = say("yes")  # a yes to "Want it?", not to the bill
+    assert tool_ends(events) == [("place_order", False), ("preview_order", True)]
+    assert count_orders(user) == 0 and reply(events).endswith("Place this order for Rs 343? (yes/no)")
+    say("yes")
+    assert count_orders(user) == 1
+
+
+def test_a_bill_never_shown_in_the_chat_cannot_be_agreed_to(chat, script):
+    user, say = chat()
+    user.add(DISH)
+    bill = user.preview().json()
+    script([call("place_order", confirmation_id=bill["confirmation_id"])], "ok")
+    assert tool_ends(say("yes")) == [("place_order", False)]
+    assert count_orders(user) == 0
+
+
+def test_a_cart_change_after_the_bill_removes_the_question(chat, script):
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], [call("add_to_cart", dish_id=DISH)], "Added one more.")
+    assert reply(chat()[1]("order a dosa")) == "Added one more."
+
+
+def test_the_bill_is_shown_even_if_the_llm_fails_after_it(chat, monkeypatch):
+    steps = [[call("add_to_cart", dish_id=DISH)], [call("preview_order")]]
+
+    async def fails_later(system, contents, tools, allow_tools=True):
+        if not steps:
+            raise llm.LLMError("busy")
+        yield "parts", steps.pop(0)
+    monkeypatch.setattr(llm, "stream", fails_later)
+    events = chat()[1]("order a dosa")
+    assert not of_type(events, "error") and reply(events).endswith("Place this order for Rs 343? (yes/no)")
+
+
+def test_second_question_is_also_ours(chat, script):
+    script([call("add_to_cart", dish_id=DISH, quantity=10)], [call("preview_order")], "", place_newest, "Sure? Really?")
+    _, say = chat()
+    say("order 10 dosas")
+    text = reply(say("yes"))
+    assert "2,000" in text and text.count("?") == 1 and text.endswith("Place this order for Rs 3430? (yes/no)")
+
+
+def test_question_is_in_the_users_language(chat, script):
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Accha hai.")
+    assert reply(chat()[1]("bhai ek dosa order karo")).endswith("Rs 343 ka yeh order place kar doon? (haan/nahi)")
+
+
+def test_done_event_has_the_token_count(chat, monkeypatch):
+    async def fake(system, contents, tools, allow_tools=True):
+        yield "text", "hi"
+        yield "usage", {"model": "m", "input_tokens": 10, "output_tokens": 2}
+        yield "parts", [{"text": "hi"}]
+    monkeypatch.setattr(llm, "stream", fake)
+    assert chat()[1]("hi")[-1] == {"type": "done", "usage": [{"model": "m", "input_tokens": 10, "output_tokens": 2}]}

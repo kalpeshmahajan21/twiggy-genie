@@ -174,6 +174,7 @@ class PreviewRequest(BaseModel):
 
 class Preview(Cart):
     address: str
+    budget: int | None  # the budget this bill was checked against
     budget_warning: str | None
     confirmation_id: str
     expires_at: datetime

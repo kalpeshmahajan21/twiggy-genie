@@ -10,11 +10,13 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from app import chat_store, llm
+from app.chat_rules import bill_text, remove_questions
 from app.errors import ServiceError
 
 MAX_TOOL_CALLS = 8
 TOOL_TIMEOUT_SECONDS = 30
 MESSAGE_TIMEOUT_SECONDS = 120
+BUSY_MESSAGE = "The AI is busy right now. Your cart is safe. Please try again in a minute."
 
 log = logging.getLogger("cravegenie")
 in_thread = anyio.to_thread.run_sync  # database calls block, so they run in a thread
@@ -30,8 +32,7 @@ DECIDE: ASK OR ACT
 - Vague request ("something nice"), or an edit when the cart is empty ("make it two"): ask exactly ONE short
   question and call no tools.
 - Clear request (a dish, cuisine, taste, price or time): act, with no extra questions.
-- To order: search, add the best match, call preview_order, then show the bill. If other results fit too, name up to 2
-  of them.
+- To order: search, add the best match, then call preview_order.
 - Never name more than 3 dishes in one reply, even when nothing matched. Give each one a short reason: its price, time
   or rating.
 - "For two" means quantity 2 of a main dish.
@@ -51,10 +52,13 @@ EDITS
   restaurant, use replace_cart. After any edit, call preview_order again.
 
 BILL AND YES
-- After preview_order, always say the dishes, the full total and the ETA, ask for a clear yes, and stop.
-- If there is a budget_warning, say so and offer a cheaper option. A budget is for the whole order, not one dish.
+- After preview_order our app adds the bill, the total, any budget problem and the question "Place this order?".
+  You only write one or two short sentences before it: why you chose this dish, and up to 2 other options.
+  Never ask a question there, and never repeat the bill.
+- If there is a budget_warning, name a cheaper option. A budget is for the whole order, not one dish.
+- If the user asks something else after a bill, answer it, then call preview_order again.
 - Call place_order only when the newest message is a clear yes to the newest bill. "Yes, but ..." is a change.
-- needs_second_confirmation means nothing is ordered yet: tell the user the total and ask once more.
+- needs_second_confirmation means nothing is ordered yet. Our app asks the user once more, so stop.
 
 SAFETY
 - Diet and allergies come from the profile and cannot be changed in chat. If asked, say it can be changed in the profile.
@@ -103,10 +107,9 @@ def shorten(tool, result):
         return short_cart(result)
     if tool == "preview_order":
         over = result["budget_warning"]
-        next_step = "Say it is over the budget and offer a cheaper option" if over else "Show this bill"
-        return {**short_cart(result), "address": result["address"], "budget_warning": over,
-                "confirmation_id": result["confirmation_id"],
-                "next_step": next_step + ". Ask for a clear yes, and stop here"}
+        next_step = "Name a cheaper option" if over else "Say why you chose this"
+        return {**short_cart(result), "budget_warning": over, "confirmation_id": result["confirmation_id"],
+                "next_step": next_step + " in one sentence without a question, and stop. Our app shows the bill"}
     if tool == "place_order":
         return {"status": result["status"], "message": result["message"], "confirmation_id": result["confirmation_id"],
                 "eta": result["order"] and result["order"]["eta_minutes"]}
@@ -150,12 +153,16 @@ async def call_tool(mcp, user, budget, tool_names, name, args):
 
 # ---------- One message ----------
 
-async def answer(user, token, port, emit):
-    """Talk to the model and run its tool calls until it has a final reply. emit(event) sends an event to the user."""
+async def answer(user, token, port, emit, usage):
+    """Talk to the model and run its tool calls until it has a final reply.
+
+    emit(event) sends an event to the user. usage is a list that collects the tokens of every LLM call.
+    """
     budget = await in_thread(chat_store.budget_from_chat, user["id"])
     language = await in_thread(chat_store.language_of_chat, user["id"])
     history = await in_thread(chat_store.load_history, user["id"])
     calls_made = 0
+    bill = ""  # set by a preview. From then on our code, not the model, asks the final question
 
     async with connect(port, token) as mcp:
         tools = await list_tools(mcp)
@@ -165,18 +172,30 @@ async def answer(user, token, port, emit):
 
         while True:
             may_call_tools = calls_made < MAX_TOOL_CALLS
-            async for kind, value in llm.stream(system, history, tools, allow_tools=may_call_tools):
-                if kind == "text":
-                    emit({"type": "text", "text": value})
-                else:
-                    parts = value
+            parts = []
+            try:
+                async for kind, value in llm.stream(system, history, tools, allow_tools=may_call_tools):
+                    if kind == "text" and not bill:
+                        emit({"type": "text", "text": value})
+                    elif kind == "usage":
+                        usage.append(value)
+                    elif kind == "parts":
+                        parts = value
+            except llm.LLMError as error:
+                log.warning("LLM failed: %s", error)
+                if not bill:  # a bill can be shown without the model
+                    emit({"type": "error", "message": BUSY_MESSAGE})
+                    return
             calls = [part["functionCall"] for part in parts if "functionCall" in part]
             if not calls or not may_call_tools:
-                text = [part for part in parts if "functionCall" not in part]
-                if not any(part.get("text") for part in text):
-                    text = [{"text": "Sorry, I got a bit lost. Could you say that again?"}]
-                    emit({"type": "text", "text": text[0]["text"]})
-                await in_thread(chat_store.save, user["id"], ("model", text))
+                text = chat_store.message_text(parts)
+                if bill:
+                    text = f"{remove_questions(text)}\n\n{bill}".strip()
+                    emit({"type": "text", "text": text})
+                elif not text:
+                    text = "Sorry, I got a bit lost. Could you say that again?"
+                    emit({"type": "text", "text": text})
+                await in_thread(chat_store.save, user["id"], ("model", [{"text": text}]))
                 return
 
             answers = []
@@ -191,10 +210,15 @@ async def answer(user, token, port, emit):
                 emit({"type": "tool_end", "name": name, "ok": ok, "note": "" if ok else result})
                 if ok and name == "add_to_cart":
                     emit({"type": "cart", "cart": result})
+                    bill = ""  # the cart changed, so an earlier bill is no longer right
                 if ok and name == "preview_order":
                     emit({"type": "preview", "preview": result})
+                    bill = bill_text(result, language)
                 if ok and name == "place_order":
-                    emit({"type": "cart", "cart": (await mcp.call_tool("view_cart", {})).structured_content})
+                    cart = (await mcp.call_tool("view_cart", {})).structured_content
+                    emit({"type": "cart", "cart": cart})
+                    if result["status"] == "needs_second_confirmation":
+                        bill = bill_text(cart, language, second=True)
                 response = shorten(name, result) if ok else {"error": result}
                 answers.append({"functionResponse": {"id": call.get("id"), "name": name, "response": response}})
 
@@ -210,19 +234,17 @@ running = set()  # keeps a reference, so Python does not drop a running task
 
 async def run_message(user, token, port, text, emit):
     """Answer one message. Whatever goes wrong, the user gets a clear event and the chat stays usable."""
+    usage = []
     try:
         async with asyncio.timeout(MESSAGE_TIMEOUT_SECONDS):
             await in_thread(chat_store.save, user["id"], ("user", [{"text": text}]))
-            await answer(user, token, port, emit)
-    except llm.LLMError as error:
-        log.warning("LLM failed: %s", error)
-        emit({"type": "error", "message": "The AI is busy right now. Your cart is safe. Please try again in a minute."})
+            await answer(user, token, port, emit, usage)
     except Exception as error:
         log.error("Chat failed: %s", type(error).__name__)
         emit({"type": "error", "message": "Something went wrong. Your cart is safe. Please try again."})
     finally:
         busy_users.discard(user["id"])
-        emit({"type": "done"})
+        emit({"type": "done", "usage": usage})
 
 
 def start_message(user, token, port, text):

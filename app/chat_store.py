@@ -1,10 +1,15 @@
 """Saves the conversation, and answers the two questions the chat rules ask about it."""
 from psycopg.types.json import Jsonb
 
-from app.chat_rules import is_clear_yes, reply_language, stated_budget
+from app.chat_rules import asks_for_yes, is_clear_yes, reply_language, stated_budget
 from app.db import transaction
 
 HISTORY_ROWS = 24  # how much of the conversation the model sees
+NEW_BILL = "Call preview_order now to show a new bill, and stop"
+
+
+def message_text(parts):
+    return "".join(part.get("text", "") for part in parts)
 
 
 def save(user_id, *messages):
@@ -34,7 +39,7 @@ def read_chat(user):
     """The conversation as plain text, for the website."""
     messages = []
     for row in newest_rows(user["id"], 200):
-        text = "".join(part.get("text", "") for part in row["parts"])
+        text = message_text(row["parts"])
         if text and row["role"] != "tool":
             messages.append({"role": "user" if row["role"] == "user" else "assistant", "text": text})
     return {"messages": messages}
@@ -64,19 +69,26 @@ def language_of_chat(user_id):
 
 
 def why_not_place(user_id, confirmation_id):
-    """Return why this order may not be placed yet, or None if the user has clearly said yes to it."""
+    """Return why this order may not be placed yet, or None if the user has clearly said yes to exactly this bill."""
     with transaction() as conn:
-        bill = conn.execute("SELECT id, created_at FROM confirmations WHERE user_id = %s "
+        bill = conn.execute("SELECT id, total, created_at FROM confirmations WHERE user_id = %s "
                             "ORDER BY created_at DESC LIMIT 1", (user_id,)).fetchone()
-        message = conn.execute("SELECT parts, created_at FROM chat_messages WHERE user_id = %s AND role = 'user' "
-                               "ORDER BY id DESC LIMIT 1", (user_id,)).fetchone()
-    if bill is None:
-        return "There is no bill yet. Call preview_order first"
+        if bill is None:
+            return "There is no bill yet. Call preview_order first"
+        answers = conn.execute("SELECT id, parts FROM chat_messages WHERE user_id = %s AND role = 'user' "
+                               "AND created_at > %s ORDER BY id", (user_id, bill["created_at"])).fetchall()
+        if not answers:
+            return "The user has not answered this bill yet. Stop here"
+        reply = conn.execute("SELECT parts FROM chat_messages WHERE user_id = %s AND role = 'model' AND id < %s "
+                             "ORDER BY id DESC LIMIT 1", (user_id, answers[0]["id"])).fetchone()
+
     if confirmation_id != bill["id"]:
-        return "That is not the newest confirmation id. Call preview_order and show the user the new bill"
-    if message is None or message["created_at"] <= bill["created_at"]:
-        return "The user has not answered this bill yet. Show it, ask for a clear yes, and stop here"
-    if not is_clear_yes(message["parts"][0]["text"]):
-        return ("The user's message is not a clear yes. If they asked for a change, make it and preview again. "
-                "Otherwise ask them for a clear yes, and stop here")
+        return "That is not the newest confirmation id. " + NEW_BILL
+    if len(answers) > 1:
+        return "The user said something else after the bill, so this yes may be about that. " + NEW_BILL
+    if reply is None or not asks_for_yes(message_text(reply["parts"]), bill["total"]):
+        return "The user has not seen this bill in the chat. " + NEW_BILL
+    if not is_clear_yes(message_text(answers[0]["parts"])):
+        return ("The user's message is not a clear yes. If they asked for a change, make it and call preview_order. "
+                "If they asked a question, answer it")
     return None
