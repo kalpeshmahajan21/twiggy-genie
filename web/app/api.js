@@ -10,7 +10,9 @@ export const forgetToken = () => localStorage.removeItem(TOKEN);
 async function send(path, method = "GET", body) {
   const headers = { "Content-Type": "application/json" };
   if (hasToken()) headers.Authorization = `Bearer ${localStorage.getItem(TOKEN)}`;
-  const response = await fetch(API + path, { method, headers, body: body && JSON.stringify(body) });
+  const response = await fetch(API + path, { method, headers, body: body && JSON.stringify(body) }).catch(() => {
+    throw new Error("Cannot reach the server. It may be waking up. Please try again in a minute.");
+  });
   if (!response.ok) {
     const answer = await response.json().catch(() => ({}));
     const error = new Error(answer.error?.message || "Please check what you entered and try again.");

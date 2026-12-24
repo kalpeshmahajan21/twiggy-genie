@@ -18,3 +18,5 @@ __pycache__/
 # Website
 node_modules/
 .next/
+# Next.js writes this file by itself
+web/AGENTS.md
