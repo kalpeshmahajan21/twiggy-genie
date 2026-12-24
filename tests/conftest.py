@@ -3,12 +3,13 @@ import os
 import pytest
 from dotenv import load_dotenv
 
+from tests.db_guard import refusal_reason
+
 load_dotenv()
 TEST_URL = os.environ.get("TEST_DATABASE_URL")
-if not TEST_URL:
-    pytest.exit("Set TEST_DATABASE_URL first", returncode=1)
-if TEST_URL == os.environ.get("DATABASE_URL"):
-    pytest.exit("TEST_DATABASE_URL must not be the real database", returncode=1)
+problem = refusal_reason(TEST_URL, os.environ.get("DATABASE_URL"))
+if problem:
+    pytest.exit(problem, returncode=1)
 os.environ["DATABASE_URL"] = TEST_URL  # from here on the app uses the test database
 
 from fastapi.testclient import TestClient  # noqa: E402

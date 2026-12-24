@@ -2,12 +2,21 @@
 import hashlib
 import hmac
 import secrets
+from datetime import datetime, timedelta, timezone
 
 from psycopg.errors import UniqueViolation
 
 from app.db import transaction
 from app.errors import ServiceError
 from app.safety import clean_allergens
+
+LOGIN_TOKEN_LIFE = timedelta(days=7)
+# Judges use eval tokens, so these last until the end of 5 Feb 2027 in India.
+EVAL_TOKENS_EXPIRE = datetime.fromisoformat("2027-02-06T00:00:00+05:30")
+
+
+def login_expiry():
+    return datetime.now(timezone.utc) + LOGIN_TOKEN_LIFE
 
 
 def hash_password(password):
@@ -30,9 +39,10 @@ def hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def new_token(conn, user_id):
+def new_token(conn, user_id, expires_at):
     token = secrets.token_urlsafe(32)
-    conn.execute("INSERT INTO tokens (token_hash, user_id) VALUES (%s, %s)", (hash_token(token), user_id))
+    conn.execute("INSERT INTO tokens (token_hash, user_id, expires_at) VALUES (%s, %s, %s)",
+                 (hash_token(token), user_id, expires_at))
     return token
 
 
@@ -46,7 +56,7 @@ def find_city(conn, name):
     return city
 
 
-def create_user(profile, email=None, password=None, address=None):
+def create_user(profile, expires_at, email=None, password=None, address=None):
     """Create a user with an empty cart and return a token for them."""
     with transaction() as conn:
         city = find_city(conn, profile.city)
@@ -60,11 +70,15 @@ def create_user(profile, email=None, password=None, address=None):
         except UniqueViolation:
             raise ServiceError("email_taken", "An account with this email already exists")
         conn.execute("INSERT INTO carts (user_id) VALUES (%s)", (user["id"],))
-        return new_token(conn, user["id"])
+        return new_token(conn, user["id"], expires_at)
+
+
+def create_eval_user(profile):
+    return create_user(profile, EVAL_TOKENS_EXPIRE)
 
 
 def signup(form):
-    return create_user(form, form.email.strip().lower(), form.password, form.address)
+    return create_user(form, login_expiry(), form.email.strip().lower(), form.password, form.address)
 
 
 def login(form):
@@ -74,13 +88,14 @@ def login(form):
         correct = password_matches(form.password, user["password_hash"] if user else DUMMY_HASH)
         if not (user and correct):
             raise ServiceError("bad_login", "Wrong email or password", 401)
-        return new_token(conn, user["id"])
+        return new_token(conn, user["id"], login_expiry())
 
 
 def user_from_token(token):
-    """Return the user who owns this token, or None."""
+    """Return the user who owns this token, or None if it is unknown or expired."""
     with transaction() as conn:
-        return conn.execute("SELECT u.* FROM users u JOIN tokens t ON t.user_id = u.id WHERE t.token_hash = %s",
+        return conn.execute("SELECT u.* FROM users u JOIN tokens t ON t.user_id = u.id "
+                            "WHERE t.token_hash = %s AND t.expires_at > now()",
                             (hash_token(token),)).fetchone()
 
 

@@ -72,10 +72,12 @@ def test_chinese_without_soy_has_no_match(make_user):
     assert make_user(diet="veg", allergens=["soy"]).search(cuisine="Chinese") == []
 
 
-def test_profile_budget_is_the_default_and_the_request_beats_it(make_user):
+def test_price_limit_in_the_request_overrides_the_profile_budget(make_user):
     user = make_user(budget=150)
-    assert all(d["price"] <= 150 for d in dishes_of(user.search(limit=20)))
-    assert any(d["price"] > 150 for d in dishes_of(user.search(max_price=400, min_rating=3, limit=20)))
+    prices = lambda **f: [d["price"] for d in dishes_of(user.search(limit=20, **f))]  # noqa: E731
+    assert max(prices()) <= 150  # no limit in the request: the profile budget is used
+    assert 150 < max(prices(max_price=400)) <= 400  # higher limit wins
+    assert max(prices(max_price=110)) <= 110  # lower limit wins
 
 
 def test_first_intent_can_be_answered(make_user):

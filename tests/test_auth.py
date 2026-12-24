@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timedelta, timezone
 
 from app.db import transaction
 from tests.conftest import error_code
@@ -84,6 +85,33 @@ def test_eval_token_rejects_bad_values(client):
     assert client.post("/api/eval/token", json={**good, "diet": "vegan"}).status_code == 422
     unknown_city = client.post("/api/eval/token", json={**good, "city": "Paris"})
     assert unknown_city.status_code == 422 and error_code(unknown_city) == "unknown_city"
+
+
+def token_rows(client, headers):
+    user_id = client.get("/api/me", headers=headers).json()["id"]
+    with transaction() as conn:
+        return conn.execute("SELECT * FROM tokens WHERE user_id = %s", (user_id,)).fetchall()
+
+
+def test_login_tokens_last_7_days(client):
+    _, response = signup(client)
+    row = token_rows(client, bearer(response))[0]
+    assert abs(row["expires_at"] - datetime.now(timezone.utc) - timedelta(days=7)) < timedelta(minutes=5)
+
+
+def test_eval_tokens_last_until_the_end_of_5_feb_2027_in_india(client):
+    response = client.post("/api/eval/token", json={"diet": "veg", "city": "Pune"})
+    row = token_rows(client, bearer(response))[0]
+    assert row["expires_at"] == datetime.fromisoformat("2027-02-06T00:00:00+05:30")
+
+
+def test_expired_token_is_rejected(client):
+    _, response = signup(client)
+    row = token_rows(client, bearer(response))[0]
+    with transaction() as conn:
+        conn.execute("UPDATE tokens SET expires_at = now() - interval '1 second' WHERE token_hash = %s",
+                     (row["token_hash"],))
+    assert client.get("/api/me", headers=bearer(response)).status_code == 401
 
 
 def test_private_routes_need_a_valid_token(client):

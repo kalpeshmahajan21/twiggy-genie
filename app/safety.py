@@ -3,14 +3,12 @@ from app.errors import ServiceError
 
 KNOWN_ALLERGENS = {"dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish"}
 
-# Everyday words people use for the seven allergens in the dataset.
+# Everyday words, in the singular, for the seven allergens in the dataset.
 ALLERGEN_WORDS = {
-    "peanuts": ["peanut"], "groundnut": ["peanut"], "groundnuts": ["peanut"],
-    "nut": ["peanut", "tree_nut"], "nuts": ["peanut", "tree_nut"],
-    "tree_nuts": ["tree_nut"], "cashew": ["tree_nut"], "almond": ["tree_nut"],
-    "milk": ["dairy"], "lactose": ["dairy"], "wheat": ["gluten"],
-    "soya": ["soy"], "eggs": ["egg"],
-    "prawn": ["shellfish"], "prawns": ["shellfish"], "shrimp": ["shellfish"], "crab": ["shellfish"],
+    "groundnut": ["peanut"], "nut": ["peanut", "tree_nut"],
+    "cashew": ["tree_nut"], "almond": ["tree_nut"], "walnut": ["tree_nut"], "pistachio": ["tree_nut"],
+    "milk": ["dairy"], "lactose": ["dairy"], "wheat": ["gluten"], "soya": ["soy"],
+    "prawn": ["shellfish"], "shrimp": ["shellfish"], "crab": ["shellfish"], "lobster": ["shellfish"],
 }
 
 
@@ -19,8 +17,13 @@ def clean_allergens(words):
     result = set()
     for word in words:
         word = word.strip().lower().replace(" ", "_").replace("-", "_")
-        if word:
-            result.update(ALLERGEN_WORDS.get(word, [word]))
+        singular = word.removesuffix("s")
+        if singular in ALLERGEN_WORDS:
+            result.update(ALLERGEN_WORDS[singular])
+        elif singular in KNOWN_ALLERGENS:
+            result.add(singular)
+        elif word:
+            result.add(word)
     return sorted(result)
 
 
@@ -39,7 +42,8 @@ def blocked_reasons(user, dish):
         reasons.append("allergen information is missing")
     for allergen in user["allergens"]:
         if allergen not in KNOWN_ALLERGENS:
-            reasons.append(f"cannot check for your allergen: {allergen}")
+            reasons.append(f"cannot check for your allergen: {allergen}. "
+                           f"We only have data for {', '.join(sorted(KNOWN_ALLERGENS))}")
         elif allergen in (dish["allergens"] or []):
             reasons.append(f"contains your allergen: {allergen}")
 

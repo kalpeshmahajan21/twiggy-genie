@@ -30,7 +30,7 @@ def show_service_error(request, error):
 def current_user(login: Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))]):
     user = users.user_from_token(login.credentials) if login else None
     if user is None:
-        raise ServiceError("not_logged_in", "Send a valid bearer token", 401)
+        raise ServiceError("not_logged_in", "Your token is missing, wrong or expired. Log in again", 401)
     return user
 
 
@@ -45,7 +45,7 @@ def health():
 
 @app.post("/api/eval/token", response_model=Token)
 def eval_token(profile: EvalProfile):
-    return {"token": users.create_user(profile)}
+    return {"token": users.create_eval_user(profile)}
 
 
 @app.post("/api/auth/signup", response_model=Token, status_code=201)
