@@ -163,11 +163,11 @@ erDiagram
 | Table | Worth knowing |
 |---|---|
 | `restaurants`, `dishes` | The dataset, unchanged. `allergens` is NULL when we do not know them, and then users with an allergy cannot order the dish |
-| `users` | Diet, allergies, city, address, budget. The password is stored only as a salted scrypt hash |
+| `users` | Diet, allergies, city, address, budget, comfort food, and the limit and balance of the demo wallet. The password is stored only as a salted scrypt hash |
 | `tokens` | Only a hash of the token. Login tokens last 7 days |
 | `login_tries` | Failed logins for each email, as a hash. After 5 the email waits 15 minutes. It is the same for an email we do not know |
 | `carts`, `cart_items` | One cart per user, from one restaurant at a time |
-| `confirmations` | A random id, a hash of the cart, the total, an expiry after 10 minutes and when it was used |
+| `confirmations` | A random id, a hash of the cart, the total, the way of paying, an expiry after 10 minutes and when it was used |
 | `orders`, `order_items` | Names and prices are copied, so an old order never changes. There is no status column |
 | `chat_messages` | The conversation of each user, including tool calls |
 | `chat_usage` | Messages per user and day in India. The limit is 100 |
@@ -175,6 +175,33 @@ erDiagram
 | `demo_visitors` | Demo users of one visitor in this hour. Only a hash of the address, deleted after the hour |
 | `voice_usage` | Seconds of listening and letters of speaking per user and day in India |
 | `search_events`, `search_rejections` | The Why Engine. No user and no search words |
+
+## Best deal
+
+One rule, in `deals.py`: **the lowest final bill wins. If two bills are equal, the better dish rating wins, and then the faster one.**
+
+- The whole cart is compared, with its quantities and all charges. A restaurant that lacks one of the dishes is not compared.
+- Closed restaurants, other cities, and dishes against the diet or an allergy are left out first. So are bills over the budget.
+- A different size is only compared if no offer is left in the same size. The line then says that it is another size, and it is never
+  called a better deal.
+- The search marks the best place for each dish with `best_deal`, by the same rule for one dish. The model is told to add that one,
+  unless the user named a restaurant or wants the fastest or best rated. The bill then checks again and tells the truth, also if the
+  model chose another one.
+- A better deal elsewhere is mentioned once for each order. We never switch by ourselves.
+
+## Demo wallet
+
+It holds demo money only. `wallet_limit` is NULL when the wallet is off, and "add demo money" fills the balance up to the limit.
+
+1. The preview stores the way of paying, wallet or cash, with the confirmation id. So a yes always pays the way the bill said.
+2. `place_order` locks the cart and the user, checks the id, the cart and the balance, saves the order and takes the money, all in one
+   transaction. If any step fails, the database undoes all of them.
+3. The same id cannot pay twice, because it works once and `orders.confirmation_id` is unique.
+4. The balance cannot go below zero: the UPDATE has `wallet_balance >= total` in its WHERE, and the table has a CHECK as well.
+5. `cancel_order` locks the order. The first call marks it as cancelled and gives the money back. The next one sees that and stops.
+
+"Cash on delivery" and "add demo money" are answered by our code. If the message also changes the cart, the model gets it.
+Users of `/api/eval/token` have `is_eval`, so they can never have a wallet.
 
 ## Safety rules and where they live
 
@@ -216,6 +243,8 @@ erDiagram
 - **Mood and distress:** lists of phrases are never complete, and a joke can get the care text. We prefer one care text too many.
   A very unusual sentence depends on the model, and without a model only the list is left.
 - **No fees or tax:** the dataset has none, so we show 0 instead of inventing a number.
+- **The best deal looks at the price first:** a dish that costs Rs 1 less wins, even if it is rated much lower or comes much later. The
+  bill shows the other option, so the user can decide.
 - **Delivery time is an estimate:** cooking time plus straight-line distance at 25 km/h. A user's location is the
   centre of their city, not the typed address.
 - **Allergies depend on the dataset:** we can check eight allergens. We add two that it misses (gluten in Bhel Puri,
