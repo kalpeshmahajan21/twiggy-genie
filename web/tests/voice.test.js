@@ -232,7 +232,7 @@ test("a click, a quiet echo and a fan do not interrupt Genie", () => {
 });
 
 test("a short word over Genie is a complete recording", () => {
-  const isOver = createEndOfSpeech(0.004, 3); // the interruption was already heard
+  const isOver = createEndOfSpeech(0.004, true); // the interruption was already heard
   let time = 0;
   while (isOver(time < 200 ? 0.1 : 0.004, time) === null) time += 50;
   assert.ok(time < 1500, String(time));
@@ -261,6 +261,18 @@ test("silence, a loud fan and a click are not speech", () => {
   assert.equal(listenTo([400, 0.003]).answer, "silence");
   assert.equal(listenTo([400, 0.08]).answer, "silence");
   assert.equal(listenTo([10, 0.003], [1, 0.3], [400, 0.003]).answer, "silence");
+});
+
+test("short clicks before the person speaks do not end the recording", () => {
+  const click = [[2, 0.05], [6, 0.003]];
+  const { answer, time } = listenTo([10, 0.003], ...click, ...click, ...click, [40, 0.003], [12, 0.1], [60, 0.003]);
+  assert.equal(answer, "speech");
+  assert.ok(time > 5000, String(time)); // after the words, not after the clicks
+  assert.equal(listenTo([10, 0.003], ...click, ...click, ...click, ...click, [400, 0.003]).answer, "silence");
+});
+
+test("a quiet haan of a quarter of a second is speech", () => {
+  assert.equal(listenTo([20, 0.003], [5, 0.012], [60, 0.003]).answer, "speech");
 });
 
 test("a very long recording is cut, so it always fits the server's limit", () => {

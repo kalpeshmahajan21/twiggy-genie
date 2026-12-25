@@ -37,7 +37,7 @@ function createRecorder(context) {
           if (background === null) return;
           if (!onTalk()) return finish("silence");
           begin = performance.now() - BEFORE;
-          isOver = createEndOfSpeech(background, 3);
+          isOver = createEndOfSpeech(background, true);
         }
         const answer = isOver(loudness, performance.now() - begin);
         if (answer) finish(answer);

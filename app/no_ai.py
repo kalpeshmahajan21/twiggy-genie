@@ -5,6 +5,7 @@ import re
 
 from app.catalog import name_words, read_city
 from app.chat_rules import bill_text, is_clear_yes, status_text
+from app.db import transaction
 from app.hindi_food import to_english
 
 TRACK_WORDS = {"track", "where", "status", "kahan", "kidhar", "ट्रैक", "कहाँ", "कहां"}
@@ -17,6 +18,7 @@ WORDS = {
         "no_ai": "The AI is not available right now: every model is busy or has reached its limit. "
                  "Your cart is safe, and I can still search, show your bill, place your order and track it.",
         "found": "I found these. To order one, write it like this: {example}",
+        "no_match": "No restaurant in {city} has {food}, at any price.",
         "nothing": "I found nothing that is safe for you, open and in your budget.",
         "help": "Please write a dish name in English letters, such as \"paneer tikka\". You can also write \"bill\", "
                 "\"cart\" or \"track\".",
@@ -27,8 +29,9 @@ WORDS = {
     },
     "Hinglish": {
         "no_ai": "AI abhi available nahi hai: saare models busy hain ya unki limit khatam ho gayi hai. "
-                 "Aapka cart safe hai. Main ab bhi search, bill, order aur tracking kar sakta hoon.",
+                 "Aapka cart safe hai. Main ab bhi search, bill, order aur tracking kar sakti hoon.",
         "found": "Yeh mila. Order karne ke liye aise likhiye: {example}",
+        "no_match": "{city} mein kisi bhi restaurant ke paas {food} nahi hai, kisi bhi daam par.",
         "nothing": "Aapke liye safe, khula aur budget ke andar kuch nahi mila.",
         "help": "Dish ka naam English letters mein likhiye, jaise \"paneer tikka\". Aap \"bill\", \"cart\" ya \"track\" "
                 "bhi likh sakte hain.",
@@ -40,8 +43,9 @@ WORDS = {
     },
     "Hindi in Devanagari script": {
         "no_ai": "AI अभी उपलब्ध नहीं है: सभी मॉडल व्यस्त हैं या उनकी सीमा पूरी हो गई है। "
-                 "आपका कार्ट सुरक्षित है। मैं अब भी खोज, बिल, ऑर्डर और ट्रैकिंग कर सकता हूँ।",
+                 "आपका कार्ट सुरक्षित है। मैं अब भी खोज, बिल, ऑर्डर और ट्रैकिंग कर सकती हूँ।",
         "found": "यह मिला। ऑर्डर करने के लिए ऐसे लिखिए: {example}",
+        "no_match": "{city} में किसी भी रेस्टोरेंट के पास {food} नहीं है, किसी भी दाम पर।",
         "nothing": "आपके लिए सुरक्षित, खुला और बजट के अंदर कुछ नहीं मिला।",
         "help": "डिश का नाम अंग्रेज़ी अक्षरों में लिखिए, जैसे \"paneer tikka\"। आप \"bill\", \"cart\" या \"track\" भी लिख सकते हैं।",
         "not_possible": "यह डिश अभी नहीं जुड़ सकती। रेस्टोरेंट बंद है, डिश मेन्यू में नहीं है, या आपकी डाइट या एलर्जी के लिए सही नहीं है।",
@@ -53,14 +57,18 @@ WORDS = {
 
 
 def food_words(message, user):
-    """The words of the message that are in a dish name or cuisine of this city: "a masala dosa please" -> "masala dosa"."""
-    restaurants, dishes = read_city(user)
+    """The words of the message that are in any dish name, or a cuisine of this city: "a masala dosa please" -> "masala dosa".
+
+    Dishes of other cities count too, so we can say "no biryani in Pune" instead of not understanding the word."""
+    restaurants, _ = read_city(user)
+    with transaction() as conn:
+        dishes = conn.execute("SELECT DISTINCT name FROM dishes").fetchall()
     known = set().union(*(name_words(dish["name"]) for dish in dishes),
                         *(name_words(place["cuisine"]) for place in restaurants.values()))
     return " ".join(word for word in re.findall(r"[a-z]+", to_english(message).lower()) if word.removesuffix("s") in known)
 
 
-async def reply(message, food, language, suggested, run, cart_changed=False):
+async def reply(message, food, city, language, suggested, run, cart_changed=False):
     """Returns the text of the answer. run(name, args) calls one MCP tool and returns (ok, result)."""
     words = WORDS[language]
     asked = set(re.findall(r"\w+", message.lower().replace("ँ", "ं"))) | set(message.lower().split())
@@ -86,6 +94,8 @@ async def reply(message, food, language, suggested, run, cart_changed=False):
         ok, result = await run("search_restaurants", {"query": food})
         dishes = [{**dish, "restaurant": place["name"]} for place in (result["restaurants"] if ok else [])
                   for dish in place["matching_dishes"][:1]]
+        if ok and result["no_match"]:
+            return words["no_match"].format(city=city, food=food)
         return list_dishes(dishes[:3], words) if dishes else words["nothing"]
     return "\n".join([words["help"], *([list_dishes(suggested, words)] if suggested else [])])
 

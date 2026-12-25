@@ -149,3 +149,18 @@ def test_menu_shows_the_corrected_allergens(make_user, find_dish):
     dish = find_dish("d.name LIKE 'Bhel Puri%%'")
     menu = make_user().get(f"/api/restaurants/{dish['restaurant_id']}/menu").json()
     assert next(d for d in menu["dishes"] if d["id"] == dish["id"])["allergens"] == ["gluten", "peanut"]
+
+
+def test_replace_cart_always_empties_the_cart_first(make_user, find_dish):
+    user = make_user()
+    user.add("D0001", quantity=3)
+    assert [(i["dish_id"], i["quantity"]) for i in user.add("D0001", replace_cart=True).json()["items"]] == [("D0001", 1)]
+    second = find_dish("d.restaurant_id = 'R001' AND d.id <> 'D0001'")
+    assert [i["dish_id"] for i in user.add(second["id"], replace_cart=True).json()["items"]] == [second["id"]]
+
+
+def test_a_refused_dish_does_not_empty_the_cart(make_user):
+    user = make_user()
+    user.add("D0001", quantity=3)
+    assert user.add("D9999", replace_cart=True).status_code == 404
+    assert user.cart()["items"][0]["quantity"] == 3

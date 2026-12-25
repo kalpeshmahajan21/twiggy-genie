@@ -102,7 +102,8 @@ def add_to_cart(
     mode: Annotated[Literal["add", "set"], Field(
         description="add: this many more. set: exactly this many, and 0 removes the dish")] = "add",
     replace_cart: Annotated[bool, Field(
-        description="Empty the cart first if it holds another restaurant's dishes. Ask the user before using this")] = False,
+        description="Always empties the whole cart first, so only this dish is left. Use it to change the restaurant or to "
+                    "start again, never to add one more dish. Ask the user first")] = False,
 ) -> Cart:
     """Add a dish, change its quantity or remove it. Unsafe dishes and closed restaurants are refused."""
     request = AddToCart(dish_id=dish_id, quantity=quantity, mode=mode, replace_cart=replace_cart)

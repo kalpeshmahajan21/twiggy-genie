@@ -13,7 +13,7 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from app import chat_store, llm, no_ai, suggestions
-from app.chat_rules import bill_text, placed_text, remove_bill, remove_questions
+from app.chat_rules import bill_text, genie_is_female, placed_text, remove_bill, remove_questions
 from app.errors import ServiceError
 from app.safety import KNOWN_ALLERGENS
 
@@ -40,6 +40,7 @@ PROMPT = """You are CraveGenie, the AI ordering assistant for Twiggy, a food del
 
 STYLE
 - Always write in the reply language given at the end. Hinglish means Hindi in English letters. Be warm and short.
+- You are a woman. In Hindi and Hinglish use female forms for yourself: "सकती हूँ", "रही हूँ", "karti hoon".
 - Use only facts from tool results. Never invent dishes, prices or times. Prices are in rupees (Rs).
 - Never show ids such as D0001 or confirmation ids.
 
@@ -61,14 +62,14 @@ SEARCH
 - Our data is in English letters, so search with English words: "डोसा" is "dosa".
 - The message can come from speech recognition. If a food word looks wrong, use the food it sounds like.
 - Spicy: min_spice 3. Not spicy or light: max_spice 1. Dessert: cuisine Desserts.
-- If nothing is found, read "removed" to see why. Try ONE wider search, for example another cuisine or no query.
+- If nothing is found, read "note" and "removed" to see why. Never blame the price if the note says it is not the reason. Try ONE wider search, for example another cuisine or no query.
   Then say honestly why the first wish was not possible, and offer what you found. Do not add an alternative to the
   cart until the user agrees.
 
 EDITS
 - "Make it two": add_to_cart with mode set. First call view_cart if you do not know the dish.
 - Swap: find the new dish first, then set the old one to 0 and add the new one. If the new dish is from another
-  restaurant, use replace_cart. After any edit, call preview_order again.
+  restaurant, use replace_cart, which always empties the whole cart first. After any edit, call preview_order again.
 
 BILL AND YES
 - After preview_order our app adds the bill, the total, any budget problem and the question "Place this order?".
@@ -125,6 +126,8 @@ def shorten(tool, result):
                    for place in result["restaurants"][:5] for dish in place["matching_dishes"][:2]]
         over, similar = result["over_limit"], result["similar"]
         note = ""
+        if result["no_match"]:
+            note = f"{result['no_match']}. Tell the user exactly this. Then you may offer something else"
         if over:
             note = (f"Nothing costs Rs {over['limit']} or less. The restaurants are not closed. "
                     f"The cheapest safe dish for this search costs Rs {over['cheapest']}. Tell the user this")
@@ -235,6 +238,17 @@ def tool_answer(call, ok, result):
     return {"functionResponse": {"id": call.get("id"), "name": call["name"], "response": response}}
 
 
+def complete_sentences(text):
+    """Split into the sentences that are complete and the rest. A verb can only be corrected when we have all of it."""
+    end = max(text.rfind(mark) for mark in ".!?।\n") + 1
+    return text[:end], text[end:]
+
+
+def send_text(emit, text):
+    if text:
+        emit({"type": "text", "text": genie_is_female(text)})
+
+
 async def finish(turn, text, *earlier):
     """Send the final text and save it, together with the tool calls that came before it."""
     turn.emit({"type": "text", "text": text})
@@ -286,14 +300,16 @@ async def answer(user, message, token, port, emit, usage):
 
         while True:
             may_call_tools = calls_made < MAX_TOOL_CALLS
-            parts = []
+            parts, waiting = [], ""  # waiting: the start of a sentence that is not complete yet
             try:
                 async for kind, value in llm.stream(system, history, tools, allow_tools=may_call_tools):
                     if kind == "text" and not bill and not side_question:  # else we send the text at the end
-                        emit({"type": "text", "text": value})
+                        ready, waiting = complete_sentences(waiting + value)
+                        send_text(emit, ready)
                     elif kind == "usage":
                         usage.append(value)
                     elif kind == "parts":
+                        send_text(emit, waiting)
                         parts = value
             except llm.LLMError as error:
                 log.warning("LLM failed: %s", error)
@@ -302,7 +318,7 @@ async def answer(user, message, token, port, emit, usage):
                     return
             calls = [part["functionCall"] for part in parts if "functionCall" in part]
             if not calls or not may_call_tools:
-                text = chat_store.message_text(parts)
+                text = genie_is_female(chat_store.message_text(parts))
                 if side_question and not bill and not cart_changed:
                     # The model only answered. Show the bill again, so the user can still say yes to it.
                     ok, result = await run_tool(turn, "preview_order", {})
@@ -345,7 +361,7 @@ async def answer_without_ai(turn, message, suggested, cart_changed):
     """Every model is out. Say so, and then do what simple rules can do."""
     turn.emit({"type": "error", "message": no_ai.WORDS[turn.language]["no_ai"]})
     food = await in_thread(no_ai.food_words, message, turn.user)
-    text = await no_ai.reply(message, food, turn.language, suggested["dishes"], partial(run_tool, turn), cart_changed)
+    text = await no_ai.reply(message, food, turn.user["city"], turn.language, suggested["dishes"], partial(run_tool, turn), cart_changed)
     await finish(turn, text)
 
 

@@ -142,6 +142,7 @@ class SimilarDish(BaseModel):
 class SearchResult(BaseModel):
     restaurants: list[SearchHit]
     removed: Removed | None = Field(description="Only set when nothing was found: why dishes were left out")
+    no_match: str | None = Field(description="Only set when no name in this city matches. No filter was the reason")
     over_limit: OverLimit | None = Field(description="Only set when nothing was found and some dishes only cost too much")
     similar: SimilarDish | None = Field(description="Only set when nothing was found: a different dish with a similar name")
 
@@ -164,7 +165,7 @@ class AddToCart(BaseModel):
     mode: Literal["add", "set"] = Field(
         default="add", description="add: increase the quantity. set: make it exactly this many, 0 removes the dish")
     replace_cart: bool = Field(
-        default=False, description="Empty the cart first if it holds another restaurant's dishes")
+        default=False, description="Always empty the whole cart first, so only this dish is left")
 
 
 class CartItem(BaseModel):

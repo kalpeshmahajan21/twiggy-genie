@@ -14,12 +14,12 @@ YES_WORDS = {
 # These count only as a whole. "haan do" is not a clear yes, because "do" is also the number two.
 YES_PHRASES = [
     "go ahead", "do it", "place it", "place order", "place the order", "place my order", "order it",
-    "kar do", "mangwa do", "manga do", "theek hai", "thik hai",
-    "ठीक है", "कर दो", "कर दीजिए", "कर दीजिये", "मंगवा दो", "मँगवा दो", "मंगा दो", "मंगवा दीजिए",
+    "kar do", "kar de", "kijiye", "kijie", "kar dijiye", "kar dijie", "mangwa do", "manga do", "theek hai", "thik hai",
+    "ठीक है", "कर दो", "कर दे", "कर दें", "कीजिए", "कीजिये", "कर दीजिए", "कर दीजिये", "मंगवा दो", "मँगवा दो", "मंगा दो", "मंगवा दीजिए",
 ]
 POLITE_WORDS = {
     "please", "now", "thanks", "thank", "you", "great", "perfect", "good", "fine", "that's", "i", "absolutely",
-    "definitely", "ji", "bhai", "yaar", "abhi", "order", "the", "it", "my", "जी", "ऑर्डर", "अभी",
+    "definitely", "ji", "bhai", "yaar", "abhi", "order", "place", "the", "it", "my", "जी", "ऑर्डर", "अभी",
     "प्लीज", "प्लीज़", "प्लेस", "द", "करो", "भाई", "यार", "थैंक्स",
 }
 
@@ -161,6 +161,21 @@ def remove_questions(text):
     """Drop every sentence with a question mark, so the model cannot ask something next to our question."""
     sentences = re.split(r"(?<=[.!?।\n])\s+", text)
     return " ".join(sentence for sentence in sentences if "?" not in sentence).strip()
+
+
+# Genie's voice is a woman's, so she must say "सकती हूँ" and never "सकता हूँ". The model knows this but can forget it.
+FEMALE = [(re.compile(pattern, re.IGNORECASE), new) for pattern, new in [
+    (r"(?<!क्)या (हूँ|हूं)", r"ई \1"), (r"(?<!क्य)ा (हूँ|हूं)", r"ी \1"),  # गया हूँ, सकता हूँ, रहा हूँ
+    (r"([ूुऊउ][ँं]ग)ा(?![\u0900-\u0963])", r"\1ी"),  # करूँगा
+    (r"(मैं [^।.!?\n]*सकत)ा(?! है)(?![\u0900-\u0963])", r"\1ी"),  # मैं नहीं कर सकता
+    (r"(?<!\bky)a (hoon|hun|hu)\b", r"i \1"), (r"(oong|ung)a\b", r"\1i"), (r"(\bmain [^.!?\n]*\bsakt)a\b(?! hai)", r"\1i"),
+]]
+
+
+def genie_is_female(text):
+    for pattern, new in FEMALE:
+        text = pattern.sub(new, text)
+    return text
 
 
 # What the user reads when an order moves on. Our code writes this, not the model.

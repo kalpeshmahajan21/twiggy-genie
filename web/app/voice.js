@@ -130,18 +130,20 @@ export function createVoice({ recorder, hear, speaker, ears, onHeard, onChange }
 
 // Decides when a recording is over. Call it again and again with the loudness (0 to 1) and the time in milliseconds.
 // It answers "speech" one second after the last word, "silence" if nobody spoke, or null to go on.
-// quietest is the background noise of this room, if it is known. loudPieces is how much speech was already heard.
-export function createEndOfSpeech(quietest = 1, loudPieces = 0) {
+// Speech is loud for about 0.2 seconds. A click is shorter, and the quiet after it takes its count away again.
+// quietest is the background noise of this room, if it is known. spoke is true if speech was already heard.
+export function createEndOfSpeech(quietest = 1, spoke = false) {
+  let talking = 0;
   let lastLoud = 0;
   return (loudness, time) => {
     quietest = Math.min(quietest, Math.max(loudness, 0.003));
     if (loudness > 3 * quietest) {
-      loudPieces += 1;
+      talking += 1;
       lastLoud = time;
-    }
-    const spoke = loudPieces >= 3;
+    } else talking = Math.max(0, talking - 1);
+    spoke ||= talking >= 4;
     if (spoke && (time - lastLoud > 1000 || time >= 20000)) return "speech";
-    if (!spoke && time >= 8000) return "silence";
+    if (!spoke && ((time >= 8000 && talking === 0) || time >= 20000)) return "silence";
     return null;
   };
 }

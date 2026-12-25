@@ -43,13 +43,24 @@ def remove_item(conn, user, dish_id):
                  "AND NOT EXISTS (SELECT 1 FROM cart_items WHERE user_id = %s)", (user["id"], user["id"]))
 
 
+def empty_cart(conn, user):
+    conn.execute("DELETE FROM cart_items WHERE user_id = %s", (user["id"],))
+    conn.execute("UPDATE carts SET restaurant_id = NULL WHERE user_id = %s", (user["id"],))
+
+
 def add_to_cart(user, request):
-    """Add a dish, or set its exact quantity. Nothing is saved if any check fails."""
+    """Add a dish, or set its exact quantity. With replace_cart the old cart is emptied first.
+
+    Nothing is saved if any check fails."""
     if request.mode == "add" and request.quantity == 0:
         raise ServiceError("bad_quantity", "To remove a dish, use mode set with quantity 0", 422)
 
     with transaction() as conn:
         cart = lock_cart(conn, user)
+
+        if request.replace_cart and request.quantity == 0:
+            empty_cart(conn, user)
+            return read_cart(conn, user)
 
         # Removing is always allowed, even if the dish is no longer safe for the user.
         if request.quantity == 0:
@@ -62,11 +73,11 @@ def add_to_cart(user, request):
         restaurant = conn.execute("SELECT * FROM restaurants WHERE id = %s", (dish["restaurant_id"],)).fetchone()
         check_can_order(user, dish, restaurant)
 
-        if cart["restaurant_id"] not in (None, restaurant["id"]):
-            if not request.replace_cart:
-                raise ServiceError("different_restaurant",
-                                   "Your cart has dishes from another restaurant. Send replace_cart to start again")
-            conn.execute("DELETE FROM cart_items WHERE user_id = %s", (user["id"],))
+        if request.replace_cart:
+            empty_cart(conn, user)
+        elif cart["restaurant_id"] not in (None, restaurant["id"]):
+            raise ServiceError("different_restaurant",
+                               "Your cart has dishes from another restaurant. Send replace_cart to start again")
 
         current = conn.execute("SELECT quantity FROM cart_items WHERE user_id = %s AND dish_id = %s",
                                (user["id"], dish["id"])).fetchone()

@@ -727,3 +727,37 @@ def test_100_messages_a_day_for_each_user(server, chat, script):
         conn.execute("UPDATE chat_usage SET day = day - 1 WHERE user_id = %s", (user_id(user),))
     script("hi")
     say("a new day")
+
+
+# ---------- Faults from the voice test ----------
+
+def test_the_model_learns_that_the_city_has_no_such_dish(chat, script):
+    seen = script([call("search_restaurants", query="biryani", max_price=300)], "Sorry, no biryani in Pune.")
+    chat(city="Pune")[1]("Biryani under 300")
+    assert "not the price" in last_result(seen[1]["contents"], "search_restaurants")["note"]
+
+
+def test_without_ai_the_real_reason_is_given_too(chat, no_ai):
+    no_ai()
+    text = reply(chat(city="Pune")[1]("Biryani under 300"))
+    assert "Pune" in text and "biryani" in text and "budget" not in text
+
+
+def test_a_male_verb_split_over_two_pieces_is_corrected(chat, script):
+    script([{"text": "मैं ऑर्डर कर सक"}, {"text": "ता हूँ। और कुछ?"}])
+    user, say = chat()
+    assert reply(say("डोसा")) == "मैं ऑर्डर कर सकती हूँ। और कुछ?"
+    assert "सकती" in user.get("/api/chat").json()["messages"][-1]["text"]
+
+
+def test_genie_is_told_to_speak_as_a_woman(chat, script):
+    seen = script("Hi")
+    chat()[1]("hello")
+    assert "सकती हूँ" in seen[0]["system"]
+
+
+@pytest.mark.parametrize("message", ["मुझे डोसा चाहिए", "bhai kuch khana do"])
+def test_our_own_lines_are_female(chat, no_ai, message):
+    no_ai()
+    text = of_type(chat()[1](message), "error")[0]["message"]
+    assert "sakti hoon" in text or "सकती हूँ" in text

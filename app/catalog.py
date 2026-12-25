@@ -116,7 +116,15 @@ def search_restaurants(user, filters):
     if too_expensive and not found:
         over_limit = {"limit": max_price, "cheapest": min(too_expensive)}
     return {"restaurants": found[:filters.limit], "removed": None if found else removed, "over_limit": over_limit,
+            "no_match": None if removed["matching"] or similar else no_match(user, filters),
             "similar": None if found else min(similar, key=lambda dish: dish["price"], default=None)}
+
+
+def no_match(user, filters):
+    """The real reason when not one name matches. Without it the model blames the price or the diet."""
+    asked = " and ".join(f'"{words}"' for words in (filters.query, filters.cuisine) if words) or "this search"
+    return (f"No restaurant in {user['city']} has anything that matches {asked}, at any price. "
+            "The reason is not the price, the diet, an allergy or closing time")
 
 
 def get_menu(user, restaurant_id):

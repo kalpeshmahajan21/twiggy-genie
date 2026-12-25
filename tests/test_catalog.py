@@ -182,3 +182,15 @@ def test_a_similar_dish_must_pass_every_safety_rule(make_user):
     # We cannot check a sesame allergy, so nothing is safe to offer, not even a similar dish.
     result = search_all(make_user(city="Pune", allergens=["sesame"]), query="masala dosa", max_price=250)
     assert result["similar"] is None
+
+
+@pytest.mark.parametrize("filters", [{"query": "biryani", "max_price": 300}, {"query": "बिरयानी"}, {"cuisine": "Biryani"}])
+def test_when_no_name_matches_the_result_says_so(make_user, filters):
+    # Pune has no biryani at all, at any price.
+    reason = search_all(make_user(city="Pune"), **filters)["no_match"]
+    assert "Pune" in reason and "biryani" in reason.lower() and "not the price" in reason
+
+
+def test_no_match_is_empty_when_a_rule_removed_the_dishes(make_user):
+    assert search_all(make_user(), query="dosa", max_price=1)["no_match"] is None
+    assert search_all(make_user(), query="dosa")["no_match"] is None
