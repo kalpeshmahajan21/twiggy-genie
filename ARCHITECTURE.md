@@ -141,6 +141,51 @@ Our search is code, so it knows which rule removed which dish. Each search saves
 many dishes each rule removed. It never saves the user or the words. `GET /api/insights` returns only totals of the last
 7 days and hides every group with fewer than 5 searches. All data so far is simulated: it comes from tests and demo users.
 
+## What Genie learns
+
+All of it is in `learned.py`. Our code counts orders. The model decides nothing here, and it never sees the list.
+
+1. When our chat places an order, one word is saved with it: `dish`, `dish_budget`, `restaurant`, `usual` or `genie`. The message is
+   not saved with the order. It is `genie` if the user did not name the dish before Genie did. Orders from the API, from other
+   MCP clients and from eval users have no word, because we do not know how they were chosen. They do not count.
+2. The orders are counted each time, so there is no second copy that can be wrong.
+
+| Number | Value | Why |
+|---|---|---|
+| `LOVE_ORDERS` in `LOVE_DAYS` | 10 in any 30 days | Every third day. Two or three orders can be chance |
+| `LOOK_BACK_DAYS` | 60 | Taste changes. But love from last month should survive a holiday |
+| `PLACE_DISHES` | 3 different dishes | One dish ordered 10 times is love for the dish, not for the restaurant |
+| `ASK_AGAIN_DAYS` | 30 | A no, or no answer, should not be asked about after each order |
+
+| The user said | Counts for |
+|---|---|
+| "Butter Chicken", or "my usual" | this dish here, the restaurant, the kind of dish, the time of day |
+| "something from Tadka Cafe" | the restaurant |
+| "pav bhaji under 200" | the kind of dish and the time of day. The price chose the restaurant, not the user |
+| "something nice", "something under 200" | nothing: Genie picked it |
+
+- **The question** comes from our code, after an order that contains the thing it asks about. The answer is read before we look for an
+  open bill. So a yes to it can only save, even with a full cart and an open bill.
+- **"My usual"** takes the saved habit of this meal first, then a saved dish, restaurant or kind of dish, and then the old rule: the
+  dish ordered most, at least twice. For a restaurant it offers the dish ordered most there and asks if they want another one.
+- **A bad mood** offers the comfort food from the profile first, because the user typed that for exactly this. Then the usual.
+- **Dessert** is offered after a main dish, once in 12 hours, as a separate order, because a cart holds one restaurant.
+- Every offer passes the diet, allergy, budget, city and opening checks again, and the normal bill and yes follow.
+- **Sample history** (`sample_history.py`) is about 65 made-up orders with `is_sample`. Those users are not counted in the Why Engine.
+
+## Location
+
+`location.py` and `RINGS` in `catalog.py`. The browser rounds the place to 3 decimals, about 100 metres, and the server rounds again.
+
+- The nearest city centre within 40 km becomes the city. Farther away nothing is saved, and the user chooses a city.
+- With a location, the search takes the smallest ring with a match: 3, 5, 10 or 20 km, nearest first. Without one, it sorts by rating.
+- "What is good nearby?" is answered by our code: up to 3 open places rated 4.0 or more that have a dish for this user. They are called
+  top rated. We have no data about who is famous.
+- The model gets `km` and `within_km`, never the coordinates. For other AI assistants we also remove the map of an order, because it
+  shows the home. The coordinates travel in the body of a request, so they are in no address and no log.
+- Deleting the location also puts the city centre into old orders, which keep a copy for the map.
+- Eval users cannot set a location, so they work exactly as before.
+
 ## Data model
 
 ```mermaid
@@ -155,6 +200,7 @@ erDiagram
     users ||--o{ orders : places
     orders ||--o{ order_items : contains
     users ||--o{ chat_messages : writes
+    users ||--o{ learned : "was asked about"
     users ||--o{ chat_usage : "has per day"
     users ||--o{ voice_usage : "has per day"
     search_events ||--o{ search_rejections : "has reasons"
@@ -169,6 +215,7 @@ erDiagram
 | `carts`, `cart_items` | One cart per user, from one restaurant at a time |
 | `confirmations` | A random id, a hash of the cart, the total, the way of paying, an expiry after 10 minutes and when it was used |
 | `orders`, `order_items` | Names and prices are copied, so an old order never changes. There is no status column |
+| `learned` | What Genie asked about, and yes, no or deleted. What it learned is counted from `orders.chosen` |
 | `chat_messages` | The conversation of each user, including tool calls |
 | `chat_usage` | Messages per user and day in India. The limit is 100 |
 | `spending` | Rupees for Sarvam on each day in India, for all users together |
@@ -242,6 +289,9 @@ Users of `/api/eval/token` have `is_eval`, so they can never have a wallet.
   in the database.
 - **Mood and distress:** lists of phrases are never complete, and a joke can get the care text. We prefer one care text too many.
   A very unusual sentence depends on the model, and without a model only the list is left.
+- **Learning:** a dish counts as named only if its words are in the message. "The second one" counts as picked by Genie. So Genie
+  learns a little too slowly, but it does not claim love that is not there.
+- **Location:** the distance is a straight line. Below 20 km the nearest match wins, even if a better rated one is a bit farther.
 - **No fees or tax:** the dataset has none, so we show 0 instead of inventing a number.
 - **The best deal looks at the price first:** a dish that costs Rs 1 less wins, even if it is rated much lower or comes much later. The
   bill shows the other option, so the user can decide.

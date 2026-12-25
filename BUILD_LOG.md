@@ -244,3 +244,17 @@
 - What broke on the live site: after a cancel the money was back, but the model told an old balance. Now our code writes that answer.
 - What broke in the evals: Sarvam asked "shall I add it?" and added the dish in the same step, so the user saw two questions. Our code now holds a question back until it knows that no tool call follows.
 - Evals on Sarvam, once: 38 of 40 with 1 violation, and 8 of 8. The run is saved as it was, from before the last fix.
+
+**What Genie learns, and location (26 Dec)**
+
+- I decided: only orders teach Genie, and only the ones the user chose. 10 orders in 30 days is love. A yes to "your usual?" saves and
+  never orders.
+- Claude decided: the answer to that question is read before we look for an open bill. A test has a full cart and an open bill, says
+  yes, and checks that no order appears.
+- What broke: after deleting "Butter Chicken from Grill Co 43" the same orders came back as "Butter Chicken, from any restaurant".
+  Deleting a dish now covers both.
+- What broke: two questions in one message, "Something sweet after that?" and "Shall I start an order?". Now it is one.
+- What broke: without a location the model still said "three nearby options". It now gets told that we do not know where the user is.
+- A test failed because the rounded test place had the same latitude as the centre of Bengaluru. The test place moved, the check stayed.
+- The map of an order shows the home. Our website may see it, but we now remove it for other AI assistants if it is a real location.
+- Evals on Sarvam, once: 39 of 40 with no violation, and 8 of 8. The one failure is the dessert under Rs 150, which does not exist.
