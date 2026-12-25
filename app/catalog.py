@@ -8,6 +8,7 @@ from app.safety import allergen_reasons, blocked_reasons, diet_reasons, dish_all
 
 SPEED_KMPH = 25  # our estimate for a scooter in city traffic
 DISHES_PER_RESTAURANT = 3
+RINGS = (3, 5, 10, 20)  # km. With a location we search in these steps, and never farther
 
 
 def distance_km(lat1, lng1, lat2, lng2):
@@ -24,7 +25,21 @@ def travel_minutes(km):
 
 def add_travel(user, restaurant):
     km = distance_km(restaurant["lat"], restaurant["lng"], user["lat"], user["lng"])
-    return {**restaurant, "travel_minutes": travel_minutes(km)}
+    shown = round(km, 1) if user.get("located") else None  # without a location the distance would be from the city centre
+    return {**restaurant, "travel_minutes": travel_minutes(km), "distance_km": shown}
+
+
+def in_reach(restaurant):
+    """False only if the user shared a location and this is more than 20 km away."""
+    return restaurant["distance_km"] is None or restaurant["distance_km"] <= RINGS[-1]
+
+
+def nearest_ring(user, found):
+    """The restaurants of the smallest ring that has any, and its size. Everything and None without a location."""
+    if not user.get("located") or not found:
+        return found, None
+    ring = next(ring for ring in RINGS if any(place["distance_km"] <= ring for place in found))
+    return [place for place in found if place["distance_km"] <= ring], ring
 
 
 def add_details(dish, restaurant):
@@ -112,14 +127,15 @@ def why_removed(user, dish, restaurant, filters, max_price):
 
 
 def read_city(user, cuisine=None):
-    """All restaurants of the user's city, open or not, as {id: restaurant}, and all their dishes."""
+    """All restaurants of the user's city, open or not, as {id: restaurant}, and all their dishes. With a location: only up to 20 km away."""
     with transaction() as conn:
         restaurants = conn.execute(
             "SELECT * FROM restaurants WHERE city = %s AND (%s::text IS NULL OR lower(cuisine) = lower(%s))",
             (user["city"], cuisine, cuisine)).fetchall()
+        restaurants = [place for r in restaurants if in_reach(place := add_travel(user, r))]
         dishes = conn.execute("SELECT * FROM dishes WHERE restaurant_id = ANY(%s)",
                               ([r["id"] for r in restaurants],)).fetchall()
-    return {r["id"]: add_travel(user, r) for r in restaurants}, dishes
+    return {r["id"]: r for r in restaurants}, dishes
 
 
 def cheapest_first(dish):
@@ -176,12 +192,12 @@ def search_restaurants(user, filters):
         if not reasons:
             restaurant["matching_dishes"].append(dish)
 
-    found = [hit for hit in hits.values() if hit["matching_dishes"]]
+    found, within_km = nearest_ring(user, [hit for hit in hits.values() if hit["matching_dishes"]])
     best = best_of_each([{**dish, "restaurant": hit["name"]} for hit in found for dish in hit["matching_dishes"]])
     for hit in found:
         hit["matching_dishes"].sort(key=lambda d: (-d["rating"], d["eta_minutes"], d["id"]))
         del hit["matching_dishes"][DISHES_PER_RESTAURANT:]
-    found.sort(key=lambda r: (-r["rating"], r["travel_minutes"], r["id"]))
+    found.sort(key=lambda r: (r["distance_km"] or 0, -r["rating"], r["travel_minutes"], r["id"]))  # nearest first with a location
     if not user.get("has_sample_history"):
         why_engine.record(user["city"], bool(found), removed)
     over_limit = None
@@ -190,7 +206,7 @@ def search_restaurants(user, filters):
     missing = not removed["matching"] and not similar  # the city does not have this at all
     found = found[:filters.limit]
     shown = dict.fromkeys(dish["name"] for hit in found for dish in hit["matching_dishes"])  # each name once
-    return {"restaurants": found, "best_deals": [best[name] for name in shown if name in best], "removed": None if found else removed, "over_limit": over_limit,
+    return {"restaurants": found, "within_km": within_km, "best_deals": [best[name] for name in shown if name in best], "removed": None if found else removed, "over_limit": over_limit,
             "no_match": no_match(user, filters) if missing else None,
             "close_dishes": close_dishes(user, filters, max_price) if missing else [],
             "similar": None if found else min(similar, key=lambda dish: dish["price"], default=None)}
@@ -199,7 +215,8 @@ def search_restaurants(user, filters):
 def no_match(user, filters):
     """The real reason when not one name matches. Without it the model blames the price or the diet."""
     asked = " and ".join(f'"{words}"' for words in (filters.query, filters.cuisine) if words) or "this search"
-    return (f"No restaurant in {user['city']} has anything that matches {asked}, at any price. "
+    where = f"within {RINGS[-1]} km of the user" if user.get("located") else f"in {user['city']}"
+    return (f"No restaurant {where} has anything that matches {asked}, at any price. "
             "The reason is not the price, the diet, an allergy or closing time")
 
 

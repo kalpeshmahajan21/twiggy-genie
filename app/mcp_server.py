@@ -39,6 +39,15 @@ class BearerTokens(TokenVerifier):
         return AccessToken(token=token, client_id="twiggy", scopes=[], claims={"user": user})
 
 
+def hide_home(user, result):
+    """The map shows where the user is. If they shared their location, another AI assistant must not get it."""
+    if user["located"] and result.get("map"):
+        return {**result, "map": None}
+    if user["located"] and result.get("order"):
+        return {**result, "order": hide_home(user, result["order"])}
+    return result
+
+
 def run(result_model, service_function, *arguments):
     """Call a service function as the logged-in user.
 
@@ -47,7 +56,7 @@ def run(result_model, service_function, *arguments):
     """
     user = get_access_token().claims["user"]
     try:
-        return result_model.model_validate(service_function(user, *arguments))
+        return result_model.model_validate(hide_home(user, service_function(user, *arguments)))
     except ServiceError as error:
         raise ToolError(f"{error.code}: {error.message}")
 

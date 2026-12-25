@@ -111,6 +111,9 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS is_sample BOOLEAN NOT NULL DEFAULT F
 ALTER TABLE users ADD COLUMN IF NOT EXISTS has_sample_history BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS learning BOOLEAN NOT NULL DEFAULT TRUE;
 
+-- TRUE: lat and lng are the user's own place from the browser, rounded to about 100 metres. FALSE: the centre of the city.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS located BOOLEAN NOT NULL DEFAULT FALSE;
+
 -- What Genie asked about, and the answer. The key is for example "dish:R055:Gulab Jamun". Only "yes" makes it a usual.
 CREATE TABLE IF NOT EXISTS learned (
     user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

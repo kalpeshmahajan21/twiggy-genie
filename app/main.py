@@ -8,11 +8,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app import agent, carts, catalog, chat_store, learned, order_updates, orders, speech, suggestions, users, wallet, why_engine
+from app import agent, carts, catalog, chat_store, learned, location, order_updates, orders, speech, suggestions, users, wallet, why_engine
 from app.db import close_pool
 from app.errors import ServiceError
 from app.mcp_server import create_mcp_app, mcp
-from app.models import (AddToCart, Cart, ChatHistory, ChatMessage, EvalProfile, Insights, Learned, Login, Menu, Order, PlaceOrder,
+from app.models import (AddToCart, Cart, ChatHistory, ChatMessage, EvalProfile, Insights, Learned, Login, Menu, MyPlace, Order, PlaceAnswer, PlaceOrder,
                         PlaceResult, Preview, PreviewRequest, Profile, ProfileUpdate, SearchFilters, SearchResult, Signup,
                         SpeakText, Suggestions, Token)
 from app.timing import show_in_logs
@@ -96,6 +96,17 @@ def get_profile(user: CurrentUser):
 @app.patch("/api/me", response_model=Profile)
 def update_profile(user: CurrentUser, changes: ProfileUpdate):
     return users.update_profile(user, changes)
+
+
+@app.put("/api/me/location", response_model=PlaceAnswer)
+def share_location(user: CurrentUser, place: MyPlace):
+    """Save the rounded location. It comes in the body, so it is in no address and no log."""
+    return location.share(user, place)
+
+
+@app.delete("/api/me/location", response_model=Profile)
+def delete_location(user: CurrentUser):
+    return wallet.in_profile(location.delete(user))
 
 
 @app.get("/api/me/learned", response_model=Learned)

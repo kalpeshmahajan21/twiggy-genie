@@ -47,7 +47,7 @@ def save_demo_users(conn):
             "(%(email)s, %(password_hash)s, %(diet)s, %(allergens)s, %(city)s, %(address)s, %(lat)s, %(lng)s, %(budget)s) "
             "ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, diet = EXCLUDED.diet, "
             "allergens = EXCLUDED.allergens, city = EXCLUDED.city, address = EXCLUDED.address, "
-            "lat = EXCLUDED.lat, lng = EXCLUDED.lng, budget = EXCLUDED.budget",
+            "lat = EXCLUDED.lat, lng = EXCLUDED.lng, located = FALSE, budget = EXCLUDED.budget",
             {**demo, **find_city(conn, demo["city"]), "password_hash": hash_password(DEMO_PASSWORD)})
 
 

@@ -100,7 +100,8 @@ BILL_WORDS = {
     "English": {
         "title": "Your bill from {restaurant}:",
         "charges": "Item total: Rs {items}. Delivery: Rs {delivery}. Tax: Rs {tax}.",
-        "total": "Total: Rs {total}. Arrives in about {eta} minutes.",
+        "total": "Total: Rs {total}. Arrives in about {eta} minutes{km}.",
+        "km": ", from {km} km away",
         "over": "This is Rs {over} over your budget of Rs {budget}.",
         "second": "Orders above Rs 2,000 need a second yes.",
         "question": "Place this order for Rs {total}? (yes/no)",
@@ -108,7 +109,8 @@ BILL_WORDS = {
     "Hinglish": {
         "title": "{restaurant} se aapka bill:",
         "charges": "Item total: Rs {items}. Delivery: Rs {delivery}. Tax: Rs {tax}.",
-        "total": "Total: Rs {total}. Lagbhag {eta} minute mein pahunchega.",
+        "total": "Total: Rs {total}. Lagbhag {eta} minute mein pahunchega{km}.",
+        "km": ", {km} km door se",
         "over": "Yeh aapke Rs {budget} ke budget se Rs {over} zyada hai.",
         "second": "Rs 2,000 se upar ke order ke liye dobara haan chahiye.",
         "question": "Rs {total} ka yeh order place kar doon? (haan/nahi)",
@@ -116,7 +118,8 @@ BILL_WORDS = {
     "Hindi in Devanagari script": {
         "title": "{restaurant} से आपका बिल:",
         "charges": "आइटम का कुल: Rs {items}. डिलीवरी: Rs {delivery}. टैक्स: Rs {tax}.",
-        "total": "कुल: Rs {total}. लगभग {eta} मिनट में पहुँचेगा।",
+        "total": "कुल: Rs {total}. लगभग {eta} मिनट में पहुँचेगा{km}।",
+        "km": ", {km} km दूर से",
         "over": "यह आपके Rs {budget} के बजट से Rs {over} ज़्यादा है।",
         "second": "Rs 2,000 से ऊपर के ऑर्डर के लिए दोबारा हाँ चाहिए।",
         "question": "Rs {total} का यह ऑर्डर कर दूँ? (हाँ/नहीं)",
@@ -214,7 +217,8 @@ def bill_text(bill, language, second=False):
     lines = [words["title"].format(restaurant=bill["restaurant"]["name"])]
     lines += [f"{item['quantity']} x {item['name']}: Rs {item['line_total']}" for item in bill["items"]]
     lines.append(words["charges"].format(items=bill["item_total"], delivery=bill["delivery_fee"], tax=bill["tax"]))
-    lines.append(words["total"].format(total=total, eta=bill["eta_minutes"]))
+    km = bill["restaurant"].get("distance_km")  # only if the user shared a location
+    lines.append(words["total"].format(total=total, eta=bill["eta_minutes"], km="" if km is None else words["km"].format(km=km)))
     if budget and total > budget:
         lines.append(words["over"].format(over=total - budget, budget=budget))
     if bill.get("deal"):

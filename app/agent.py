@@ -12,7 +12,7 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import catalog, chat_store, learned, llm, mood, no_ai, suggestions, wallet
+from app import catalog, chat_store, learned, llm, location, mood, no_ai, suggestions, wallet
 from app.chat_rules import (WALLET_WORDS, bill_text, deal_line, genie_is_female, is_clear_yes, is_question, money_back_text, only_about_payment, payment_wish,
                             placed_text, remove_bill, remove_health_claims, remove_questions)
 from app.errors import ServiceError
@@ -131,7 +131,9 @@ def short_cart(cart):
 def shorten(tool, result):
     """Keep only what the model needs. This saves tokens on the free plan."""
     if tool == "search_restaurants":
+        km = {place["id"]: place["distance_km"] for place in result["restaurants"]}
         options = [{**short_dish(dish), "restaurant": dish["restaurant"], "restaurant_id": dish["restaurant_id"],
+                    **({"km": km[dish["restaurant_id"]]} if result["within_km"] else {}),
                     **({"best_deal": True} if dish.get("best_deal") else {})}
                    for dish in catalog.best_deals_first(result, places=5, each=2)]
         over, similar = result["over_limit"], result["similar"]
@@ -153,7 +155,7 @@ def shorten(tool, result):
                      "Do not search again, and do not add it before the user agrees")
         if note:
             return {"options": [], "removed": result["removed"], "note": note.removeprefix(". ")}
-        return {"options": options, "removed": result["removed"]}
+        return {"options": options, "removed": result["removed"], **({"within_km": result["within_km"]} if result["within_km"] else {})}
     if tool == "get_menu":
         dishes = [short_dish(dish) for dish in result["dishes"] if dish["can_order"]]
         return {"restaurant": result["restaurant"]["name"], "is_open": result["restaurant"]["is_open"],
@@ -460,6 +462,9 @@ async def answer(user, message, token, port, emit, usage, deadline):
     if about_mood:  # also without any model
         await answer_mood(user, emit, *about_mood)
         return
+    if user["located"] and await in_thread(location.asks_nearby, message):
+        await send_and_save(emit, user, await in_thread(location.nearby_text, {**user, "budget": budget or user["budget"]}, language))
+        return
     agreed = await in_thread(chat_store.agreed_bill, user["id"])
     side_question = await in_thread(chat_store.asked_beside_bill, user["id"])
     asks_something = side_question or is_question(message)
@@ -486,6 +491,9 @@ async def answer(user, message, token, port, emit, usage, deadline):
         system = system_prompt(user, cart_is_empty=not cart["items"], budget=budget, language=language,
                                suggested=suggested)
         mood_fact = await in_thread(mood.fact, user, message)
+        location_fact = await in_thread(location.fact, user, message)
+        if location_fact:
+            system += f"\n- {location_fact}"
         if mood_fact:
             system += f"\n- {mood_fact}"
             suggested = {**suggested, "dishes": []}  # without a model, nothing is pushed either

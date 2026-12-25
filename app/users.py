@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from psycopg.errors import UniqueViolation
 
-from app import mood, sample_history, wallet
+from app import location, mood, sample_history, wallet
 from app.db import transaction
 from app.errors import ServiceError
 from app.models import EvalProfile
@@ -152,16 +152,21 @@ def update_profile(user, changes):
     """Change only the fields that were sent. A new wallet limit also sets the balance, the same limit changes nothing."""
     if changes.wallet_limit and user["is_eval"]:
         raise ServiceError("no_wallet", "Users of /api/eval/token have no wallet", 403)
-    new = {**user, **changes.model_dump(exclude_unset=True)}
+    new = {**user, **changes.model_dump(exclude_unset=True, exclude={"city"})}
     with transaction() as conn:
         if changes.city is not None:
-            new.update(find_city(conn, changes.city))
+            city = find_city(conn, changes.city)
+            if not user["located"]:
+                new.update(city)
+            elif city["city"] != user["city"]:  # the form always sends the city, and the same city must not end the location
+                location.clean_orders(conn, user)
+                new.update({**city, "located": False})
         if changes.comfort_food is not None:
             new["comfort_food"] = mood.clean_food(changes.comfort_food)
         new["allergens"] = clean_allergens(new["allergens"])
         saved = conn.execute(
             "UPDATE users SET diet = %(diet)s, allergens = %(allergens)s, city = %(city)s, address = %(address)s, "
-            "lat = %(lat)s, lng = %(lng)s, budget = %(budget)s, "
+            "lat = %(lat)s, lng = %(lng)s, located = %(located)s, budget = %(budget)s, "
             "comfort_food = %(comfort_food)s, learning = %(learning)s, wallet_limit = %(wallet_limit)s, wallet_balance = CASE "
             "WHEN %(wallet_limit)s::integer IS NULL OR wallet_limit = %(wallet_limit)s THEN wallet_balance ELSE %(wallet_limit)s END "
             "WHERE id = %(id)s RETURNING *", new).fetchone()

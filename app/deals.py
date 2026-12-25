@@ -1,5 +1,5 @@
 """The best deal for a dish. One rule: the lowest final bill wins. If two are equal, the better rating, then the faster one."""
-from app.catalog import add_details, add_travel, cheapest_first, why_removed
+from app.catalog import add_details, add_travel, cheapest_first, in_reach, why_removed
 from app.db import transaction
 from app.models import SearchFilters
 
@@ -45,7 +45,7 @@ def compare(conn, user, cart, budget):
         dish = add_details(row, place)
         if row["id"] in in_cart:
             ratings.append(row["rating"])
-        elif not why_removed(user, dish, place, SearchFilters(), max_price=None):
+        elif in_reach(place) and not why_removed(user, dish, place, SearchFilters(), max_price=None):
             menus.setdefault(place["id"], []).append(dish)
 
     here = {"total": cart["total"], "rating": round(sum(ratings) / len(ratings), 1) if ratings else 0, "eta_minutes": cart["eta_minutes"]}

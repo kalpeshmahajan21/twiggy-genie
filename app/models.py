@@ -76,6 +76,18 @@ class Profile(BaseModel):
     wallet_limit: int | None = Field(description="null if the demo wallet is off")
     wallet_balance: int | None = Field(description="Demo money in rupees. No real money")
     learning: bool
+    located: bool = Field(description="True if lat and lng are the user's own place, rounded to about 100 metres")
+
+
+class MyPlace(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+
+
+class PlaceAnswer(BaseModel):
+    delivers: bool = Field(description="False: no city of ours is within 40 km, and nothing was saved")
+    city: str | None
+    message: str
 
 
 class LearnedFact(BaseModel):
@@ -120,6 +132,7 @@ class Restaurant(BaseModel):
     open_hours: str
     is_open: bool
     travel_minutes: int
+    distance_km: float | None = Field(default=None, description="Only for a user who shared a location")
 
 
 class Dish(BaseModel):
@@ -168,6 +181,7 @@ class CloseDish(Dish):
 
 class SearchResult(BaseModel):
     restaurants: list[SearchHit]
+    within_km: int | None = Field(default=None, description="With a location: the search stopped at this distance, because it found something")
     removed: Removed | None = Field(description="Only set when nothing was found: why dishes were left out")
     no_match: str | None = Field(description="Only set when no name in this city matches. No filter was the reason")
     close_dishes: list[CloseDish] = Field(description="Only with no_match: up to 2 close dishes that this user can order. "
