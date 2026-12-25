@@ -13,7 +13,7 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from app import chat_store, llm, no_ai, suggestions
-from app.chat_rules import bill_text, placed_text, remove_questions
+from app.chat_rules import bill_text, placed_text, remove_bill, remove_questions
 from app.errors import ServiceError
 from app.safety import KNOWN_ALLERGENS
 
@@ -168,6 +168,14 @@ async def list_tools(mcp):
             for tool in (await mcp.list_tools()).tools]
 
 
+def lower_price(price, budget):
+    """The lower of the model's price and the user's budget. The model may send a number, "300" or nonsense."""
+    try:
+        return min(int(price), budget) or budget
+    except (TypeError, ValueError):
+        return budget
+
+
 async def call_tool(mcp, user, budget, tool_names, name, args):
     """Run one tool call from the model, after our own rules. Returns (ok, full result or error text)."""
     if name not in tool_names:
@@ -179,7 +187,7 @@ async def call_tool(mcp, user, budget, tool_names, name, args):
     if budget and name == "preview_order":
         args = {**args, "budget": budget}  # the user's own words beat the model's number
     if budget and name == "search_restaurants":
-        args = {**args, "max_price": min(args.get("max_price") or budget, budget)}
+        args = {**args, "max_price": lower_price(args.get("max_price"), budget)}
     result = await mcp.call_tool(name, args)
     if result.is_error:
         return False, result.content[0].text.removeprefix(f"Error executing tool {name}: ")
@@ -295,8 +303,7 @@ async def answer(user, message, token, port, emit, usage):
             if not calls or not may_call_tools:
                 text = chat_store.message_text(parts)
                 if bill:
-                    title = bill.split("\n")[0]
-                    text = text.split(title)[0]  # the model sometimes copies an earlier bill
+                    text = remove_bill(text, bill)
                     await finish(turn, f"{remove_questions(text)}\n\n{bill}".strip())
                 elif not text:
                     await finish(turn, "Sorry, I got a bit lost. Could you say that again?")

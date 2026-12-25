@@ -95,9 +95,13 @@ async def ask_once(model, system, contents, tools, allow_tools):
                     chunk = json.loads(line[6:])
                     usage = api.read_usage(chunk) or usage  # the last chunk has the final numbers
                     for part in api.read_parts(chunk):
+                        if not parts and set(part) == {"text"}:
+                            part = {"text": part["text"].lstrip()}  # no empty lines before the answer
+                            if not part["text"]:
+                                continue
                         parts.append(part)
                         if part.get("text"):
-                            if len(parts) == 1 and part["text"].lstrip().startswith(LEAKED_TOOL_CALL):
+                            if len(parts) == 1 and part["text"].startswith(LEAKED_TOOL_CALL):
                                 raise TryAgain("wrote a tool call as text")
                             yield "text", part["text"]
         parts = api.finish(parts)

@@ -253,6 +253,16 @@ def test_stated_budget_is_for_the_total(chat, script):
     assert "400" in result["budget_warning"] and "cheaper" in result["next_step"]
 
 
+@pytest.mark.parametrize("max_price, highest", [("300", 300), ("900", 400), ("cheap", 400), (None, 400)])
+def test_a_price_from_the_model_can_be_text(chat, script, max_price, highest):
+    # Sarvam writes numbers as text. That once crashed the chat.
+    seen = script([call("search_restaurants", query="dosa", max_price=max_price)], "ok")
+    events = chat()[1]("dosa under 400")
+    assert tool_ends(events) == [("search_restaurants", True)]
+    options = last_result(seen[1]["contents"], "search_restaurants")["options"]
+    assert options and all(option["price"] <= highest for option in options)
+
+
 def test_budget_is_remembered_until_the_next_one(chat, script):
     script("ok", [call("add_to_cart", dish_id=DISH)], [call("preview_order")], "over", [call("preview_order")], "fine")
     _, say = chat()
@@ -407,6 +417,13 @@ def test_a_bill_copied_by_the_model_is_shown_only_once(chat, script):
            "Crispy and rated 4.1.\nYour bill from Chaat Hub 1:\n1 x Mysore Masala Dosa: Rs 343\nPlace this order for Rs 343? (yes/no)")
     text = reply(chat()[1]("order a dosa"))
     assert text.startswith("Crispy and rated 4.1.") and text.count("Your bill from") == text.count("(yes/no)") == 1
+
+
+def test_a_bill_in_the_models_own_words_is_removed_too(chat, script):
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")],
+           "Crispy and rated 4.1. Your bill:\n1 x Mysore Masala Dosa: Rs 343\nTotal: Rs 343.")
+    text = reply(chat()[1]("order a dosa"))
+    assert text.startswith("Crispy and rated 4.1.") and text.count("Total") == 1
 
 
 def test_the_model_learns_that_the_budget_removed_everything(chat, script):

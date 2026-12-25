@@ -140,6 +140,12 @@ def asks_for_yes(text, total):
     return text.endswith(tuple(words["question"].format(total=total) for words in BILL_WORDS.values()))
 
 
+def remove_bill(text, bill):
+    """The model sometimes copies an earlier bill, or writes its own. Our bill comes after its text, so cut the copy off."""
+    title = bill.split("\n")[0]
+    return re.split(re.escape(title) + r"|\bYour bill\b[^.\n]*:", text)[0]
+
+
 def remove_questions(text):
     """Drop every sentence with a question mark, so the model cannot ask something next to our question."""
     sentences = re.split(r"(?<=[.!?।\n])\s+", text)

@@ -242,6 +242,11 @@ def test_sarvam_text_is_streamed_without_its_thinking(provider):
     assert ask() == [("text", "नम"), ("text", "स्ते"), ("parts", [{"text": "नम"}, {"text": "स्ते"}])]
 
 
+def test_empty_lines_at_the_start_are_not_shown(provider):
+    provider(sarvam_sse({"content": "\n"}, {"content": "\n\nHi"}, {"content": "\nyou"}), models=[SARVAM])
+    assert [text for kind, text in ask() if kind == "text"] == ["Hi", "\nyou"]
+
+
 def test_a_broken_sarvam_tool_call_is_tried_again(provider):
     broken = {"tool_calls": [{"index": 0, "id": "a", "function": {"name": "view_cart", "arguments": "{\"a\":"}}]}
     provider(sarvam_sse(broken), sarvam_sse({"content": "Hi"}), models=[SARVAM])
