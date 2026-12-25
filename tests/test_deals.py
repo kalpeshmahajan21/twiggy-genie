@@ -193,3 +193,17 @@ def test_a_better_deal_is_mentioned_once(chat, script):
     second = reply(say("one more"))
     assert "Desi Cafe 55" in first and "Desi Cafe 55" not in second
     assert user.cart()["restaurant"]["name"] == "Green Cafe 103"
+
+
+def test_a_question_before_a_tool_call_is_dropped(chat, script):
+    """The model once asked "shall I add it?" and added it in the same step. Then the user saw two questions."""
+    _, say = chat()
+    script([{"text": "It is rated 4.1. Shall I add it?"}, call("add_to_cart", dish_id=CHEAPEST), call("preview_order")])
+    text = reply(say("gulab jamun"))
+    assert text.count("?") == 1 and "Shall I add it" not in text and "It is rated 4.1." in text
+
+
+def test_a_question_without_a_tool_call_stays(chat, script):
+    _, say = chat()
+    script([{"text": "I have two ideas. Sweet or spicy? "}, {"text": "Tell me."}])
+    assert reply(say("something nice")) == "I have two ideas. Sweet or spicy? Tell me."

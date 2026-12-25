@@ -430,13 +430,16 @@ async def answer(user, message, token, port, emit, usage, deadline):
                 async with asyncio.timeout_at(deadline):
                     async for kind, value in llm.stream(system, history, [*tools, mood.CARE_TOOL_FOR_MODEL], allow_tools=may_call_tools):
                         if kind == "text" and not bill and not side_question:  # else we send the text at the end
-                            ready, waiting = complete_sentences(waiting + value)
-                            send_text(emit, ready)
+                            waiting += value
+                            if "?" not in waiting:  # a question waits until we know that no tool call follows it
+                                ready, waiting = complete_sentences(waiting)
+                                send_text(emit, ready)
                         elif kind == "usage":
                             usage.append(value)
                         elif kind == "parts":
-                            send_text(emit, waiting)
                             parts = value
+                            acts = any("functionCall" in part for part in parts)
+                            send_text(emit, remove_questions(waiting) if acts else waiting)
             except (llm.LLMError, TimeoutError) as error:
                 too_slow = isinstance(error, TimeoutError)
                 log.warning("LLM failed: %s", "no answer in time" if too_slow else error)
