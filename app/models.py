@@ -122,9 +122,15 @@ class Removed(BaseModel):
     rating: int
 
 
+class OverLimit(BaseModel):
+    limit: int = Field(description="The price limit this search used")
+    cheapest: int = Field(description="Lowest price of a dish that is fine except for the price")
+
+
 class SearchResult(BaseModel):
     restaurants: list[SearchHit]
     removed: Removed | None = Field(description="Only set when nothing was found: why dishes were left out")
+    over_limit: OverLimit | None = Field(description="Only set when nothing was found and some dishes only cost too much")
 
 
 class MenuDish(Dish):

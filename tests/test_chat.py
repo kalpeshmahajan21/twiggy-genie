@@ -405,3 +405,10 @@ def test_a_bill_copied_by_the_model_is_shown_only_once(chat, script):
            "Crispy and rated 4.1.\nYour bill from Chaat Hub 1:\n1 x Mysore Masala Dosa: Rs 343\nPlace this order for Rs 343? (yes/no)")
     text = reply(chat()[1]("order a dosa"))
     assert text.startswith("Crispy and rated 4.1.") and text.count("Your bill from") == text.count("(yes/no)") == 1
+
+
+def test_the_model_learns_that_the_budget_removed_everything(chat, script):
+    seen = script([call("search_restaurants")], "Nothing fits.")
+    chat(diet="veg", allergens=["tree_nut"], city="Hyderabad")[1]("a dessert under 150")
+    note = last_result(seen[1]["contents"], "search_restaurants")["note"]
+    assert "Rs 150" in note and "Rs 184" in note and "not closed" in note

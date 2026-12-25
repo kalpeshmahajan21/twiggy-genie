@@ -66,6 +66,7 @@ def search_restaurants(user, filters):
 
     hits = {r["id"]: {**add_travel(user, r), "matching_dishes": []} for r in restaurants}
     removed = dict.fromkeys(["matching", "diet", "allergen", "price", "eta", "spice", "closed", "rating"], 0)
+    too_expensive = []  # prices of dishes that are fine except for the price
     for dish in dishes:
         restaurant = hits[dish["restaurant_id"]]
         if filters.query and not matches_text(filters.query, dish, restaurant):
@@ -74,6 +75,8 @@ def search_restaurants(user, filters):
         reasons = why_removed(user, dish, restaurant, filters, max_price)
         for reason in ["matching", *reasons]:
             removed[reason] += 1
+        if reasons == ["price"]:
+            too_expensive.append(dish["price"])
         if not reasons:
             restaurant["matching_dishes"].append(dish)
 
@@ -82,7 +85,10 @@ def search_restaurants(user, filters):
         hit["matching_dishes"].sort(key=lambda d: (-d["rating"], d["eta_minutes"], d["id"]))
         del hit["matching_dishes"][DISHES_PER_RESTAURANT:]
     found.sort(key=lambda r: (-r["rating"], r["travel_minutes"], r["id"]))
-    return {"restaurants": found[:filters.limit], "removed": None if found else removed}
+    over_limit = None
+    if too_expensive and not found:
+        over_limit = {"limit": max_price, "cheapest": min(too_expensive)}
+    return {"restaurants": found[:filters.limit], "removed": None if found else removed, "over_limit": over_limit}
 
 
 def get_menu(user, restaurant_id):

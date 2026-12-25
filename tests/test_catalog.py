@@ -140,3 +140,10 @@ def test_removed_counts_closed_and_spice(make_user):
 def test_removed_when_the_city_has_no_such_dish(make_user):
     removed = search_all(make_user(city="Pune"), query="paneer biryani")["removed"]
     assert set(removed.values()) == {0}
+
+
+def test_nothing_in_the_budget_tells_the_cheapest_safe_price(make_user):
+    user = make_user(diet="veg", allergens=["tree_nut"], city="Hyderabad")
+    assert search_all(user, max_price=150)["over_limit"] == {"limit": 150, "cheapest": 184}
+    assert search_all(user, query="unicorn")["over_limit"] is None
+    assert search_all(user, max_price=400)["over_limit"] is None
