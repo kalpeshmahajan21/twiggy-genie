@@ -1,4 +1,5 @@
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -146,3 +147,74 @@ def test_demo_logins_work_and_a_new_deploy_resets_them(client):
 def test_readme_shows_the_demo_logins():
     readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
     assert DEMO_PASSWORD in readme and all(demo["email"] in readme for demo in DEMO_USERS)
+
+
+# ---------- Guessing passwords ----------
+
+def try_login(client, email, password="wrong-password"):
+    return client.post("/api/auth/login", json={"email": email, "password": password})
+
+
+def age_tries(minutes):
+    with transaction() as conn:
+        conn.execute("UPDATE login_tries SET last_try = last_try - make_interval(mins => %s)", (minutes,))
+
+
+def test_after_5_wrong_passwords_even_the_right_one_must_wait_15_minutes(client):
+    body, _ = signup(client)
+    assert [try_login(client, body["email"]).status_code for _ in range(5)] == [401] * 5
+    blocked = try_login(client, f" {body['email'].upper()} ", body["password"])  # the same email, written differently
+    assert blocked.status_code == 429 and error_code(blocked) == "too_many_tries"
+    age_tries(14)
+    assert try_login(client, body["email"], body["password"]).status_code == 429
+    age_tries(1)
+    assert try_login(client, body["email"], body["password"]).status_code == 200
+
+
+def test_an_unknown_email_is_blocked_in_the_same_way(client):
+    body, _ = signup(client)
+    unknown = f"{uuid.uuid4().hex}@example.com"
+    for _ in range(6):
+        known_answer, unknown_answer = try_login(client, body["email"]), try_login(client, unknown)
+        assert (known_answer.status_code, known_answer.json()) == (unknown_answer.status_code, unknown_answer.json())
+    assert unknown_answer.status_code == 429
+
+
+def test_a_correct_login_starts_the_count_again(client):
+    body, _ = signup(client)
+    for _ in range(2):
+        for _ in range(4):
+            assert try_login(client, body["email"]).status_code == 401
+        assert try_login(client, body["email"], body["password"]).status_code == 200
+
+
+def test_one_blocked_email_does_not_block_another(client):
+    blocked, other = signup(client)[0], signup(client)[0]
+    for _ in range(6):
+        try_login(client, blocked["email"])
+    assert try_login(client, other["email"], other["password"]).status_code == 200
+
+
+def test_many_tries_at_the_same_moment_do_not_get_around_the_limit(client):
+    body, _ = signup(client)
+    with ThreadPoolExecutor(12) as pool:
+        codes = list(pool.map(lambda _: try_login(client, body["email"]).status_code, range(12)))
+    assert codes.count(401) == 5 and codes.count(429) == 7
+
+
+def test_emails_of_failed_logins_are_not_stored_as_plain_text(client):
+    email = f"{uuid.uuid4().hex}@example.com"
+    try_login(client, email)
+    with transaction() as conn:
+        assert email not in str(conn.execute("SELECT * FROM login_tries").fetchall())
+
+
+# ---------- Try the demo ----------
+
+def test_every_demo_is_a_new_private_user(client):
+    first, second = [client.post("/api/auth/demo") for _ in range(2)]
+    assert first.status_code == second.status_code == 201
+    assert client.post("/api/cart/items", json={"dish_id": "D0001"}, headers=bearer(first)).status_code == 200
+    assert client.get("/api/cart", headers=bearer(second)).json()["items"] == []
+    profiles = [client.get("/api/me", headers=bearer(answer)).json() for answer in (first, second)]
+    assert profiles[0]["id"] != profiles[1]["id"] and profiles[0]["email"] is None

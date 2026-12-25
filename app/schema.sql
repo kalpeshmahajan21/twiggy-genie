@@ -146,3 +146,14 @@ CREATE TABLE IF NOT EXISTS voice_usage (
     letters INTEGER NOT NULL,
     PRIMARY KEY (user_id, day)
 );
+
+-- Login tries that did not succeed yet. Only a hash of the email, because it can be somebody who has no account.
+CREATE TABLE IF NOT EXISTS login_tries (
+    email_hash TEXT PRIMARY KEY,
+    tries      INTEGER NOT NULL,
+    last_try   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Where the order goes. The user can move to another city later. Orders from before this change have none.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;

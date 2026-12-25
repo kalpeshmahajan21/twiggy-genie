@@ -91,9 +91,10 @@ def save_order(conn, user, cart, confirmation_id):
     travel = cart["restaurant"]["travel_minutes"]
     conn.execute(
         "INSERT INTO orders (id, user_id, restaurant_id, confirmation_id, address, item_total, delivery_fee, tax, "
-        "total, prep_minutes, eta_minutes) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        "total, prep_minutes, eta_minutes, lat, lng) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         (order_id, user["id"], cart["restaurant"]["id"], confirmation_id, user["address"], cart["item_total"],
-         cart["delivery_fee"], cart["tax"], cart["total"], cart["eta_minutes"] - travel, cart["eta_minutes"]))
+         cart["delivery_fee"], cart["tax"], cart["total"], cart["eta_minutes"] - travel, cart["eta_minutes"],
+         user["lat"], user["lng"]))
     for item in cart["items"]:
         conn.execute("INSERT INTO order_items (order_id, dish_id, name, unit_price, quantity) "
                      "VALUES (%s, %s, %s, %s, %s)",
@@ -155,6 +156,21 @@ def next_change(minutes, prep_minutes, eta_minutes):
     return min(60 * (step - minutes) for step in (ACCEPTED_AT, PREPARING_AT, prep_minutes, eta_minutes) if step > minutes)
 
 
+def rider_position(restaurant, home, minutes, prep_minutes, eta_minutes):
+    """Simulated: the rider leaves when the food is ready and moves in a straight line, only by our server's clock."""
+    if minutes >= eta_minutes:
+        return home
+    share = max(0, minutes - prep_minutes) / (eta_minutes - prep_minutes) if eta_minutes > prep_minutes else 0
+    return {axis: restaurant[axis] + share * (home[axis] - restaurant[axis]) for axis in ("lat", "lng")}
+
+
+def delivery_map(order):
+    restaurant = {"lat": order["from_lat"], "lng": order["from_lng"]}
+    home = {"lat": order["to_lat"], "lng": order["to_lng"]}
+    return {"simulated": True, "restaurant": restaurant, "home": home,
+            "rider": rider_position(restaurant, home, order["minutes"], order["prep_minutes"], order["eta_minutes"])}
+
+
 def open_orders(user, also=()):
     """Orders that are still on their way, plus the ones in `also`, oldest first."""
     with transaction() as conn:
@@ -168,9 +184,10 @@ def open_orders(user, also=()):
 def read_order(conn, user, order_id):
     """Read one order of this user and lock it, so it cannot be cancelled twice at once."""
     order = conn.execute(
-        "SELECT o.*, r.name AS restaurant_name, "
+        "SELECT o.*, r.name AS restaurant_name, r.lat AS from_lat, r.lng AS from_lng, "
+        "COALESCE(o.lat, u.lat) AS to_lat, COALESCE(o.lng, u.lng) AS to_lng, "
         "EXTRACT(EPOCH FROM clock_timestamp() - o.placed_at)::float / 60 AS minutes "
-        "FROM orders o JOIN restaurants r ON r.id = o.restaurant_id "
+        "FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN users u ON u.id = o.user_id "
         "WHERE o.id = %s AND o.user_id = %s FOR UPDATE OF o", (order_id, user["id"])).fetchone()
     if order is None:
         raise ServiceError("not_found", f"You have no order with id {order_id}", 404)
@@ -178,7 +195,8 @@ def read_order(conn, user, order_id):
                          "WHERE order_id = %s ORDER BY dish_id", (order_id,)).fetchall()
     status = order_status(order["minutes"], order["prep_minutes"], order["eta_minutes"], order["cancelled_at"])
     minutes_left = 0 if status == "CANCELLED" else max(0, math.ceil(order["eta_minutes"] - order["minutes"]))
-    return {**order, "items": items, "status": status, "minutes_left": minutes_left}
+    return {**order, "items": items, "status": status, "minutes_left": minutes_left,
+            "map": None if status == "CANCELLED" else delivery_map(order)}
 
 
 def track_order(user, order_id):

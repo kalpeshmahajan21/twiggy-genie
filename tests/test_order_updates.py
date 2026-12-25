@@ -7,7 +7,7 @@ import pytest
 from app import order_updates, users
 from app.chat_rules import status_text
 from app.db import transaction
-from app.orders import next_change
+from app.orders import next_change, rider_position
 
 
 def run_sql(sql, *values):
@@ -104,8 +104,8 @@ def test_two_orders_at_the_same_time(order, clock):
     run_sql("UPDATE orders SET placed_at = placed_at - interval '5 minutes' WHERE id = %s", first["id"])
     second = place()
     events = read_all(user)
-    assert [e["status"] for e in events if e.get("id") == first["id"]] == ["PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
-    assert [e["status"] for e in events if e.get("id") == second["id"]][0] == "PLACED"
+    assert [e["status"] for e in events if e["type"] == "order" and e["id"] == first["id"]] == ["PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
+    assert [e["status"] for e in events if e["type"] == "order" and e["id"] == second["id"]][0] == "PLACED"
     assert statuses(events).count("DELIVERED") == 2
 
 
@@ -134,3 +134,47 @@ def test_the_text_uses_the_language_of_the_chat():
     for status in ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"):
         for language in ("English", "Hinglish", "Hindi in Devanagari script"):
             assert status_text({**order, "status": status}, language)
+
+
+# ---------- The map with the simulated rider ----------
+
+def share_of_way(delivery_map):
+    """0 at the restaurant, 1 at home."""
+    start, home, rider = delivery_map["restaurant"], delivery_map["home"], delivery_map["rider"]
+    return (rider["lat"] - start["lat"]) / (home["lat"] - start["lat"])
+
+
+@pytest.mark.parametrize("minutes, share", [(0, 0), (14.9, 0), (15, 0), (20, 0.5), (24, 0.9), (25, 1), (99, 1)])
+def test_the_rider_moves_by_the_server_clock(minutes, share):
+    rider = rider_position({"lat": 10, "lng": 70}, {"lat": 20, "lng": 80}, minutes, prep_minutes=15, eta_minutes=25)
+    assert rider == pytest.approx({"lat": 10 + 10 * share, "lng": 70 + 10 * share})
+
+
+def test_the_order_has_a_map_from_the_restaurant_to_the_user(order):
+    user, place = order
+    placed = place()
+    me = user.get("/api/me").json()
+    with transaction() as conn:
+        real = conn.execute("SELECT r.lat, r.lng FROM restaurants r JOIN orders o ON o.restaurant_id = r.id WHERE o.id = %s",
+                            (placed["id"],)).fetchone()
+    assert placed["map"] == {"simulated": True, "restaurant": real, "home": {"lat": me["lat"], "lng": me["lng"]}, "rider": real}
+    assert user.cancel(placed["id"]).json()["map"] is None  # nobody is riding
+
+
+def test_moving_to_another_city_does_not_move_an_old_order(order):
+    user, place = order
+    home = place()["map"]["home"]
+    user.patch("/api/me", {"city": "Mumbai"})
+    assert user.track("latest").json()["map"]["home"] == home
+
+
+def test_the_rider_is_pushed_every_few_seconds_while_the_food_is_on_the_way(order, clock):
+    user, place = order
+    place()
+    events = read_all(user)
+    out = next(i for i, event in enumerate(events) if event.get("status") == "OUT_FOR_DELIVERY")
+    riders = [event for event in events if event["type"] == "rider"]
+    assert len(riders) > 10 and events.index(riders[0]) > out
+    way = [share_of_way({**events[out]["map"], "rider": event["rider"]}) for event in riders]
+    assert way == sorted(way) and 0 < way[0] < 0.2 and 0.8 < way[-1] <= 1
+    assert events[-2]["status"] == "DELIVERED" and share_of_way(events[-2]["map"]) == 1

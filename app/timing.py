@@ -8,9 +8,8 @@ log = logging.getLogger("cravegenie")
 
 def show_in_logs():
     """Print our own lines, also the normal ones. Other libraries stay as quiet as before."""
+    logging.basicConfig(format="%(message)s")  # changes nothing if the MCP library has already set up the logs
     log.setLevel(logging.INFO)
-    if not log.handlers:
-        log.addHandler(logging.StreamHandler())
 
 
 @contextmanager

@@ -80,6 +80,11 @@ def login(form: Login):
     return {"token": users.login(form)}
 
 
+@app.post("/api/auth/demo", response_model=Token, status_code=201)
+def demo():
+    return {"token": users.create_demo_user()}
+
+
 @app.get("/api/me", response_model=Profile)
 def get_profile(user: CurrentUser):
     return user

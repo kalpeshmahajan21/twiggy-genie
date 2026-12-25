@@ -27,10 +27,24 @@ export default function Login({ onLogIn }) {
     }
   }
 
+  async function tryDemo() {
+    setError("");
+    setSending(true);
+    try {
+      saveToken((await call("/api/auth/demo", "POST")).token);
+      onLogIn();
+    } catch (problem) {
+      setError(problem.message);
+      setSending(false);
+    }
+  }
+
   return (
     <main className="login">
       <h1>CraveGenie</h1>
       <p>The AI ordering assistant for Twiggy</p>
+      <button onClick={tryDemo} disabled={sending}>Try the demo</button>
+      <p>No account needed. Every click makes a new private user in Bengaluru.</p>
       <form onSubmit={submit}>
         <label>Email <input name="email" type="email" autoComplete="email" required /></label>
         <label>

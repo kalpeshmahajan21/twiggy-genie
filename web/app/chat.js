@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { call, followOrders, streamChat } from "./api";
 import Cart from "./cart";
+import DeliveryMap from "./delivery_map";
 import { createOrderFollower } from "./order_updates";
 import Suggestions from "./suggestions";
 import VoiceBar from "./voice_bar";
@@ -32,6 +33,7 @@ export default function Chat({ onOpenProfile, onLogOut }) {
   const [lines, setLines] = useState([]);
   const [cart, setCart] = useState(null);
   const [warning, setWarning] = useState(null);
+  const [maps, setMaps] = useState({}); // order id -> where its rider is. null for a cancelled order
   const [busy, setBusy] = useState(false);
   const [suggested, setSuggested] = useState(null);
   const [voiceStatus, setVoiceStatus] = useState(null); // {state, text, problem}, or null without voice
@@ -56,6 +58,7 @@ export default function Chat({ onOpenProfile, onLogOut }) {
     follower.current = createOrderFollower({
       open: followOrders,
       onUpdate: (text) => setLines((old) => [...old, { role: "update", text }]),
+      onMap: (id, map) => setMaps((old) => ({ ...old, [id]: map })),
       wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
     });
     return () => follower.current.stop();
@@ -107,16 +110,17 @@ export default function Chat({ onOpenProfile, onLogOut }) {
 
   // Typed and spoken messages both come here. With voice on, the answer is also read aloud.
   async function send(text) {
-    let answer = "";
+    let answer = ""; // for the voice
     let ordersChanged = false;
-    voice.current?.pause();
+    voice.current?.pause(text);
     setBusy(true);
     setLines((old) => [...old, { role: "user", text }]);
     try {
       await streamChat(text, (event) => {
         handle(event);
         if (event.type === "text") answer += event.text;
-        if (event.type === "error") answer = event.message;
+        if (event.type === "error") answer = `${event.message}\n`;
+        if (event.type === "tool_start" && answer) answer += "\n"; // what comes after a step is a new sentence
         if (event.type === "tool_end" && event.ok && ORDER_TOOLS.includes(event.name)) ordersChanged = true;
       });
     } catch (problem) {
@@ -187,7 +191,10 @@ export default function Chat({ onOpenProfile, onLogOut }) {
           <button disabled={busy}>Send</button>
         </form>
       </main>
-      <Cart cart={cart} warning={warning} />
+      <div>
+        <Cart cart={cart} warning={warning} />
+        {Object.entries(maps).map(([id, map]) => map && <DeliveryMap key={id} map={map} />)}
+      </div>
     </div>
   );
 }

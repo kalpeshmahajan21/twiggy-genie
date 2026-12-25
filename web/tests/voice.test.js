@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createEndOfSpeech, createInterruption, createVoice, speakable, toWav } from "../app/voice.js";
+import { createEndOfSpeech, createInterruption, createSpeaker, createVoice, firstSentence, speakable, toWav } from "../app/voice.js";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -9,7 +9,7 @@ function setup({ ears } = {}) {
   const log = [];
   const sent = [];
   const states = [];
-  let endRecording, endSpeaking, answerHearing, startSound, talkOver;
+  let endRecording, endSpeaking, answerHearing, startSound, talkOver, loseSound, timeIsUp;
   const voice = createVoice({
     recorder: {
       record: (onTalk) => { log.push(onTalk ? "watch" : "record"); talkOver = onTalk; return new Promise((resolve, reject) => { endRecording = { resolve, reject }; }); },
@@ -17,10 +17,12 @@ function setup({ ears } = {}) {
     },
     hear: (sound, interrupted) => { log.push("hear " + sound + (interrupted ? " interrupted" : "")); return new Promise((resolve, reject) => { answerHearing = { resolve, reject }; }); },
     speaker: {
-      say: (text, onSound) => { log.push("say " + text); startSound = onSound; return new Promise((resolve) => { endSpeaking = resolve; }); },
+      sayWaitLine: (language) => log.push("wait line " + language),
+      say: (text, onSound, onBackup) => { log.push("say " + text); startSound = onSound; loseSound = onBackup; return new Promise((resolve) => { endSpeaking = resolve; }); },
       stop: () => log.push("quiet"),
     },
     ears,
+    wait: (milliseconds) => { log.push(`timer ${milliseconds}`); return new Promise((resolve) => { timeIsUp = resolve; }); },
     onHeard: (text) => sent.push(text),
     onChange: (status) => states.push(status),
   });
@@ -33,6 +35,8 @@ function setup({ ears } = {}) {
     async hears(text, clear = true) { answerHearing.resolve({ text, clear }); await settle(); },
     async hearingFails(message) { answerHearing.reject(new Error(message)); await settle(); },
     soundStarts: () => startSound(),
+    soundIsLost: () => loseSound(),
+    async threeSeconds() { timeIsUp(); await settle(); },
     talksOver: () => talkOver(),
     async spoken() { endSpeaking(); await settle(); },
   };
@@ -176,6 +180,134 @@ test("the browser's own voice is not watched, because the microphone would hear 
   t.voice.speak("Hello."); // soundStarts is never called for the browser's voice
   await t.spoken();
   assert.equal(t.count("watch"), 0);
+});
+
+test("if the rest of the answer needs the browser's voice, nobody listens to it", async () => {
+  const t = setup();
+  t.voice.start();
+  t.voice.speak("A long answer.");
+  t.soundStarts();
+  t.soundIsLost();
+  assert.equal(t.count("mic off"), 1);
+  assert.equal(t.last().state, "speaking");
+  assert.equal(t.last().text, "");
+});
+
+test("no answer after 3 seconds: a short line is played once, in the user's language", async () => {
+  for (const [text, language] of [["दो कर दो", "hi"], ["bhai kuch khana do", "hi"], ["two dosas please", "en"]]) {
+    const t = setup();
+    t.voice.start();
+    await t.record("sound");
+    await t.hears(text);
+    assert.equal(t.count("timer 3000"), 1);
+    assert.equal(t.count("wait line"), 0);
+    await t.threeSeconds();
+    assert.equal(t.log.at(-1), "wait line " + language);
+    assert.equal(t.count("timer"), 1);
+  }
+});
+
+test("a typed message gets the waiting line too, but only with voice on", async () => {
+  const t = setup();
+  t.voice.pause("a dosa");
+  assert.equal(t.count("timer"), 0);
+  t.voice.start();
+  t.voice.pause("a dosa");
+  await t.threeSeconds();
+  assert.equal(t.count("wait line en"), 1);
+});
+
+test("a quick answer or stop: no waiting line", async () => {
+  for (const end of [(voice) => voice.speak("Here."), (voice) => voice.stop()]) {
+    const t = setup();
+    t.voice.start();
+    t.voice.pause("a dosa");
+    end(t.voice);
+    await t.threeSeconds();
+    assert.equal(t.count("wait line"), 0);
+  }
+});
+
+// ---------- The first sentence is played while the rest is prepared ----------
+
+test("firstSentence: a short start is joined to the next sentence, and nothing gets lost", () => {
+  const bill = "Your bill from Chaat Hub 1:\n2 Dosa: 686 rupees\nPlace this order? yes or no";
+  assert.deepEqual(firstSentence(bill), ["Your bill from Chaat Hub 1:", "2 Dosa: 686 rupees\nPlace this order? yes or no"]);
+  assert.deepEqual(firstSentence("Sure! Here is a very good dosa. It costs 300."), ["Sure! Here is a very good dosa.", "It costs 300."]);
+  assert.deepEqual(firstSentence("आपका ऑर्डर हो गया है! लगभग 20 मिनट।"), ["आपका ऑर्डर हो गया है!", "लगभग 20 मिनट।"]);
+  assert.deepEqual(firstSentence("It is rated 4.1 and it costs 300 rupees."), ["It is rated 4.1 and it costs 300 rupees."]);
+  assert.deepEqual(firstSentence("Done."), ["Done."]);
+});
+
+const LONG = "Here is the first sentence. And here is the rest.";
+
+// A fake loudspeaker. The test decides when each sound is ready and when it has been played.
+function setupSpeaker() {
+  const log = [];
+  const sounds = {};
+  let ended;
+  const speaker = createSpeaker({
+    prepare: (text) => { log.push("prepare " + text); return new Promise((resolve, reject) => { sounds[text] = { resolve, reject }; }); },
+    play: (sound) => { log.push("play " + sound); return new Promise((resolve) => { ended = resolve; }); },
+    playBackup: async (text) => { log.push("browser " + text); },
+    playWaitLine: (language) => { log.push("line " + language); return new Promise((resolve) => { ended = resolve; }); },
+    silence: () => { log.push("silence"); ended?.(); },
+    rest: async () => {},
+  });
+  const say = () => speaker.say(LONG, () => log.push("sound starts"), () => log.push("backup"));
+  return {
+    log, speaker, say,
+    async ready(text) { sounds[text].resolve(text); await settle(); },
+    async fails(text) { sounds[text].reject(new Error("busy")); await settle(); },
+    async ends() { ended(); await settle(); },
+    since: (count) => log.slice(count),
+  };
+}
+
+test("both parts are asked for at once, and the first is played before the rest is ready", async () => {
+  const t = setupSpeaker();
+  const done = t.say();
+  await settle();
+  assert.equal(t.log.filter((line) => line.startsWith("prepare")).length, 2);
+  await t.ready("Here is the first sentence.");
+  assert.deepEqual(t.since(2), ["sound starts", "play Here is the first sentence."]);
+  await t.ready("And here is the rest.");
+  await t.ends();
+  assert.deepEqual(t.since(4), ["play And here is the rest."]);
+  await t.ends();
+  await done;
+});
+
+test("an interruption in the first sentence also cancels the rest", async () => {
+  const t = setupSpeaker();
+  const done = t.say();
+  await t.ready("Here is the first sentence.");
+  await t.ready("And here is the rest.");
+  t.speaker.stop();
+  await done;
+  assert.deepEqual(t.since(2), ["sound starts", "play Here is the first sentence.", "silence"]);
+});
+
+test("if the rest fails, the browser says only the rest", async () => {
+  const t = setupSpeaker();
+  const done = t.say();
+  await t.ready("Here is the first sentence.");
+  await t.fails("And here is the rest.");
+  await t.ends();
+  await done;
+  assert.deepEqual(t.since(4), ["backup", "browser And here is the rest."]);
+});
+
+test("the answer waits until the waiting line has ended, and stop ends that line", async () => {
+  const t = setupSpeaker();
+  t.speaker.sayWaitLine("hi");
+  t.say();
+  await t.ready("Here is the first sentence.");
+  assert.equal(t.log.at(-1), "prepare And here is the rest.");
+  await t.ends();
+  assert.equal(t.log.at(-1), "play Here is the first sentence.");
+  t.speaker.stop();
+  assert.equal(t.log.at(-1), "silence");
 });
 
 test("if the server cannot hear, the browser listens until voice is started again", async () => {

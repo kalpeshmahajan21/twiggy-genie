@@ -1,6 +1,6 @@
 // The microphone and the loudspeaker. The logic that uses them is in voice.js.
 import { hearSound, speakText } from "./api";
-import { createEndOfSpeech, createInterruption, createVoice, toWav } from "./voice";
+import { createEndOfSpeech, createInterruption, createSpeaker, createVoice, toWav } from "./voice";
 
 const RATE = 16000; // samples per second. Enough for speech, and small to send
 const BEFORE = 500; // milliseconds that are kept from before Genie noticed the person
@@ -69,23 +69,13 @@ function createRecorder(context) {
   return { record, close };
 }
 
-function createSpeaker(context) {
+function createLoudspeaker(context) {
   let playing = null;
-  let current = 0; // goes up with every say and stop, so an old answer that arrives late stays quiet
-
-  // onSound is called when our good voice starts. Not for the browser's voice: the microphone would hear that one.
-  async function say(text, onSound) {
-    const mine = ++current;
-    let sound = null;
-    try {
-      sound = await context.decodeAudioData(await speakText(text));
-    } catch {
-      // Our voice is busy or over its daily limit. The browser's own voice is the backup.
-    }
-    if (mine !== current) return;
-    if (sound) onSound();
-    await (sound ? play(sound) : sayWithBrowser(text));
-    await wait(300); // lets the room go quiet before we listen again
+  let backup = null; // the text that the browser reads now
+  const waitLines = {}; // saved sounds, so they play at once. Until they are loaded we wait quietly
+  for (const language of ["hi", "en"]) {
+    fetch(`/wait-${language}.wav`).then((file) => file.arrayBuffer()).then((sound) => context.decodeAudioData(sound))
+      .then((line) => { waitLines[language] = line; }).catch(() => {});
   }
 
   function play(sound) {
@@ -99,13 +89,13 @@ function createSpeaker(context) {
   }
 
   // One short piece after the other, because Chrome stops in the middle of long ones.
-  async function sayWithBrowser(text) {
-    const mine = current;
+  async function playBackup(text) {
+    const mine = (backup = {});
     const language = /[\u0900-\u097f]/.test(text) ? "hi-IN" : "en-IN";
     const voices = speechSynthesis.getVoices().filter((voice) => voice.lang.replace("_", "-") === language);
     const best = voices.find((voice) => /natural|google/i.test(voice.name)) || voices[0];
     for (const piece of text.split(/\n+|(?<=[.!?।])\s+/).filter(Boolean)) {
-      if (mine !== current) return;
+      if (mine !== backup) return;
       await new Promise((resolve) => {
         playing = new SpeechSynthesisUtterance(piece); // kept, or Chrome can forget it and never call onend
         playing.lang = language;
@@ -117,14 +107,19 @@ function createSpeaker(context) {
     }
   }
 
-  function stop() {
-    current += 1;
+  function silence() {
+    backup = null;
     if (playing?.stop) playing.stop();
     playing = null;
     window.speechSynthesis?.cancel();
   }
 
-  return { say, stop };
+  return createSpeaker({
+    prepare: async (text) => context.decodeAudioData(await speakText(text)),
+    play, playBackup, silence,
+    playWaitLine: async (language) => { if (waitLines[language]) await play(waitLines[language]); },
+    rest: () => wait(300), // lets the room go quiet before we listen again
+  });
 }
 
 // The browser's own speech recognition, the backup for listening. Chrome and Edge have it. It needs one fixed language.
@@ -151,6 +146,6 @@ function createEars() {
 export function createBrowserVoice({ onHeard, onChange }) {
   const context = new AudioContext();
   return createVoice({
-    recorder: createRecorder(context), speaker: createSpeaker(context), ears: createEars(), hear: hearSound, onHeard, onChange,
+    recorder: createRecorder(context), speaker: createLoudspeaker(context), ears: createEars(), hear: hearSound, onHeard, onChange,
   });
 }

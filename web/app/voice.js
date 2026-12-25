@@ -6,6 +6,9 @@
 // If the server cannot hear, the browser's own speech recognition (ears) takes over until voice is started again.
 
 const MAX_SILENCES = 3;
+const WAIT_LINE_AFTER = 3000; // milliseconds without an answer
+const HINDI = /[\u0900-\u097f]|\b(hai|haan|nahi|kya|kuch|mujhe|mera|chahiye|karo|kar|ek|aur|ke|bhai)\b/i;
+const timer = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const SAY_AGAIN = "Sorry, please say that again. फिर से बोलिए।";
 const NO_VOICE = "Voice is not available right now. Please type your message.";
 const MIC_PROBLEMS = {
@@ -25,7 +28,7 @@ export function speakable(text) {
 }
 
 // onHeard(text) gets every clear sentence. onChange({state, text, problem}) is for the screen.
-export function createVoice({ recorder, hear, speaker, ears, onHeard, onChange }) {
+export function createVoice({ recorder, hear, speaker, ears, onHeard, onChange, wait = timer }) {
   let state = "off";
   let silences = 0;
   let backup = false; // true: the browser listens instead of the server
@@ -63,8 +66,15 @@ export function createVoice({ recorder, hear, speaker, ears, onHeard, onChange }
 
   function pass(text) {
     silences = 0;
-    change("thinking", { text });
+    think(text);
     onHeard(text);
+  }
+
+  // The chat works on this message. If that takes long, a short saved line says so, once.
+  async function think(text) {
+    const myTurn = change("thinking", { text });
+    await wait(WAIT_LINE_AFTER);
+    if (turn === myTurn) speaker.sayWaitLine(HINDI.test(text) ? "hi" : "en");
   }
 
   async function understand(sound, interrupted = false) {
@@ -91,6 +101,10 @@ export function createVoice({ recorder, hear, speaker, ears, onHeard, onChange }
       if (turn !== myTurn || backup) return;
       onChange({ state, backup, text: "You can talk over me.", problem: "" });
       waitForPerson(myTurn);
+    }, () => {
+      if (turn !== myTurn) return;
+      recorder.close(); // the microphone would hear the browser's voice and take it for a person
+      onChange({ state, backup, text: "", problem: "" });
     });
     if (turn === myTurn) listen();
   }
@@ -117,14 +131,51 @@ export function createVoice({ recorder, hear, speaker, ears, onHeard, onChange }
       listen();
     },
     // The chat is working on a message, spoken or typed. A running recording is thrown away.
-    pause() {
+    pause(text) {
       if (state === "listening" || state === "speaking") {
-        change("thinking");
+        think(text);
         speaker.stop();
         ears?.stop();
       }
     },
     stop: () => turnOff(),
+  };
+}
+
+// Splits off the first sentence, so it can be played while the rest is prepared. A very short one is not worth it.
+export function firstSentence(text) {
+  const parts = text.match(/^([\s\S]{20,}?(?:[.!?।](?=\s)|(?=\n)))\s+([\s\S]+)$/);
+  return parts ? parts.slice(1) : [text];
+}
+
+// Reads an answer aloud. The real sounds come from outside: prepare(text) makes our good voice, and playBackup(text)
+// is the browser's own voice, for when ours is busy or over its daily limit.
+export function createSpeaker({ prepare, play, playBackup, playWaitLine, silence, rest }) {
+  let current = 0; // goes up with every say and stop, so an old answer that arrives late stays quiet
+  let waitLine = null; // ends when the "one second" line has been played
+
+  // onSound is called when our good voice starts, and onBackup if the browser's voice has to go on after it.
+  async function say(text, onSound, onBackup) {
+    const mine = ++current;
+    const parts = firstSentence(text).map((part) => ({ part, sound: prepare(part).catch(() => null) }));
+    await waitLine;
+    let started = false;
+    for (const { part, sound } of parts) {
+      const ready = await sound;
+      if (mine !== current) return;
+      if (ready && !started) onSound();
+      if (!ready && started) onBackup();
+      started = Boolean(ready);
+      await (ready ? play(ready) : playBackup(part));
+      if (mine !== current) return;
+    }
+    await rest();
+  }
+
+  return {
+    say,
+    sayWaitLine(language) { waitLine = playWaitLine(language).catch(() => {}); },
+    stop() { current += 1; silence(); },
   };
 }
 

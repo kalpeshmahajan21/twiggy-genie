@@ -8,9 +8,12 @@ from psycopg.errors import UniqueViolation
 
 from app.db import transaction
 from app.errors import ServiceError
+from app.models import EvalProfile
 from app.safety import clean_allergens
 
 LOGIN_TOKEN_LIFE = timedelta(days=7)
+LOGIN_TRIES = 5  # wrong passwords for one email
+LOGIN_WAIT_MINUTES = 15
 # Judges use eval tokens, so these last until the end of 5 Feb 2027 in India.
 EVAL_TOKENS_EXPIRE = datetime.fromisoformat("2027-02-06T00:00:00+05:30")
 
@@ -85,13 +88,34 @@ def signup(form):
     return create_user(form, login_expiry(), form.email.strip().lower(), form.password, form.address)
 
 
-def login(form):
+def create_demo_user():
+    """A new private user for "Try the demo", so two visitors never share a cart. It can do all that others can."""
+    return create_user(EvalProfile(diet="nonveg", city="Bengaluru"), login_expiry())
+
+
+def count_login(email):
+    """Count this try before we look at the password. After 5 wrong ones, wait 15 minutes.
+
+    It works the same for an email we do not know, so nobody learns which emails exist."""
     with transaction() as conn:
-        user = conn.execute("SELECT id, password_hash FROM users WHERE email = %s",
-                            (form.email.strip().lower(),)).fetchone()
+        conn.execute("DELETE FROM login_tries WHERE last_try <= now() - make_interval(mins => %s)", (LOGIN_WAIT_MINUTES,))
+        counted = conn.execute(
+            "INSERT INTO login_tries (email_hash, tries) VALUES (%s, 1) ON CONFLICT (email_hash) DO UPDATE "
+            "SET tries = login_tries.tries + 1, last_try = now() WHERE login_tries.tries < %s RETURNING tries",
+            (hash_token(email), LOGIN_TRIES)).fetchone()
+    if counted is None:
+        raise ServiceError("too_many_tries", f"Too many wrong passwords. Please wait {LOGIN_WAIT_MINUTES} minutes and try again", 429)
+
+
+def login(form):
+    email = form.email.strip().lower()
+    count_login(email)
+    with transaction() as conn:
+        user = conn.execute("SELECT id, password_hash FROM users WHERE email = %s", (email,)).fetchone()
         correct = password_matches(form.password, user["password_hash"] if user else DUMMY_HASH)
         if not (user and correct):
             raise ServiceError("bad_login", "Wrong email or password", 401)
+        conn.execute("DELETE FROM login_tries WHERE email_hash = %s", (hash_token(email),))
         return new_token(conn, user["id"], login_expiry())
 
 

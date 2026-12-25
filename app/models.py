@@ -204,6 +204,18 @@ class PlaceOrder(BaseModel):
     confirmation_id: str = Field(max_length=100, description="The id from preview_order, sent after the user says yes")
 
 
+class Place(BaseModel):
+    lat: float
+    lng: float
+
+
+class DeliveryMap(BaseModel):
+    simulated: Literal[True] = Field(description="There is no real rider. The position only depends on the time")
+    restaurant: Place
+    home: Place
+    rider: Place
+
+
 class Order(BaseModel):
     id: str
     status: Literal["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]
@@ -217,6 +229,7 @@ class Order(BaseModel):
     placed_at: datetime
     eta_minutes: int
     minutes_left: int
+    map: DeliveryMap | None = Field(description="null for a cancelled order")
 
 
 class PlaceResult(BaseModel):
