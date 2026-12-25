@@ -15,6 +15,17 @@ from app.errors import ServiceError
 from app.safety import KNOWN_ALLERGENS
 
 MAX_TOOL_CALLS = 8
+# What the user sees when a tool is refused. The real reason goes to the model and to the logs.
+REFUSED_LINES = {
+    "search_restaurants": "Finishing the search",
+    "get_menu": "Looking for another menu",
+    "add_to_cart": "Checking what is possible",
+    "view_cart": "Checking the cart again",
+    "preview_order": "Checking the cart again",
+    "place_order": "Checking the bill again",
+    "track_order": "Checking your orders again",
+    "cancel_order": "Checking your orders again",
+}
 MAX_SEARCHES = 4  # after this the model must explain what it found, not search for ever
 TOOL_TIMEOUT_SECONDS = 30
 MESSAGE_TIMEOUT_SECONDS = 120
@@ -223,7 +234,10 @@ async def answer(user, token, port, emit, usage):
                 else:
                     ok, result = False, "Too many tool calls. Answer the user with what you have"
                 calls_made += 1
-                emit({"type": "tool_end", "name": name, "ok": ok, "note": "" if ok else result})
+                note = "" if ok else REFUSED_LINES.get(name, "Trying another way")
+                if not ok:
+                    log.warning("%s refused: %s", name, result)
+                emit({"type": "tool_end", "name": name, "ok": ok, "note": note})
                 if ok and name == "add_to_cart":
                     emit({"type": "cart", "cart": result})
                     bill = ""  # the cart changed, so an earlier bill is no longer right

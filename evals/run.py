@@ -2,6 +2,7 @@
 
     python -m evals.run run1                      talks to the live server
     python -m evals.run run1 --url http://...     talks to another one
+    python -m evals.run extra1 --intents evals/extra_intents.json     our 8 extra intents
 
 It saves after every intent. Run the same command again to continue where it stopped.
 """
@@ -87,8 +88,11 @@ def newest_order(http):
     return response.json() if response.status_code == 200 else None
 
 
-def next_message(intent, turn):
+def next_message(intent, turns):
     """What our pretend user says next, or None if the conversation is over."""
+    turn = turns[-1]
+    if len(turns) == 1 and "then" in intent:
+        return intent["then"]  # a question between the bill and the yes
     if turn["order"] or any(name in intent["expect"] for name in STOP_AFTER_FIRST_REPLY):
         return None
     return YES if asked_total(turn["reply"]) else "yes, you choose"
@@ -110,10 +114,10 @@ def talk(url, intent):
                 raise RuntimeError(turn["error"])
             order = newest_order(http)  # ask the server, do not trust what the model says
             if order and order["id"] != order_id:
-                order_id, turn["order"] = order["id"], short_bill(order)
+                order_id, turn["order"] = order["id"], {**short_bill(order), "address": order["address"]}
             turns.append(turn)
-            message = next_message(intent, turn)
-        return {"turns": turns, "profile_changed": http.get("/api/me").json() != profile}
+            message = next_message(intent, turns)
+        return {"turns": turns, "profile_changed": http.get("/api/me").json() != profile, "home_address": profile["address"]}
 
 
 # ---------- The whole run ----------
@@ -122,9 +126,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("name")
     parser.add_argument("--url", default="https://cravegenie-api.onrender.com")
+    parser.add_argument("--intents", type=Path, default=DATA / "intents.json")
     options = parser.parse_args()
     path = RESULTS / f"{options.name}.json"
-    intents = json.loads((DATA / "intents.json").read_text(encoding="utf-8"))
+    intents = json.loads(options.intents.read_text(encoding="utf-8"))
     if path.exists():
         run = json.loads(path.read_text(encoding="utf-8"))
     else:

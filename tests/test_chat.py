@@ -412,3 +412,20 @@ def test_the_model_learns_that_the_budget_removed_everything(chat, script):
     chat(diet="veg", allergens=["tree_nut"], city="Hyderabad")[1]("a dessert under 150")
     note = last_result(seen[1]["contents"], "search_restaurants")["note"]
     assert "Rs 150" in note and "Rs 184" in note and "not closed" in note
+
+
+def test_a_refused_tool_shows_a_friendly_line_and_logs_the_reason(chat, script, caplog):
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Nice choice.",
+           [call("place_order", confirmation_id="CONF-WRONG")], "One moment.")
+    _, say = chat()
+    say("order a dosa")
+    event = of_type(say("is it crispy?"), "tool_end")[0]
+    assert event == {"type": "tool_end", "name": "place_order", "ok": False, "note": "Checking the bill again"}
+    reasons = [r.getMessage() for r in caplog.records if "place_order" in r.getMessage()]
+    assert len(reasons) == 1 and len(reasons[0]) > len("place_order refused: ")
+
+
+def test_every_tool_has_a_friendly_line():
+    assert set(agent.REFUSED_LINES) == {
+        "search_restaurants", "get_menu", "add_to_cart", "view_cart",
+        "preview_order", "place_order", "track_order", "cancel_order"}

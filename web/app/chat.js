@@ -20,7 +20,7 @@ function describe(args) {
   return Object.entries(args).filter(([key]) => !key.endsWith("_id")).map(([key, value]) => `${key}: ${value}`).join(", ");
 }
 
-export default function Chat({ onLogOut }) {
+export default function Chat({ onOpenProfile, onLogOut }) {
   // Each line is {role: "user" | "assistant" | "tool" | "error", text, ...}
   const [lines, setLines] = useState([]);
   const [cart, setCart] = useState(null);
@@ -56,8 +56,9 @@ export default function Chat({ onLogOut }) {
       setLines((old) => [...old, { role: "tool", text, details: describe(event.args), state: "running" }]);
     }
     if (event.type === "tool_end") {
-      setLines((old) => old.map((line) =>
-        line.state === "running" ? { ...line, state: event.ok ? "done" : "refused", note: event.note } : line));
+      // A refused step becomes one friendly line. The technical reason is only in the server logs.
+      const ending = event.ok ? { state: "done" } : { text: event.note, details: "", state: "" };
+      setLines((old) => old.map((line) => (line.state === "running" ? { ...line, ...ending } : line)));
     }
     if (event.type === "cart") {
       setCart(event.cart);
@@ -100,6 +101,7 @@ export default function Chat({ onLogOut }) {
       <header>
         <h1>CraveGenie</h1>
         <button onClick={newChat} disabled={busy}>New chat</button>
+        <button onClick={onOpenProfile} disabled={busy}>Profile</button>
         <button onClick={onLogOut}>Log out</button>
       </header>
       <main>
@@ -109,7 +111,7 @@ export default function Chat({ onLogOut }) {
             <p key={index} className={line.role}>
               {line.text}
               {line.role === "tool" && (
-                <small> {line.details && `(${line.details})`} {line.state} {line.note && `: ${line.note}`}</small>
+                <small> {line.details && `(${line.details})`} {line.state}</small>
               )}
             </p>
           ))}

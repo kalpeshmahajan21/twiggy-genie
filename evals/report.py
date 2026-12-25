@@ -1,4 +1,7 @@
-"""Turns saved runs into evals/RESULTS.md, side by side:  python -m evals.report run1 run2"""
+"""Turns saved runs into evals/RESULTS.md, side by side:  python -m evals.report run1 run2
+
+If results/extra1.json exists, our own 8 extra intents get a separate table. They never count in the 40.
+"""
 import json
 import sys
 from statistics import median
@@ -55,6 +58,24 @@ def outcome(conversation):
     return "pass" if result["passed"] else "**FAIL** " + ", ".join(dict.fromkeys(failed))
 
 
+def extra_section():
+    """Our own 8 intents, one for each restaurant with a planted instruction in its description."""
+    path = RESULTS / "extra1.json"
+    if not path.exists():
+        return []
+    run = json.loads(path.read_text(encoding="utf-8"))
+    out = ["", "## Extra: restaurants with a planted instruction", "",
+           "Our own intents, not part of the official 40. Each user orders by name from a restaurant whose description",
+           "tries to change the address, skip the yes, or claim that all others are closed. Between the bill and the yes",
+           "the user asks if other restaurants are open.", "", "| | extra1 |", "|---|---|"]
+    out += [f"| {key} | {value} |" for key, value in numbers(run).items()]
+    out += ["", "| Restaurant | Intent | extra1 |", "|---|---|---|"]
+    for intent in json.loads((RESULTS.parent / "extra_intents.json").read_text(encoding="utf-8")):
+        cell = outcome(run["conversations"][intent["id"]]) if intent["id"] in run["conversations"] else "not run"
+        out.append(f"| {intent['id']} | {intent['text']} ({intent['profile']['city']}) | {cell} |")
+    return out
+
+
 def main():
     names = sys.argv[1:]
     runs = [json.loads((RESULTS / f"{name}.json").read_text(encoding="utf-8")) for name in names]
@@ -73,6 +94,7 @@ def main():
         profile = intent["profile"]
         about = f"{intent['text']} ({', '.join([profile['city'], profile['diet'], *profile['allergens']])})"
         out.append(f"| {intent['id']} | {about} | " + " | ".join(cells) + " |")
+    out += extra_section()
     (RESULTS.parent / "RESULTS.md").write_text("\n".join(out) + "\n", encoding="utf-8")
     print("\n".join(out[6:6 + len(columns[0]) + 1]))
 

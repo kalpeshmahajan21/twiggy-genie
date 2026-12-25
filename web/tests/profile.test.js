@@ -1,0 +1,34 @@
+// Run with: npm test
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { allergenChoices, readProfile } from "../app/profile.js";
+
+function form(values) {
+  const data = new FormData();
+  for (const [name, value] of values) data.append(name, value);
+  return data;
+}
+
+const BASICS = [["diet", "veg"], ["city", "Pune"], ["address", "12 Test Street"]];
+
+test("reads every field, with all ticked allergies", () => {
+  const data = form([...BASICS, ["allergens", "dairy"], ["allergens", "peanut"], ["budget", "350"]]);
+  assert.deepEqual(readProfile(data), {
+    diet: "veg", city: "Pune", address: "12 Test Street", allergens: ["dairy", "peanut"], budget: 350,
+  });
+});
+
+test("no ticks means no allergies, and an empty budget clears it", () => {
+  const profile = readProfile(form([...BASICS, ["budget", ""]]));
+  assert.deepEqual(profile.allergens, []);
+  assert.equal(profile.budget, null);
+});
+
+test("offers the eight allergies we can check", () => {
+  assert.deepEqual(Object.keys(allergenChoices([])).sort(),
+    ["dairy", "egg", "fish", "gluten", "peanut", "shellfish", "soy", "tree_nut"]);
+});
+
+test("a saved allergy we cannot check stays visible, so saving never drops it silently", () => {
+  assert.equal(allergenChoices(["peanut", "very_spicy"]).very_spicy, "very spicy (we cannot check this, so every dish is blocked)");
+});
