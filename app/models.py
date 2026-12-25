@@ -38,13 +38,15 @@ class Login(BaseModel):
 
 
 class ProfileUpdate(BaseModel):
-    """Only the fields that are sent get changed. Budget and comfort_food may be null, which clears them."""
+    """Only the fields that are sent get changed. Budget, comfort_food and wallet_limit may be null, which clears them."""
     diet: Diet | None = None
     allergens: list[str] | None = None
     city: str | None = None
     address: str | None = Field(default=None, min_length=1, max_length=300)
     budget: Rupees | None = None
     comfort_food: str | None = Field(default=None, max_length=100, description="Only the name of a food. null deletes it")
+
+    wallet_limit: int | None = Field(default=None, gt=0, le=100_000, description="Rupees of demo money. null turns the demo wallet off")
 
     @field_validator("diet", "allergens", "city", "address")
     @classmethod
@@ -69,6 +71,8 @@ class Profile(BaseModel):
     lng: float
     budget: int | None
     comfort_food: str | None
+    wallet_limit: int | None = Field(description="null if the demo wallet is off")
+    wallet_balance: int | None = Field(description="Demo money in rupees. No real money")
 
 
 # ---------- Restaurants and dishes ----------
@@ -154,6 +158,9 @@ class SearchResult(BaseModel):
                                                       "Offer them, and add one only after the user agrees")
     over_limit: OverLimit | None = Field(description="Only set when nothing was found and some dishes only cost too much")
     similar: SimilarDish | None = Field(description="Only set when nothing was found: a different dish with a similar name")
+    best_deals: list[CloseDish] = Field(description="For each dish and size that was found more than once: the lowest price, then the "
+                                                    "better rating, then the faster one. Prefer these, unless the user wants "
+                                                    "another restaurant")
 
 
 class MenuDish(Dish):
@@ -197,11 +204,44 @@ class Cart(BaseModel):
 
 # ---------- Orders ----------
 
+Payment = Literal["wallet", "cash"]
+
+
 class PreviewRequest(BaseModel):
+    payment: Payment | None = Field(default=None, description="Only for users with a demo wallet. The default is wallet. "
+                                                              "cash is simulated cash on delivery")
     budget: Rupees | None = Field(default=None, description="Budget the user just stated. Defaults to the profile budget")
 
 
+class WalletBill(BaseModel):
+    """Demo money only. No real payment."""
+    payment: Payment
+    balance: int = Field(description="Demo money now")
+    balance_after: int | None = Field(description="Demo money after this order. null if it is not enough")
+    enough: bool = Field(description="If false, do not ask for a yes. Offer payment cash, or adding demo money")
+    limit: int = Field(description="Adding demo money fills the wallet up to this")
+
+
+class OtherOffer(BaseModel):
+    dish_id: str
+    name: str
+    restaurant: str
+    total: int
+    rating: float
+    minutes_later: int = Field(description="Below 0 means faster than this bill")
+
+
+class Deal(BaseModel):
+    is_best: bool = Field(description="True if no other open restaurant has the same dishes and sizes for less")
+    same_size: bool = Field(description="False: other is another size, so it is not a better deal")
+    total: int
+    rating: float
+    other: OtherOffer
+
+
 class Preview(Cart):
+    wallet: WalletBill | None = Field(description="null for a user without a demo wallet")
+    deal: Deal | None = Field(description="The best other offer in this city. Tell the user, but never switch by yourself")
     address: str
     budget: int | None  # the budget this bill was checked against
     budget_warning: str | None
@@ -239,6 +279,8 @@ class Order(BaseModel):
     eta_minutes: int
     minutes_left: int
     map: DeliveryMap | None = Field(description="null for a cancelled order")
+    payment: Payment | None = Field(description="null for a user without a demo wallet")
+    refunded: int = Field(description="Demo money that went back to the wallet when this order was cancelled")
 
 
 class PlaceResult(BaseModel):
@@ -246,6 +288,8 @@ class PlaceResult(BaseModel):
     message: str
     order: Order | None = None
     confirmation_id: str | None = Field(default=None, description="New id to send if a second confirmation is needed")
+    wallet: WalletBill | None = Field(default=None, description="Only with needs_second_confirmation and a demo wallet")
+    wallet_left: int | None = Field(default=None, description="Demo money left after this order was paid from the wallet")
 
 
 # ---------- Chat ----------

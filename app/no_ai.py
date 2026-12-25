@@ -3,7 +3,7 @@
 The same MCP tools run here, so every safety check stays the same. A clear yes never needs the AI, see agent.py."""
 import re
 
-from app.catalog import name_words, read_city
+from app.catalog import best_deals_first, cheapest_first, name_words, read_city
 from app.chat_rules import bill_text, is_clear_yes, status_text
 from app.db import transaction
 from app.hindi_food import to_english
@@ -108,12 +108,11 @@ async def reply(message, food, city, language, suggested, run, cart_changed=Fals
         return "\n".join([words["cart"].format(place=cart["restaurant"]["name"]), *lines])
     if food:
         ok, result = await run("search_restaurants", {"query": food})
-        dishes = [{**dish, "restaurant": place["name"]} for place in (result["restaurants"] if ok else [])
-                  for dish in place["matching_dishes"][:1]]
+        dishes = best_deals_first(result, places=3, each=1) if ok else []
         if ok and result["no_match"]:
             sorry = words["no_match"].format(city=city, food=food)
             return "\n".join([sorry, *([list_dishes(result["close_dishes"], words, "close")] if result["close_dishes"] else [])])
-        return list_dishes(dishes[:3], words) if dishes else words["nothing"]
+        return list_dishes(dishes, words) if dishes else words["nothing"]
     return "\n".join([words["help"], *([list_dishes(suggested, words)] if suggested else [])])
 
 
@@ -135,10 +134,10 @@ async def add_dish(quantity, dish_name, restaurant_name, run):
     if not places:
         return False, None
     ok, menu = await run("get_menu", {"restaurant_id": places[0]})
-    dishes = [dish["id"] for dish in menu["dishes"] if dish["can_order"] and same(dish["name"], dish_name)] if ok else []
+    dishes = [dish for dish in menu["dishes"] if dish["can_order"] and same(dish["name"], dish_name)] if ok else []
     if not dishes:
         return False, None
-    return await run("add_to_cart", {"dish_id": dishes[0], "quantity": quantity, "mode": "set", "replace_cart": True})
+    return await run("add_to_cart", {"dish_id": min(dishes, key=cheapest_first)["id"], "quantity": quantity, "mode": "set", "replace_cart": True})
 
 
 def same(a, b):

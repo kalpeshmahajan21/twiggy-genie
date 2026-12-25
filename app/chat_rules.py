@@ -90,7 +90,7 @@ def reply_language(newest_first):
             return "Hindi in Devanagari script"
         if HINGLISH_WORDS & set(re.findall(r"[a-z]+", text.lower())):
             return "Hinglish"
-        if not is_clear_yes(text):
+        if not is_clear_yes(text) and not only_about_payment(text):
             break
     return "English"
 
@@ -99,6 +99,7 @@ def reply_language(newest_first):
 BILL_WORDS = {
     "English": {
         "title": "Your bill from {restaurant}:",
+        "charges": "Item total: Rs {items}. Delivery: Rs {delivery}. Tax: Rs {tax}.",
         "total": "Total: Rs {total}. Arrives in about {eta} minutes.",
         "over": "This is Rs {over} over your budget of Rs {budget}.",
         "second": "Orders above Rs 2,000 need a second yes.",
@@ -106,6 +107,7 @@ BILL_WORDS = {
     },
     "Hinglish": {
         "title": "{restaurant} se aapka bill:",
+        "charges": "Item total: Rs {items}. Delivery: Rs {delivery}. Tax: Rs {tax}.",
         "total": "Total: Rs {total}. Lagbhag {eta} minute mein pahunchega.",
         "over": "Yeh aapke Rs {budget} ke budget se Rs {over} zyada hai.",
         "second": "Rs 2,000 se upar ke order ke liye dobara haan chahiye.",
@@ -113,6 +115,7 @@ BILL_WORDS = {
     },
     "Hindi in Devanagari script": {
         "title": "{restaurant} से आपका बिल:",
+        "charges": "आइटम का कुल: Rs {items}. डिलीवरी: Rs {delivery}. टैक्स: Rs {tax}.",
         "total": "कुल: Rs {total}. लगभग {eta} मिनट में पहुँचेगा।",
         "over": "यह आपके Rs {budget} के बजट से Rs {over} ज़्यादा है।",
         "second": "Rs 2,000 से ऊपर के ऑर्डर के लिए दोबारा हाँ चाहिए।",
@@ -121,15 +124,104 @@ BILL_WORDS = {
 }
 
 
+# Our code compares the offers, see deals.py. These lines only say what it found.
+DEAL_WORDS = {
+    "English": {
+        "best": "Best deal: Rs {total:,} here. The next option is Rs {other:,}, {time}{rating}.",
+        "better": "A better deal: {restaurant} has the same for Rs {other:,}, {time}{rating}. I will only switch if you ask.",
+        "size": "I found no other offer for you in this size. In another size, {restaurant} has {name} for Rs {other:,}.",
+        "faster": "{minutes} faster", "slower": "{minutes} slower", "equal": "just as fast",
+        "one": "1 minute", "many": "{count} minutes", "rating": ", rated {rating}",
+    },
+    "Hinglish": {
+        "best": "Best deal: yahan Rs {total:,}. Agla option Rs {other:,} ka hai, {time}{rating}.",
+        "better": "Isse achha deal: {restaurant} mein yahi Rs {other:,} mein hai, {time}{rating}. Aap kahenge tabhi badlungi.",
+        "size": "Is size mein aapke liye koi aur offer nahi mila. Doosre size mein: {restaurant} mein {name} Rs {other:,} ka hai.",
+        "faster": "{minutes} jaldi", "slower": "{minutes} der se", "equal": "utne hi time mein",
+        "one": "1 minute", "many": "{count} minute", "rating": ", rating {rating}",
+    },
+    "Hindi in Devanagari script": {
+        "best": "सबसे अच्छी डील: यहाँ Rs {total:,}. अगला विकल्प Rs {other:,} का है, {time}{rating}।",
+        "better": "इससे अच्छी डील: {restaurant} में यही Rs {other:,} में है, {time}{rating}। आप कहेंगे तभी बदलूँगी।",
+        "size": "इस साइज़ में आपके लिए कोई और ऑफ़र नहीं मिला। दूसरे साइज़ में: {restaurant} में {name} Rs {other:,} का है।",
+        "faster": "{minutes} जल्दी", "slower": "{minutes} देर से", "equal": "उतने ही समय में",
+        "one": "1 मिनट", "many": "{count} मिनट", "rating": ", रेटिंग {rating}",
+    },
+}
+
+
+def deal_line(deal, language):
+    """One line about the best other offer. A different size is never called a better deal."""
+    words, other = DEAL_WORDS[language], deal["other"]
+    later = other["minutes_later"]
+    minutes = words["one"] if abs(later) == 1 else words["many"].format(count=abs(later))
+    time = words["faster" if later < 0 else "slower" if later else "equal"].format(minutes=minutes)
+    rating = words["rating"].format(rating=other["rating"]) if other["rating"] > deal["rating"] else ""
+    line = "size" if not deal["same_size"] else "best" if deal["is_best"] else "better"
+    return words[line].format(total=deal["total"], other=other["total"], restaurant=other["restaurant"], name=other["name"],
+                              time=time, rating=rating)
+
+
+# The wallet holds demo money only. Every line says so.
+WALLET_WORDS = {
+    "English": {
+        "wallet": "Demo wallet: Rs {balance:,} of demo money now, Rs {after:,} after this order.",
+        "cash": "You pay cash on delivery (simulated). Your demo wallet stays at Rs {balance:,} of demo money.",
+        "low": 'Your demo wallet has only Rs {balance:,} of demo money, which is not enough. Say "cash on delivery" (simulated)',
+        "fill": ', or "add demo money" to fill it up to Rs {limit:,}.',
+        "too_big": ". Your demo wallet limit is Rs {limit:,}. You can raise it in your profile.",
+        "filled": "Your demo wallet now has Rs {balance:,} of demo money.",
+        "noted": "Okay, I will use that for your next order. What would you like to eat?",
+    },
+    "Hinglish": {
+        "wallet": "Demo wallet: abhi Rs {balance:,} demo money, is order ke baad Rs {after:,}.",
+        "cash": "Aap cash on delivery (simulated) denge. Demo wallet mein Rs {balance:,} demo money rahega.",
+        "low": 'Aapke demo wallet mein sirf Rs {balance:,} demo money hai, yeh kam hai. Kahiye "cash on delivery" (simulated)',
+        "fill": ', ya "demo money add karo", taaki wallet Rs {limit:,} tak bhar jaye.',
+        "too_big": ". Demo wallet ki limit Rs {limit:,} hai. Aap ise profile mein badha sakte hain.",
+        "filled": "Aapke demo wallet mein ab Rs {balance:,} demo money hai.",
+        "noted": "Theek hai, agle order ke liye yahi rakhungi. Aap kya khana chahenge?",
+    },
+    "Hindi in Devanagari script": {
+        "wallet": "डेमो वॉलेट: अभी Rs {balance:,} डेमो मनी, इस ऑर्डर के बाद Rs {after:,}.",
+        "cash": "आप कैश ऑन डिलीवरी (सिर्फ़ डेमो) देंगे। डेमो वॉलेट में Rs {balance:,} डेमो मनी रहेगी।",
+        "low": 'आपके डेमो वॉलेट में सिर्फ़ Rs {balance:,} डेमो मनी है, यह कम है। कहिए "कैश ऑन डिलीवरी" (सिर्फ़ डेमो)',
+        "fill": ', या "डेमो मनी जोड़ो", ताकि वॉलेट Rs {limit:,} तक भर जाए।',
+        "too_big": "। डेमो वॉलेट की लिमिट Rs {limit:,} है। आप इसे प्रोफ़ाइल में बढ़ा सकते हैं।",
+        "filled": "आपके डेमो वॉलेट में अब Rs {balance:,} डेमो मनी है।",
+        "noted": "ठीक है, अगले ऑर्डर के लिए यही रखूँगी। आप क्या खाना चाहेंगे?",
+    },
+}
+
+
+def wallet_line(wallet, language):
+    words = WALLET_WORDS[language]
+    if not wallet["enough"]:
+        # Filling up only helps if the limit is high enough for this bill.
+        way_out = "fill" if wallet["limit"] >= wallet["total"] else "too_big"
+        return (words["low"] + words[way_out]).format(balance=wallet["balance"], limit=wallet["limit"])
+    return words[wallet["payment"]].format(balance=wallet["balance"], after=wallet["balance_after"])
+
+
 def bill_text(bill, language, second=False):
-    """The whole bill in the user's language. The last line is always the yes or no question."""
+    """The whole bill in the user's language. The last line is the yes or no question.
+
+    Only if the demo wallet has too little, it ends with the two ways out. Then a yes does not order anything."""
     words = BILL_WORDS[language]
     total, budget = bill["total"], bill.get("budget")
     lines = [words["title"].format(restaurant=bill["restaurant"]["name"])]
     lines += [f"{item['quantity']} x {item['name']}: Rs {item['line_total']}" for item in bill["items"]]
+    lines.append(words["charges"].format(items=bill["item_total"], delivery=bill["delivery_fee"], tax=bill["tax"]))
     lines.append(words["total"].format(total=total, eta=bill["eta_minutes"]))
     if budget and total > budget:
         lines.append(words["over"].format(over=total - budget, budget=budget))
+    if bill.get("deal"):
+        lines.append(deal_line(bill["deal"], language))
+    wallet = bill.get("wallet")
+    if wallet:
+        lines.append(wallet_line({**wallet, "total": total}, language))
+        if not wallet["enough"]:
+            return "\n".join(lines)
     if second:
         lines.append(words["second"])
     lines.append(words["question"].format(total=total))
@@ -143,8 +235,76 @@ PLACED_WORDS = {
 }
 
 
-def placed_text(order, language):
+PAID_WORDS = {
+    "English": {
+        "wallet": "Your order is placed. Rs {total:,} paid from your demo wallet. Rs {left:,} left.",
+        "cash": "Your order is placed. You pay Rs {total:,} with cash on delivery (simulated).",
+        "time": " It arrives in about {eta} minutes.",
+    },
+    "Hinglish": {
+        "wallet": "Aapka order ho gaya. Rs {total:,} aapke demo wallet se pay hue. Rs {left:,} bache hain.",
+        "cash": "Aapka order ho gaya. Aap Rs {total:,} cash on delivery (simulated) denge.",
+        "time": " Lagbhag {eta} minute mein pahunchega.",
+    },
+    "Hindi in Devanagari script": {
+        "wallet": "आपका ऑर्डर हो गया। Rs {total:,} आपके डेमो वॉलेट से दिए गए। Rs {left:,} बचे हैं।",
+        "cash": "आपका ऑर्डर हो गया। आप Rs {total:,} कैश ऑन डिलीवरी (सिर्फ़ डेमो) देंगे।",
+        "time": " लगभग {eta} मिनट में पहुँचेगा।",
+    },
+}
+
+
+def placed_text(order, language, left=None):
+    """left: the demo money that is left, if the wallet paid."""
+    if order["payment"]:
+        words = PAID_WORDS[language]
+        return (words[order["payment"]] + words["time"]).format(total=order["total"], left=left, eta=order["eta_minutes"])
     return PLACED_WORDS[language].format(total=order["total"], eta=order["eta_minutes"])
+
+
+# ---------- How the user wants to pay ----------
+
+NOT = {"no", "not", "dont", "don't", "without", "nahi", "nahin", "mat", "नहीं", "नही", "मत"}
+CASH = {"cash", "cod", "कैश", "नकद", "सीओडी"}
+WALLET = {"wallet", "वॉलेट", "वालेट"}
+MONEY = WALLET | {"money", "paise", "paisa", "मनी", "पैसे", "पैसा"}
+ADD = {"add", "fill", "refill", "top", "topup", "recharge", "load", "daalo", "dalo", "daal", "dal", "bharo", "bhar", "jodo",
+       "जोड़ो", "जोड़", "डालो", "डाल", "भरो", "भर", "रिचार्ज", "ऐड", "एड"}
+PAY = {"pay", "use", "from", "se", "से"}
+OTHER_PAYMENT_WORDS = {
+    "on", "delivery", "demo", "up", "payment", "by", "with", "in", "to", "will", "i'll", "want", "a", "some", "more", "me", "mein", "mai", "ko",
+    "kar", "karo", "karna", "karunga", "karungi", "karenge", "do", "de", "doon", "dunga", "dungi", "denge", "hai", "chahiye", "kijiye",
+    "dijiye", "hi", "ऑन", "डिलीवरी", "डिलिवरी", "डेमो", "पेमेंट", "पे", "में", "मेरे", "को", "कर", "करो", "दो", "दूंगा", "दूंगी", "देंगे", "करूंगा",
+    "करूंगी", "दीजिए", "कीजिए", "है", "चाहिए", "ही", "का",
+}
+
+
+def payment_words(text):
+    """The words without a "no," at the start: "no, cash on delivery" is a wish for cash."""
+    text = re.sub(r"^\s*(?:no|nope|nahi|nahin|नहीं)\s*[,.]", " ", normal(text))
+    return set(re.sub(r"[.,!;:।?]", " ", text).split())
+
+
+def only_payment_words(words):
+    known = CASH | MONEY | ADD | PAY | OTHER_PAYMENT_WORDS | YES_WORDS | POLITE_WORDS
+    return words <= {normal(word) for word in known}
+
+
+def payment_wish(text):
+    """'cash', 'wallet', 'add' (add demo money) or None. "Add a dosa and pay from my wallet" does not add money."""
+    words = payment_words(text)
+    if words & NOT:
+        return None
+    if words & CASH:
+        return "cash"
+    if words & {normal(word) for word in ADD} and words & MONEY and only_payment_words(words):
+        return "add"
+    return "wallet" if words & WALLET and words & PAY else None
+
+
+def only_about_payment(text):
+    """True if our code can answer this message alone. "Cash, and make it two" also changes the cart, so the model gets it."""
+    return payment_wish(text) is not None and only_payment_words(payment_words(text))
 
 
 def asks_for_yes(text, total):

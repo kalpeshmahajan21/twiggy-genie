@@ -122,6 +122,32 @@ def read_city(user, cuisine=None):
     return {r["id"]: add_travel(user, r) for r in restaurants}, dishes
 
 
+def cheapest_first(dish):
+    """The rule for the best deal: the lowest price, then the better rating, then the faster one. See deals.py for a whole bill."""
+    return dish["price"], -dish["rating"], dish["eta_minutes"]
+
+
+def best_of_each(dishes):
+    """For every dish name, with its size, that was found more than once: the best deal."""
+    same = {}
+    for dish in dishes:
+        same.setdefault(dish["name"], []).append(dish)
+    return {name: min(group, key=cheapest_first) for name, group in same.items() if len(group) > 1}
+
+
+def best_deals_first(result, places, each):
+    """Search results as one list: a few dishes of the first restaurants, with the best deal in front of the same dish elsewhere."""
+    best = {dish["name"]: {**dish, "best_deal": True} for dish in result["best_deals"]}
+    offers = {}  # by id, so no dish is listed twice
+    for place in result["restaurants"][:places]:
+        for dish in place["matching_dishes"][:each]:
+            deal = best.get(dish["name"])
+            if deal:
+                offers.setdefault(deal["id"], deal)
+            offers.setdefault(dish["id"], {**dish, "restaurant": place["name"], "restaurant_id": place["id"]})
+    return list(offers.values())[:places * each]
+
+
 def search_restaurants(user, filters):
     """Open restaurants in the user's city, best rated first, each with its best safe dishes.
 
@@ -151,6 +177,7 @@ def search_restaurants(user, filters):
             restaurant["matching_dishes"].append(dish)
 
     found = [hit for hit in hits.values() if hit["matching_dishes"]]
+    best = best_of_each([{**dish, "restaurant": hit["name"]} for hit in found for dish in hit["matching_dishes"]])
     for hit in found:
         hit["matching_dishes"].sort(key=lambda d: (-d["rating"], d["eta_minutes"], d["id"]))
         del hit["matching_dishes"][DISHES_PER_RESTAURANT:]
@@ -160,7 +187,9 @@ def search_restaurants(user, filters):
     if too_expensive and not found:
         over_limit = {"limit": max_price, "cheapest": min(too_expensive)}
     missing = not removed["matching"] and not similar  # the city does not have this at all
-    return {"restaurants": found[:filters.limit], "removed": None if found else removed, "over_limit": over_limit,
+    found = found[:filters.limit]
+    shown = dict.fromkeys(dish["name"] for hit in found for dish in hit["matching_dishes"])  # each name once
+    return {"restaurants": found, "best_deals": [best[name] for name in shown if name in best], "removed": None if found else removed, "over_limit": over_limit,
             "no_match": no_match(user, filters) if missing else None,
             "close_dishes": close_dishes(user, filters, max_price) if missing else [],
             "similar": None if found else min(similar, key=lambda dish: dish["price"], default=None)}

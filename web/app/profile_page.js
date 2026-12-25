@@ -1,4 +1,5 @@
 "use client";
+import { balanceLine } from "./wallet";
 
 import { useEffect, useState } from "react";
 import { call } from "./api";

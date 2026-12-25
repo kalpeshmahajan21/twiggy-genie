@@ -14,7 +14,7 @@ from pydantic import Field
 
 from app import carts, catalog, orders, users
 from app.errors import ServiceError
-from app.models import (AddToCart, Cart, Limit, Menu, Minutes, Order, PlaceOrder, PlaceResult, Preview,
+from app.models import (AddToCart, Cart, Limit, Menu, Minutes, Order, Payment, PlaceOrder, PlaceResult, Preview,
                         PreviewRequest, Quantity, Rupees, SearchFilters, SearchResult, Spice, Stars)
 
 INSTRUCTIONS = """Order food for one user. The usual order of calls is:
@@ -119,11 +119,14 @@ def view_cart() -> Cart:
 @mcp.tool()
 def preview_order(
     budget: Annotated[Rupees | None, Field(description="Budget the user just stated. Defaults to the profile budget")] = None,
+    payment: Annotated[Payment | None, Field(description="Only for users with a demo wallet: wallet is the default, cash is "
+                                                         "simulated cash on delivery")] = None,
 ) -> Preview:
     """Get the final bill, ETA and a confirmation id that works once, for 10 minutes. This does not order.
 
-    Show the bill to the user and wait for a clear yes before calling place_order."""
-    return run(Preview, orders.preview_order, PreviewRequest(budget=budget))
+    Show the bill to the user and wait for a clear yes before calling place_order. If wallet says that there is not enough demo
+    money, say so first and offer payment cash. If deal shows a better offer, mention it once and never switch by yourself."""
+    return run(Preview, orders.preview_order, PreviewRequest(budget=budget, payment=payment))
 
 
 @mcp.tool(annotations=ToolAnnotations(destructive_hint=True))

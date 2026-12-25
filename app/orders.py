@@ -4,6 +4,7 @@ import json
 import math
 import secrets
 
+from app import deals, wallet
 from app.carts import lock_cart, read_cart
 from app.db import transaction
 from app.errors import ServiceError
@@ -34,12 +35,12 @@ def check_cart(conn, user, cart):
         check_can_order(user, dish, cart["restaurant"])
 
 
-def new_confirmation(conn, user, cart, is_second):
+def new_confirmation(conn, user, cart, is_second, payment):
     return conn.execute(
-        "INSERT INTO confirmations (id, user_id, cart_hash, total, is_second, expires_at) "
-        "VALUES (%s, %s, %s, %s, %s, now() + make_interval(mins => %s)) RETURNING *",
+        "INSERT INTO confirmations (id, user_id, cart_hash, total, is_second, payment, expires_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, now() + make_interval(mins => %s)) RETURNING *",
         ("conf_" + secrets.token_urlsafe(16), user["id"], cart_hash(user, cart), cart["total"],
-         is_second, CONFIRMATION_MINUTES)).fetchone()
+         is_second, payment, CONFIRMATION_MINUTES)).fetchone()
 
 
 # ---------- Preview ----------
@@ -52,15 +53,18 @@ def budget_warning(total, budget):
 
 def preview_order(user, request):
     """Show the full bill and hand out a confirmation id for exactly this cart."""
+    budget = request.budget or user["budget"]
+    payment = (request.payment or "wallet") if wallet.is_on(user) else None
     with transaction() as conn:
         lock_cart(conn, user)
         cart = read_cart(conn, user)
         if not cart["items"]:
             raise ServiceError("empty_cart", "The cart is empty. Add a dish with add_to_cart first")
         check_cart(conn, user, cart)
-        confirmation = new_confirmation(conn, user, cart, is_second=False)
-    budget = request.budget or user["budget"]
+        confirmation = new_confirmation(conn, user, cart, is_second=False, payment=payment)
+        deal = deals.compare(conn, user, cart, budget)
     return {**cart, "address": user["address"], "budget": budget, "budget_warning": budget_warning(cart["total"], budget),
+            "wallet": wallet.on_the_bill(user, payment, cart["total"]), "deal": deal,
             "confirmation_id": confirmation["id"], "expires_at": confirmation["expires_at"]}
 
 
@@ -86,15 +90,15 @@ def check_confirmation(conn, user, confirmation_id):
     return confirmation
 
 
-def save_order(conn, user, cart, confirmation_id):
+def save_order(conn, user, cart, confirmation):
     order_id = "ORD-" + secrets.token_hex(6).upper()
     travel = cart["restaurant"]["travel_minutes"]
     conn.execute(
         "INSERT INTO orders (id, user_id, restaurant_id, confirmation_id, address, item_total, delivery_fee, tax, "
-        "total, prep_minutes, eta_minutes, lat, lng) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-        (order_id, user["id"], cart["restaurant"]["id"], confirmation_id, user["address"], cart["item_total"],
+        "total, prep_minutes, eta_minutes, lat, lng, payment) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        (order_id, user["id"], cart["restaurant"]["id"], confirmation["id"], user["address"], cart["item_total"],
          cart["delivery_fee"], cart["tax"], cart["total"], cart["eta_minutes"] - travel, cart["eta_minutes"],
-         user["lat"], user["lng"]))
+         user["lat"], user["lng"], confirmation["payment"]))
     for item in cart["items"]:
         conn.execute("INSERT INTO order_items (order_id, dish_id, name, unit_price, quantity) "
                      "VALUES (%s, %s, %s, %s, %s)",
@@ -107,8 +111,8 @@ def place_order(user, request):
     with transaction() as conn:
         # The lock makes a second call for this user wait here until the first one has finished.
         lock_cart(conn, user)
-        # Read the profile again and hold it, so diet or address cannot change halfway through.
-        user = conn.execute("SELECT * FROM users WHERE id = %s FOR SHARE", (user["id"],)).fetchone()
+        # Read the profile again and hold it, so diet, address or demo money cannot change halfway through.
+        user = conn.execute("SELECT * FROM users WHERE id = %s FOR UPDATE", (user["id"],)).fetchone()
 
         confirmation = check_confirmation(conn, user, request.confirmation_id)
         cart = read_cart(conn, user)
@@ -116,20 +120,28 @@ def place_order(user, request):
             raise ServiceError("cart_changed", "The cart, a price or the address changed after the preview. "
                                                "Call preview_order and show the user the new bill")
         check_cart(conn, user, cart)
+        payment = confirmation["payment"]
+        if payment == "wallet":
+            wallet.check(user, cart["total"])
 
         # From here on every open confirmation of this user is dead, so an old one cannot be reused.
         conn.execute("UPDATE confirmations SET used_at = now() WHERE user_id = %s AND used_at IS NULL", (user["id"],))
 
         if cart["total"] > ASK_AGAIN_ABOVE and not confirmation["is_second"]:
-            second = new_confirmation(conn, user, cart, is_second=True)
+            second = new_confirmation(conn, user, cart, is_second=True, payment=payment)
             return {"status": "needs_second_confirmation", "confirmation_id": second["id"],
+                    "wallet": wallet.on_the_bill(user, payment, cart["total"]),
                     "message": f"Not placed yet. The total of Rs {cart['total']} is above Rs {ASK_AGAIN_ABOVE}. "
                                "Ask the user to confirm once more, then call place_order with this new id"}
 
-        order_id = save_order(conn, user, cart, confirmation["id"])
+        order_id = save_order(conn, user, cart, confirmation)
+        message, left = f"Order {order_id} is placed", None
+        if payment == "wallet":
+            left = wallet.pay(conn, user, cart["total"])  # the same transaction, so there is no order without the money
+            message += f". Rs {cart['total']} paid from the demo wallet. Rs {left} of demo money left"
         conn.execute("DELETE FROM cart_items WHERE user_id = %s", (user["id"],))
         conn.execute("UPDATE carts SET restaurant_id = NULL WHERE user_id = %s", (user["id"],))
-        return {"status": "placed", "message": f"Order {order_id} is placed", "order": read_order(conn, user, order_id)}
+        return {"status": "placed", "message": message, "order": read_order(conn, user, order_id), "wallet_left": left}
 
 
 # ---------- Track and cancel ----------
@@ -196,6 +208,7 @@ def read_order(conn, user, order_id):
     status = order_status(order["minutes"], order["prep_minutes"], order["eta_minutes"], order["cancelled_at"])
     minutes_left = 0 if status == "CANCELLED" else max(0, math.ceil(order["eta_minutes"] - order["minutes"]))
     return {**order, "items": items, "status": status, "minutes_left": minutes_left,
+            "refunded": order["total"] if status == "CANCELLED" and order["payment"] == "wallet" else 0,
             "map": None if status == "CANCELLED" else delivery_map(order)}
 
 
@@ -221,4 +234,6 @@ def cancel_order(user, order_id):
             raise ServiceError("too_late_to_cancel", f"Order {order_id} is {order['status']}. "
                                                      "It can only be cancelled while PLACED or ACCEPTED")
         conn.execute("UPDATE orders SET cancelled_at = now() WHERE id = %s", (order_id,))
+        if order["payment"] == "wallet":
+            wallet.give_back(conn, order)
         return read_order(conn, user, order_id)

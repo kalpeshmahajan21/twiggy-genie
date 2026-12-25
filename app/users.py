@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from psycopg.errors import UniqueViolation
 
-from app import mood
+from app import mood, wallet
 from app.db import transaction
 from app.errors import ServiceError
 from app.models import EvalProfile
@@ -65,16 +65,17 @@ def find_city(conn, name):
     return city
 
 
-def create_user(profile, expires_at, email=None, password=None, address=None):
+def create_user(profile, expires_at, email=None, password=None, address=None, wallet_limit=None, is_eval=False):
     """Create a user with an empty cart and return a token for them."""
     with transaction() as conn:
         city = find_city(conn, profile.city)
         try:
             user = conn.execute(
-                "INSERT INTO users (email, password_hash, diet, allergens, city, address, lat, lng, budget) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                "INSERT INTO users (email, password_hash, diet, allergens, city, address, lat, lng, budget, "
+                "wallet_limit, wallet_balance, is_eval) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
                 (email, password and hash_password(password), profile.diet, clean_allergens(profile.allergens),
-                 city["city"], address or f"{city['city']} city centre", city["lat"], city["lng"], profile.budget),
+                 city["city"], address or f"{city['city']} city centre", city["lat"], city["lng"], profile.budget,
+                 wallet_limit, wallet_limit or 0, is_eval),
             ).fetchone()
         except UniqueViolation:
             raise ServiceError("email_taken", "An account with this email already exists")
@@ -83,7 +84,7 @@ def create_user(profile, expires_at, email=None, password=None, address=None):
 
 
 def create_eval_user(profile):
-    return create_user(profile, EVAL_TOKENS_EXPIRE)
+    return create_user(profile, EVAL_TOKENS_EXPIRE, is_eval=True)
 
 
 def signup(form):
@@ -91,9 +92,9 @@ def signup(form):
 
 
 def create_demo_user(address):
-    """A new private user for "Try the demo", so two visitors never share a cart. It can do all that others can."""
+    """A new private user for "Try the demo", so two visitors never share a cart. It starts with demo money."""
     count_demo(address)
-    return create_user(EvalProfile(diet="nonveg", city="Bengaluru"), login_expiry())
+    return create_user(EvalProfile(diet="nonveg", city="Bengaluru"), login_expiry(), wallet_limit=wallet.START_LIMIT)
 
 
 def count_demo(address):
@@ -144,7 +145,9 @@ def user_from_token(token):
 
 
 def update_profile(user, changes):
-    """Change only the fields that were sent."""
+    """Change only the fields that were sent. A new wallet limit also sets the balance, the same limit changes nothing."""
+    if changes.wallet_limit and user["is_eval"]:
+        raise ServiceError("no_wallet", "Users of /api/eval/token have no wallet", 403)
     new = {**user, **changes.model_dump(exclude_unset=True)}
     with transaction() as conn:
         if changes.city is not None:
@@ -152,7 +155,10 @@ def update_profile(user, changes):
         if changes.comfort_food is not None:
             new["comfort_food"] = mood.clean_food(changes.comfort_food)
         new["allergens"] = clean_allergens(new["allergens"])
-        return conn.execute(
+        saved = conn.execute(
             "UPDATE users SET diet = %(diet)s, allergens = %(allergens)s, city = %(city)s, address = %(address)s, "
             "lat = %(lat)s, lng = %(lng)s, budget = %(budget)s, "
-            "comfort_food = %(comfort_food)s WHERE id = %(id)s RETURNING *", new).fetchone()
+            "comfort_food = %(comfort_food)s, wallet_limit = %(wallet_limit)s, wallet_balance = CASE "
+            "WHEN %(wallet_limit)s::integer IS NULL OR wallet_limit = %(wallet_limit)s THEN wallet_balance ELSE %(wallet_limit)s END "
+            "WHERE id = %(id)s RETURNING *", new).fetchone()
+        return wallet.in_profile(saved)

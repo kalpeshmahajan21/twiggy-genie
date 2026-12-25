@@ -87,7 +87,7 @@ def test_remove_bill(text, kept):
 
 
 HINDI = "Hindi in Devanagari script"
-BILL = {"restaurant": {"name": "Chaat Hub 1"}, "eta_minutes": 17, "total": 686, "budget": 400,
+BILL = {"restaurant": {"name": "Chaat Hub 1"}, "eta_minutes": 17, "item_total": 686, "delivery_fee": 0, "tax": 0, "total": 686, "budget": 400,
         "items": [{"name": "Mysore Masala Dosa", "quantity": 2, "line_total": 686}]}
 
 

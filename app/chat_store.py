@@ -1,7 +1,7 @@
 """Saves the conversation, counts the messages of the day, and knows if the user said yes to the bill."""
 from psycopg.types.json import Jsonb
 
-from app.chat_rules import asks_for_yes, is_clear_yes, is_question, reply_language, stated_budget
+from app.chat_rules import asks_for_yes, is_clear_yes, is_question, payment_wish, reply_language, stated_budget
 from app.db import transaction
 from app.errors import ServiceError
 from app.quantity import Wish
@@ -61,15 +61,31 @@ def clear_chat(user):
         conn.execute("DELETE FROM chat_messages WHERE user_id = %s", (user["id"],))
 
 
-def budget_from_chat(user_id):
-    """The newest budget the user typed since their last order, or None."""
+def since_last_order(user_id, role):
+    """The newest 20 texts of the user or of us since their last order, the newest first."""
     with transaction() as conn:
         rows = conn.execute(
-            "SELECT parts FROM chat_messages WHERE user_id = %s AND role = 'user' AND created_at > "
+            "SELECT parts FROM chat_messages WHERE user_id = %s AND role = %s AND created_at > "
             "COALESCE((SELECT max(placed_at) FROM orders WHERE user_id = %s), '-infinity') ORDER BY id DESC LIMIT 20",
-            (user_id, user_id)).fetchall()
-    budgets = [stated_budget(row["parts"][0]["text"]) for row in rows]
+            (user_id, role, user_id)).fetchall()
+    return [message_text(row["parts"]) for row in rows]
+
+
+def budget_from_chat(user_id):
+    """The newest budget the user typed since their last order, or None."""
+    budgets = [stated_budget(text) for text in since_last_order(user_id, "user")]
     return next((budget for budget in budgets if budget), None)
+
+
+def payment_from_chat(user_id):
+    """How the user wants to pay the next order: the newest thing they said about it. The wallet if they said nothing."""
+    wishes = [payment_wish(text) for text in since_last_order(user_id, "user")]
+    return "cash" if next((wish for wish in wishes if wish), None) == "cash" else "wallet"
+
+
+def already_said(user_id, words):
+    """True if we wrote these words since the last order."""
+    return any(words in text for text in since_last_order(user_id, "model"))
 
 
 def load_wish(user_id):

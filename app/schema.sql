@@ -45,6 +45,11 @@ CREATE TABLE IF NOT EXISTS users (
 -- A food for when the mood is off, if the user told us one. Only the food, never the mood.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS comfort_food TEXT;
 
+-- The demo wallet, in rupees of demo money. No limit means that the wallet is off.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS wallet_limit INTEGER;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS wallet_balance INTEGER NOT NULL DEFAULT 0 CHECK (wallet_balance >= 0);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_eval BOOLEAN NOT NULL DEFAULT FALSE;  -- made by /api/eval/token: never a wallet
+
 CREATE TABLE IF NOT EXISTS tokens (
     token_hash TEXT PRIMARY KEY,  -- we store only a hash, never the token
     user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -95,6 +100,10 @@ CREATE TABLE IF NOT EXISTS orders (
     cancelled_at    TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS orders_user ON orders(user_id);
+
+-- "wallet", "cash" (simulated cash on delivery) or NULL for a user without a wallet. The yes is for this way of paying.
+ALTER TABLE confirmations ADD COLUMN IF NOT EXISTS payment TEXT CHECK (payment IN ('wallet', 'cash'));
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment TEXT CHECK (payment IN ('wallet', 'cash'));
 
 -- Name and price are copied, so an old order never changes when the menu does.
 CREATE TABLE IF NOT EXISTS order_items (

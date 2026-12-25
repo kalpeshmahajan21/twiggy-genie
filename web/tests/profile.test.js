@@ -38,3 +38,9 @@ test("the comfort food is only in the profile form, and an empty field deletes i
   assert.equal(readProfile(form([...BASICS, ["comfort_food", "  "]])).comfort_food, null);
   assert.ok(!("comfort_food" in readProfile(form(BASICS)))); // sign-up does not ask for it
 });
+
+test("the wallet limit is a number, and an empty field turns the wallet off", () => {
+  assert.equal(readProfile(form([...BASICS, ["wallet_limit", "750"]])).wallet_limit, 750);
+  assert.equal(readProfile(form([...BASICS, ["wallet_limit", ""]])).wallet_limit, null);
+  assert.ok(!("wallet_limit" in readProfile(form(BASICS)))); // sign-up does not ask for it
+});

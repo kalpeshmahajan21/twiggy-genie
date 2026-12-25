@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app import agent, carts, catalog, chat_store, order_updates, orders, speech, suggestions, users, why_engine
+from app import agent, carts, catalog, chat_store, order_updates, orders, speech, suggestions, users, wallet, why_engine
 from app.db import close_pool
 from app.errors import ServiceError
 from app.mcp_server import create_mcp_app, mcp
@@ -89,12 +89,18 @@ def demo(request: Request):
 
 @app.get("/api/me", response_model=Profile)
 def get_profile(user: CurrentUser):
-    return user
+    return wallet.in_profile(user)
 
 
 @app.patch("/api/me", response_model=Profile)
 def update_profile(user: CurrentUser, changes: ProfileUpdate):
     return users.update_profile(user, changes)
+
+
+@app.post("/api/wallet/fill", response_model=Profile)
+def add_demo_money(user: CurrentUser):
+    """Fill the demo wallet up to its limit. This is not real money."""
+    return wallet.fill(user)
 
 
 @app.get("/api/suggestions", response_model=Suggestions)

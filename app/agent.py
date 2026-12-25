@@ -12,9 +12,9 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import catalog, chat_store, llm, mood, no_ai, suggestions
-from app.chat_rules import (bill_text, genie_is_female, is_question, placed_text, remove_bill, remove_health_claims,
-                            remove_questions)
+from app import catalog, chat_store, llm, mood, no_ai, suggestions, wallet
+from app.chat_rules import (WALLET_WORDS, bill_text, deal_line, genie_is_female, is_question, only_about_payment, payment_wish,
+                            placed_text, remove_bill, remove_health_claims, remove_questions)
 from app.errors import ServiceError
 from app.quantity import ASK, Wish
 from app.safety import KNOWN_ALLERGENS
@@ -57,6 +57,8 @@ DECIDE: ASK OR ACT
   or rating.
 - "For two" means quantity 2 of a main dish. If a dish is not possible, its quantity stays for the new dish.
 - "You choose" / "tum hi order kar do": pick a dish yourself, add it, preview it, then ask for a yes.
+- best_deal marks the cheapest place for that dish and size. Add that one, unless the user named a restaurant or wants the fastest or
+  best rated. If our bill named a better deal and the user wants it, search for that dish and restaurant and use replace_cart.
 - Named restaurant: search for its name. If it is not in this city, say so and offer something similar.
 
 SEARCH
@@ -103,6 +105,9 @@ def system_prompt(user, cart_is_empty, budget, language, suggested):
         suggestions.usual_fact(suggested["usual"]),
         suggestions.meal_fact(suggested),
     ]
+    if wallet.is_on(user):
+        facts.append(f"Demo wallet: Rs {user['wallet_balance']} of demo money. Always say demo money, it is not real. Our app writes "
+                     "everything about paying on the bill")
     unknown = [allergen for allergen in user["allergens"] if allergen not in KNOWN_ALLERGENS]
     if unknown:
         facts.append(f"We cannot check these allergies: {', '.join(unknown)}. So every dish is blocked. Do not search. "
@@ -126,8 +131,9 @@ def short_cart(cart):
 def shorten(tool, result):
     """Keep only what the model needs. This saves tokens on the free plan."""
     if tool == "search_restaurants":
-        options = [{**short_dish(dish), "restaurant": place["name"], "restaurant_id": place["id"]}
-                   for place in result["restaurants"][:5] for dish in place["matching_dishes"][:2]]
+        options = [{**short_dish(dish), "restaurant": dish["restaurant"], "restaurant_id": dish["restaurant_id"],
+                    **({"best_deal": True} if dish.get("best_deal") else {})}
+                   for dish in catalog.best_deals_first(result, places=5, each=2)]
         over, similar = result["over_limit"], result["similar"]
         note = ""
         if result["close_dishes"]:
@@ -163,7 +169,10 @@ def shorten(tool, result):
     if tool == "place_order":
         return {"status": result["status"], "message": result["message"], "confirmation_id": result["confirmation_id"],
                 "eta": result["order"] and result["order"]["eta_minutes"]}
-    return {key: result[key] for key in ("id", "status", "restaurant_name", "total", "minutes_left")}  # an order
+    order = {key: result[key] for key in ("id", "status", "restaurant_name", "total", "minutes_left")}
+    if result["refunded"]:
+        order["note"] = f"Rs {result['refunded']} of demo money went back to the demo wallet. Tell the user this"
+    return order
 
 
 # ---------- Calling our own MCP server ----------
@@ -191,19 +200,21 @@ def lower_price(price, budget):
         return budget
 
 
-async def call_tool(mcp, user, budget, tool_names, name, args):
+async def call_tool(turn, name, args):
     """Run one tool call from the model, after our own rules. Returns (ok, full result or error text)."""
-    if name not in tool_names:
+    if name not in turn.tool_names:
         return False, f"There is no tool called {name}"
     if name == "place_order":
-        problem = await in_thread(chat_store.why_not_place, user["id"], args.get("confirmation_id"))
+        problem = await in_thread(chat_store.why_not_place, turn.user["id"], args.get("confirmation_id"))
         if problem:
             return False, problem
-    if budget and name == "preview_order":
-        args = {**args, "budget": budget}  # the user's own words beat the model's number
-    if budget and name == "search_restaurants":
-        args = {**args, "max_price": lower_price(args.get("max_price"), budget)}
-    result = await mcp.call_tool(name, args)
+    if turn.budget and name == "preview_order":
+        args = {**args, "budget": turn.budget}  # the user's own words beat the model's number
+    if turn.payment and name == "preview_order":
+        args = {**args, "payment": turn.payment}
+    if turn.budget and name == "search_restaurants":
+        args = {**args, "max_price": lower_price(args.get("max_price"), turn.budget)}
+    result = await turn.mcp.call_tool(name, args)
     if result.is_error:
         return False, result.content[0].text.removeprefix(f"Error executing tool {name}: ")
     return True, result.structured_content
@@ -221,6 +232,7 @@ class Turn:
     tool_names: set
     emit: Callable  # sends an event to the user
     wish: Wish  # how many of which dish the user asked for
+    payment: str | None = None  # "wallet" or "cash" for a user with a demo wallet
     cart_items: list = field(default_factory=list)
     removed: int | None = None  # how many of a dish were just taken out of the cart
     fixed: dict = field(default_factory=dict)  # dish id -> the quantity our code set in this answer
@@ -260,6 +272,14 @@ def after_adding(turn, args, name, cart):
     return {**cart, "changed": name, "note": note}
 
 
+def say_once(turn, bill):
+    """Drop the line about an offer elsewhere if the user already heard it. "Best deal here" stays on every bill."""
+    if not bill["deal"] or bill["deal"]["is_best"]:
+        return bill
+    line = deal_line(bill["deal"], turn.language).split("Rs")[0]  # without the price, which changes with the quantity
+    return {**bill, "deal": None} if chat_store.already_said(turn.user["id"], line) else bill
+
+
 async def run_tool(turn, name, args, refused=None):
     """Run one tool and show it to the user: the step, the new cart, the new bill. Returns (ok, result).
 
@@ -271,7 +291,7 @@ async def run_tool(turn, name, args, refused=None):
         ok, result = False, refused
     else:
         with timed(f"tool {name}" if name in turn.tool_names else "tool unknown"):
-            ok, result = await call_tool(turn.mcp, turn.user, turn.budget, turn.tool_names, name, args)
+            ok, result = await call_tool(turn, name, args)
     if not ok:
         log.warning("%s refused: %s", name, result.split("\n")[0])  # the next lines can repeat the user's words
     turn.emit({"type": "tool_end", "name": name, "ok": ok, "note": "" if ok else REFUSED_LINES.get(name, "Trying another way")})
@@ -279,10 +299,12 @@ async def run_tool(turn, name, args, refused=None):
         turn.emit({"type": "cart", "cart": result})
         result = after_adding(turn, args, dish_name, result)
     if ok and name == "preview_order":
+        result = await in_thread(say_once, turn, result)
         turn.emit({"type": "preview", "preview": result})
     if ok and name == "place_order":
         result = {**result, "cart": (await turn.mcp.call_tool("view_cart", {})).structured_content}
         turn.emit({"type": "cart", "cart": result["cart"]})
+        result["cart"] = {**result["cart"], "wallet": result["wallet"]}  # for the second question above Rs 2,000
     return ok, result
 
 
@@ -338,9 +360,24 @@ async def place_agreed(turn, bill_id):
     if result["status"] == "needs_second_confirmation":
         text = bill_text(result["cart"], turn.language, second=True)
     else:
-        text = placed_text(result["order"], turn.language)
+        text = placed_text(result["order"], turn.language, result["wallet_left"])
     await finish(turn, text, *saved)
     return True
+
+
+async def answer_payment(turn, message):
+    """The user only spoke about paying: "cash on delivery" or "add demo money". Our code answers and shows the new bill."""
+    words, text = WALLET_WORDS[turn.language], ""
+    if payment_wish(message) == "add":
+        filled = await in_thread(wallet.fill, turn.user)
+        text = words["filled"].format(balance=filled["wallet_balance"])
+    call = {"name": "preview_order", "args": {}}
+    if not turn.cart_items:
+        await finish(turn, text or words["noted"])
+        return
+    ok, result = await run_tool(turn, call["name"], call["args"])
+    bill = bill_text(result, turn.language) if ok else no_ai.WORDS[turn.language]["not_possible"]
+    await finish(turn, f"{text}\n{bill}".strip(), ("model", [{"functionCall": call}]), ("tool", [tool_answer(call, ok, result)]))
 
 
 async def answer(user, message, token, port, emit, usage, deadline):
@@ -363,6 +400,12 @@ async def answer(user, message, token, port, emit, usage, deadline):
         tools = await list_tools(mcp)
         wish = await in_thread(chat_store.load_wish, user["id"])
         turn = Turn(mcp, user, budget, language, {tool["name"] for tool in tools}, emit, wish)
+        if wallet.is_on(user):
+            turn.payment = await in_thread(chat_store.payment_from_chat, user["id"])
+            if only_about_payment(message):
+                turn.cart_items = (await mcp.call_tool("view_cart", {})).structured_content["items"]
+                await answer_payment(turn, message)
+                return
         if agreed and await place_agreed(turn, agreed):
             return
 
