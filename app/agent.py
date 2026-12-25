@@ -77,7 +77,7 @@ BILL AND YES
 - After preview_order our app shows the bill, any budget problem and the question "Place this order?" by itself.
   Never write a bill or that question. Only if the user also asked something, answer it in one or two sentences.
 - A budget is for the whole order, not one dish.
-- If the user asks something else after a bill, answer it in one or two sentences. Our app shows the bill again.
+- If the user asks something else after a bill, answer it in one or two sentences, and do not mention the bill. Our app shows it again.
 - Call place_order only when the newest message is a clear yes to the newest bill. "Yes, but ..." is a change.
 - needs_second_confirmation means nothing is ordered yet. Our app asks the user once more, so stop.
 
@@ -128,7 +128,7 @@ def shorten(tool, result):
         over, similar = result["over_limit"], result["similar"]
         note = ""
         if result["no_match"]:
-            note = f"{result['no_match']}. Tell the user exactly this. Then you may offer something else"
+            note = f"{result['no_match']}. Tell the user this honestly in your own words. Then you may offer something else"
         if over:
             note = (f"Nothing costs Rs {over['limit']} or less. The restaurants are not closed. "
                     f"The cheapest safe dish for this search costs Rs {over['cheapest']}. Tell the user this")
@@ -147,7 +147,7 @@ def shorten(tool, result):
     if tool == "preview_order":
         return {**short_cart(result), "budget_warning": result["budget_warning"],
                 "confirmation_id": result["confirmation_id"],
-                "next_step": "Only answer what the user asked, in one or two sentences, and stop. Our app shows the bill"}
+                "next_step": "Only answer what the user asked, in one or two sentences, and stop. Do not mention the bill or our app"}
     if tool == "place_order":
         return {"status": result["status"], "message": result["message"], "confirmation_id": result["confirmation_id"],
                 "eta": result["order"] and result["order"]["eta_minutes"]}
