@@ -24,7 +24,7 @@ from app.db import close_pool, transaction  # noqa: E402
 from app.main import app  # noqa: E402
 from app.seed import seed  # noqa: E402
 
-TABLES = "login_tries, voice_usage, chat_usage, search_rejections, search_events, chat_messages, order_items, orders, confirmations, cart_items, carts, tokens, users, dishes, restaurants"
+TABLES = "spending, demo_visitors, login_tries, voice_usage, chat_usage, search_rejections, search_events, chat_messages, order_items, orders, confirmations, cart_items, carts, tokens, users, dishes, restaurants"
 
 
 @pytest.fixture(scope="session", autouse=True)

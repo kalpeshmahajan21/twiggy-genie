@@ -150,7 +150,7 @@ def test_sarvam_only_never_asks_gemini(provider):
 
 
 @pytest.mark.parametrize("setting, models", [
-    ("", [GEMINI_1, GEMINI_2, SARVAM]), ("sarvam-105b", [SARVAM]), (" sarvam-105b , gemini-3.5-flash-lite", [SARVAM, GEMINI_1]),
+    ("", [SARVAM, GEMINI_1, GEMINI_2]), ("sarvam-105b", [SARVAM]), (" sarvam-105b , gemini-3.5-flash-lite", [SARVAM, GEMINI_1]),
 ])
 def test_the_setting_picks_the_models(setting, models):
     assert llm.read_models(setting) == models

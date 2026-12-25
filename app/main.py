@@ -81,8 +81,10 @@ def login(form: Login):
 
 
 @app.post("/api/auth/demo", response_model=Token, status_code=201)
-def demo():
-    return {"token": users.create_demo_user()}
+def demo(request: Request):
+    # Render is behind Cloudflare, which writes the visitor's real address here. X-Forwarded-For can be made up.
+    address = request.headers.get("cf-connecting-ip") or request.client.host
+    return {"token": users.create_demo_user(address)}
 
 
 @app.get("/api/me", response_model=Profile)

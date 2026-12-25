@@ -14,6 +14,7 @@ from app.safety import clean_allergens
 LOGIN_TOKEN_LIFE = timedelta(days=7)
 LOGIN_TRIES = 5  # wrong passwords for one email
 LOGIN_WAIT_MINUTES = 15
+DEMO_USERS_PER_HOUR = 10  # for one visitor
 # Judges use eval tokens, so these last until the end of 5 Feb 2027 in India.
 EVAL_TOKENS_EXPIRE = datetime.fromisoformat("2027-02-06T00:00:00+05:30")
 
@@ -88,9 +89,23 @@ def signup(form):
     return create_user(form, login_expiry(), form.email.strip().lower(), form.password, form.address)
 
 
-def create_demo_user():
+def create_demo_user(address):
     """A new private user for "Try the demo", so two visitors never share a cart. It can do all that others can."""
+    count_demo(address)
     return create_user(EvalProfile(diet="nonveg", city="Bengaluru"), login_expiry())
+
+
+def count_demo(address):
+    """Count the demo users of this internet address. After 10, wait until the hour is over."""
+    with transaction() as conn:
+        conn.execute("DELETE FROM demo_visitors WHERE first_at <= now() - interval '1 hour'")
+        counted = conn.execute(
+            "INSERT INTO demo_visitors (visitor_hash, users) VALUES (%s, 1) ON CONFLICT (visitor_hash) DO UPDATE "
+            "SET users = demo_visitors.users + 1 WHERE demo_visitors.users < %s RETURNING users",
+            (hash_token(address), DEMO_USERS_PER_HOUR)).fetchone()
+    if counted is None:
+        raise ServiceError("too_many_demos", f"You made {DEMO_USERS_PER_HOUR} demo users in one hour, which is the limit. "
+                                             "Please try again in an hour, or create an account", 429)
 
 
 def count_login(email):

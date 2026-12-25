@@ -842,3 +842,106 @@ def test_the_time_of_every_step_is_logged_without_user_text(chat, script, caplog
     assert any(line.startswith("time tool search_restaurants") for line in lines)
     assert any(line.startswith("time message") for line in lines)
     assert "unicorn" not in " ".join(lines) and "secret" not in " ".join(lines)
+
+
+# ---------- How many ----------
+
+def quantities(user):
+    return {item["name"].split(" (")[0]: item["quantity"] for item in user.cart()["items"]}
+
+
+@pytest.mark.parametrize("first, second", [
+    ("order 10 paneer biryanis for the office", "yes, you choose"), ("das paneer biryani mangwa do", "haan, tum choose karo"),
+    ("दस पनीर बिरयानी चाहिए", "हाँ, तुम चुन लो"),
+])
+def test_a_replacement_dish_keeps_the_quantity(chat, script, first, second):
+    seen = script([call("search_restaurants", query="paneer biryani")], "Sorry, there is none. Is a dosa ok?",
+                  [call("add_to_cart", dish_id=DISH, quantity=1)], [call("preview_order")])  # the model forgot the 10
+    user, say = chat()
+    say(first)
+    events = say(second)
+    assert [item["quantity"] for item in user.cart()["items"]] == [10]
+    assert reply(events).splitlines()[1].startswith("10 x ")
+    assert of_type(events, "tool_start")[0]["args"]["quantity"] == 10  # the screen shows what really happens
+    assert "10" in last_result(seen[3]["contents"], "add_to_cart")["note"]
+
+
+def test_the_quantity_is_used_only_once(chat, script, find_dish):
+    other = find_dish(f"d.restaurant_id = (SELECT restaurant_id FROM dishes WHERE id = '{DISH}') AND d.id <> '{DISH}'")
+    script([call("add_to_cart", dish_id=DISH)], "Added.", [call("add_to_cart", dish_id=other["id"])], "Added.")
+    user, say = chat()
+    say("10 mysore masala dosas")
+    say(f"and {other['name']} too")
+    assert sorted(item["quantity"] for item in user.cart()["items"]) == [1, 10]
+
+
+def test_a_changed_quantity_is_set_and_not_added(chat, script):
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], [call("add_to_cart", dish_id=DISH, quantity=3)], [call("preview_order")])
+    user, say = chat()
+    say("2 dosas")
+    say("make it three")
+    assert [item["quantity"] for item in user.cart()["items"]] == [3]
+
+
+def test_the_same_dish_added_twice_in_one_answer_keeps_the_quantity(chat, script):
+    script([call("add_to_cart", dish_id=DISH), call("add_to_cart", dish_id=DISH)], [call("preview_order")])
+    user, say = chat()
+    say("2 mysore masala dosas")
+    assert [item["quantity"] for item in user.cart()["items"]] == [2]
+
+
+def test_a_swap_in_the_cart_keeps_the_quantity(chat, script, find_dish):
+    other = find_dish(f"d.restaurant_id = (SELECT restaurant_id FROM dishes WHERE id = '{DISH}') AND d.id <> '{DISH}'")
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")],
+           [call("add_to_cart", dish_id=DISH, quantity=0, mode="set"), call("add_to_cart", dish_id=other["id"])], [call("preview_order")],
+           [call("add_to_cart", dish_id=DISH, replace_cart=True)], [call("preview_order")])
+    user, say = chat()
+    say("4 dosas")
+    say("no, something else")
+    assert [(item["dish_id"], item["quantity"]) for item in user.cart()["items"]] == [(other["id"], 4)]
+    say("no, another dish instead")
+    assert [(item["dish_id"], item["quantity"]) for item in user.cart()["items"]] == [(DISH, 4)]
+
+
+def test_an_unclear_quantity_is_asked_and_nothing_is_added(chat, script):
+    seen = script([call("add_to_cart", dish_id=DISH, quantity=2)], "2 or 3?", [call("add_to_cart", dish_id=DISH)], [call("preview_order")])
+    user, say = chat()
+    events = say("2 or 3 dosas")
+    assert tool_ends(events) == [("add_to_cart", False)] and user.cart()["items"] == []
+    assert "Ask the user how many" in last_result(seen[1]["contents"], "add_to_cart")["error"]
+    say("3")
+    assert [item["quantity"] for item in user.cart()["items"]] == [3]
+
+
+def test_a_budget_and_minutes_are_never_the_quantity(chat, script):
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")])
+    user, say = chat()
+    say("mysore masala dosa under 400 in 60 minutes")
+    assert [item["quantity"] for item in user.cart()["items"]] == [1]
+
+
+def test_an_order_ends_the_quantity(chat, script):
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], [call("add_to_cart", dish_id=DISH)], [call("preview_order")])
+    user, say = chat()
+    say("2 dosas")
+    say("yes")
+    say("mysore masala dosa again")
+    assert [item["quantity"] for item in user.cart()["items"]] == [1]
+
+
+def test_without_ai_the_quantity_is_kept_too(chat, no_ai):
+    no_ai()
+    user, say = chat(city="Pune", diet="veg")
+    line = next(line for line in reply(say("2 masala dosa please")).split("\n") if line.startswith("- "))
+    say(line.removeprefix("- ").split(":")[0])
+    assert [item["quantity"] for item in user.cart()["items"]] == [2]
+
+
+def test_without_ai_an_unclear_quantity_is_asked(chat, no_ai):
+    no_ai()
+    user, say = chat(city="Pune", diet="veg")
+    line = next(line for line in reply(say("2 or 3 masala dosa")).split("\n") if line.startswith("- "))
+    answer = reply(say(line.removeprefix("- ").split(":")[0]))
+    assert "How many" in answer and user.cart()["items"] == []
+    say(answer.split(": ")[1])  # the user copies our example
+    assert [item["quantity"] for item in user.cart()["items"]] == [2]

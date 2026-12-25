@@ -11,6 +11,7 @@ from app.hindi_food import to_english
 TRACK_WORDS = {"track", "where", "status", "kahan", "kidhar", "ट्रैक", "कहाँ", "कहां"}
 BILL_WORDS = {"bill", "checkout", "बिल"}
 CART_WORDS = {"cart", "कार्ट"}
+ASK_HOW_MANY = "It is not clear how many the user wants, so nothing was added. Ask the user how many, and stop"
 ONE_DISH = re.compile(r"(?:(?:add|order) )?(?:(\d{1,2}) ?x? )?(.+?) from (.+?)[.!]*", re.IGNORECASE)
 
 WORDS = {
@@ -25,6 +26,7 @@ WORDS = {
         "help": "Please write a dish name in English letters, such as \"paneer tikka\". You can also write \"bill\", "
                 "\"cart\" or \"track\".",
         "not_possible": "I cannot add that dish now. It is closed, not on the menu, or not right for your diet or allergies.",
+        "how_many": "How many would you like? Please write it like this: {example}",
         "empty": "Your cart is empty.",
         "cart": "Your cart from {place}:",
         "no_order": "You have no order yet.",
@@ -41,6 +43,7 @@ WORDS = {
                 "bhi likh sakte hain.",
         "not_possible": "Yeh dish abhi add nahi ho sakti. Restaurant band hai, dish menu mein nahi hai, ya aapki diet ya "
                         "allergy ke liye sahi nahi hai.",
+        "how_many": "Kitne chahiye? Aise likhiye: {example}",
         "empty": "Aapka cart khali hai.",
         "cart": "{place} se aapka cart:",
         "no_order": "Aapka abhi koi order nahi hai.",
@@ -55,6 +58,7 @@ WORDS = {
         "nothing": "आपके लिए सुरक्षित, खुला और बजट के अंदर कुछ नहीं मिला।",
         "help": "डिश का नाम अंग्रेज़ी अक्षरों में लिखिए, जैसे \"paneer tikka\"। आप \"bill\", \"cart\" या \"track\" भी लिख सकते हैं।",
         "not_possible": "यह डिश अभी नहीं जुड़ सकती। रेस्टोरेंट बंद है, डिश मेन्यू में नहीं है, या आपकी डाइट या एलर्जी के लिए सही नहीं है।",
+        "how_many": "कितने चाहिए? ऐसे लिखिए: {example}",
         "empty": "आपका कार्ट खाली है।",
         "cart": "{place} से आपका कार्ट:",
         "no_order": "आपका अभी कोई ऑर्डर नहीं है।",
@@ -84,8 +88,11 @@ async def reply(message, food, city, language, suggested, run, cart_changed=Fals
         return await show_bill(words, language, run)
     if one_dish:
         quantity, dish, place = one_dish.groups()
-        if await add_dish(int(quantity or 1), dish, place, run):
+        ok, problem = await add_dish(int(quantity or 1), dish, place, run)
+        if ok:
             return await show_bill(words, language, run)
+        if problem == ASK_HOW_MANY:
+            return words["how_many"].format(example=f"2 {dish} from {place}")
         return words["not_possible"]
     if asked & TRACK_WORDS and not food:
         ok, order = await run("track_order", {"order_id": "latest"})
@@ -118,17 +125,16 @@ async def show_bill(words, language, run):
 
 
 async def add_dish(quantity, dish_name, restaurant_name, run):
-    """Add exactly this dish of exactly this restaurant. The add_to_cart tool checks everything again."""
+    """Add exactly this dish of exactly this restaurant. The add_to_cart tool checks everything again. Returns (ok, problem)."""
     ok, result = await run("search_restaurants", {"query": restaurant_name})
     places = [place["id"] for place in result["restaurants"] if same(place["name"], restaurant_name)] if ok else []
     if not places:
-        return False
+        return False, None
     ok, menu = await run("get_menu", {"restaurant_id": places[0]})
     dishes = [dish["id"] for dish in menu["dishes"] if dish["can_order"] and same(dish["name"], dish_name)] if ok else []
     if not dishes:
-        return False
-    ok, _ = await run("add_to_cart", {"dish_id": dishes[0], "quantity": quantity, "mode": "set", "replace_cart": True})
-    return ok
+        return False, None
+    return await run("add_to_cart", {"dish_id": dishes[0], "quantity": quantity, "mode": "set", "replace_cart": True})
 
 
 def same(a, b):

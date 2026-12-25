@@ -4,7 +4,7 @@ import json
 import logging
 from collections.abc import Callable
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 
 import anyio.to_thread
@@ -12,9 +12,10 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import chat_store, llm, no_ai, suggestions
+from app import catalog, chat_store, llm, no_ai, suggestions
 from app.chat_rules import bill_text, genie_is_female, is_question, placed_text, remove_bill, remove_questions
 from app.errors import ServiceError
+from app.quantity import ASK, Wish
 from app.safety import KNOWN_ALLERGENS
 from app.timing import timed
 
@@ -53,7 +54,7 @@ DECIDE: ASK OR ACT
 - To order: search, add the best match, then call preview_order.
 - Never name more than 3 dishes in one reply, even when nothing matched. Give each one a short reason: its price, time
   or rating.
-- "For two" means quantity 2 of a main dish.
+- "For two" means quantity 2 of a main dish. If a dish is not possible, its quantity stays for the new dish.
 - "You choose" / "tum hi order kar do": pick a dish yourself, add it, preview it, then ask for a yes.
 - Named restaurant: search for its name. If it is not in this city, say so and offer something similar.
 
@@ -142,7 +143,9 @@ def shorten(tool, result):
         dishes = [short_dish(dish) for dish in result["dishes"] if dish["can_order"]]
         return {"restaurant": result["restaurant"]["name"], "is_open": result["restaurant"]["is_open"],
                 "dishes": dishes, "hidden_because_of_diet_or_allergy": len(result["dishes"]) - len(dishes)}
-    if tool in ("add_to_cart", "view_cart"):
+    if tool == "add_to_cart":
+        return {**short_cart(result), "changed": result["changed"], **({"note": result["note"]} if result["note"] else {})}
+    if tool == "view_cart":
         return short_cart(result)
     if tool == "preview_order":
         return {**short_cart(result), "budget_warning": result["budget_warning"],
@@ -208,12 +211,52 @@ class Turn:
     language: str
     tool_names: set
     emit: Callable  # sends an event to the user
+    wish: Wish  # how many of which dish the user asked for
+    cart_items: list = field(default_factory=list)
+    removed: int | None = None  # how many of a dish were just taken out of the cart
+    fixed: dict = field(default_factory=dict)  # dish id -> the quantity our code set in this answer
+
+
+async def right_quantity(turn, args):
+    """The user's own number beats the model's, which can forget it. Returns (args, name of the dish, reason to refuse)."""
+    name = await in_thread(catalog.dish_name, args.get("dish_id"))
+    if name is None or args.get("quantity") == 0:  # 0 removes the dish
+        return args, name, None
+    if args["dish_id"] in turn.fixed:  # the model adds the same dish a second time
+        return {**args, "quantity": turn.fixed[args["dish_id"]], "mode": "set"}, name, None
+    replaced = turn.removed
+    if args.get("replace_cart") and len(turn.cart_items) == 1:
+        replaced = turn.cart_items[0]["quantity"]
+    quantity = turn.wish.quantity_of(name, replaced)
+    if quantity == ASK:
+        return args, name, no_ai.ASK_HOW_MANY
+    if quantity is None:
+        return args, name, None
+    turn.fixed[args["dish_id"]] = quantity
+    return {**args, "quantity": quantity, "mode": turn.wish.mode(name) or args.get("mode", "add")}, name, None
+
+
+def after_adding(turn, args, name, cart):
+    """Remember what changed, and tell the model."""
+    old = {item["dish_id"]: item["quantity"] for item in turn.cart_items}
+    turn.cart_items = cart["items"]
+    note = ""
+    if args.get("quantity") == 0:
+        turn.removed = old.get(args["dish_id"])
+        return {**cart, "changed": None, "note": note}
+    if args["dish_id"] in turn.fixed:
+        turn.fixed[args["dish_id"]] = next(item["quantity"] for item in cart["items"] if item["dish_id"] == args["dish_id"])
+        note = f"Our app used the quantity that the user asked for: {args.get('quantity', 1)}. Do not change it"
+    turn.wish.added(name)
+    return {**cart, "changed": name, "note": note}
 
 
 async def run_tool(turn, name, args, refused=None):
     """Run one tool and show it to the user: the step, the new cart, the new bill. Returns (ok, result).
 
     refused is a reason not to run it at all."""
+    if name == "add_to_cart" and not refused:
+        args, dish_name, refused = await right_quantity(turn, args)
     turn.emit({"type": "tool_start", "name": name, "args": args})
     if refused:
         ok, result = False, refused
@@ -225,6 +268,7 @@ async def run_tool(turn, name, args, refused=None):
     turn.emit({"type": "tool_end", "name": name, "ok": ok, "note": "" if ok else REFUSED_LINES.get(name, "Trying another way")})
     if ok and name == "add_to_cart":
         turn.emit({"type": "cart", "cart": result})
+        result = after_adding(turn, args, dish_name, result)
     if ok and name == "preview_order":
         turn.emit({"type": "preview", "preview": result})
     if ok and name == "place_order":
@@ -288,13 +332,15 @@ async def answer(user, message, token, port, emit, usage, deadline):
 
     async with connect(port, token) as mcp:
         tools = await list_tools(mcp)
-        turn = Turn(mcp, user, budget, language, {tool["name"] for tool in tools}, emit)
+        wish = await in_thread(chat_store.load_wish, user["id"])
+        turn = Turn(mcp, user, budget, language, {tool["name"] for tool in tools}, emit, wish)
         if agreed and await place_agreed(turn, agreed):
             return
 
         history = await in_thread(chat_store.load_history, user["id"])
         suggested = await in_thread(suggestions.suggest, user)
         cart = (await mcp.call_tool("view_cart", {})).structured_content
+        turn.cart_items = cart["items"]
         system = system_prompt(user, cart_is_empty=not cart["items"], budget=budget, language=language,
                                suggested=suggested)
         calls_made = searches = 0

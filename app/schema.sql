@@ -157,3 +157,18 @@ CREATE TABLE IF NOT EXISTS login_tries (
 -- Where the order goes. The user can move to another city later. Orders from before this change have none.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
+
+-- What we paid Sarvam on each day in India, for all users together: 'voice' and 'chat'.
+CREATE TABLE IF NOT EXISTS spending (
+    day    DATE NOT NULL,
+    what   TEXT NOT NULL,
+    rupees NUMERIC NOT NULL,
+    PRIMARY KEY (day, what)
+);
+
+-- How many demo users a visitor made in this hour. Only a hash of the internet address, deleted after the hour.
+CREATE TABLE IF NOT EXISTS demo_visitors (
+    visitor_hash TEXT PRIMARY KEY,
+    users        INTEGER NOT NULL,
+    first_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);

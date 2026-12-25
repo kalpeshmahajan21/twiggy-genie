@@ -43,6 +43,13 @@ def name_words(text):
     return {word.removesuffix("s") for word in text.split(" (")[0].lower().split()}
 
 
+def dish_name(dish_id):
+    """The name of this dish, or None if there is no such dish."""
+    with transaction() as conn:
+        dish = conn.execute("SELECT name FROM dishes WHERE id = %s", (str(dish_id),)).fetchone()
+    return dish and dish["name"]
+
+
 def named_dish(query, dishes):
     """The words of the complete dish name inside the query, or None.
 

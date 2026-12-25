@@ -10,6 +10,7 @@ import wave
 
 import httpx2
 
+from app import spending
 from app.chat_rules import is_clear_yes, reply_language
 from app.db import transaction
 from app.errors import ServiceError
@@ -57,7 +58,7 @@ def has_speech(samples, rate):
 
 
 def count_use(user, seconds=0, letters=0):
-    """Count today's use in India. Refuse it if the user would go over the daily limit."""
+    """Count today's use in India. Refuse it if this user, or all users together, would go over the daily limit."""
     with transaction() as conn:
         counted = conn.execute(
             "INSERT INTO voice_usage AS used (user_id, day, seconds, letters) "
@@ -66,8 +67,11 @@ def count_use(user, seconds=0, letters=0):
             "SET seconds = used.seconds + excluded.seconds, letters = used.letters + excluded.letters "
             "WHERE used.seconds + excluded.seconds <= %s AND used.letters + excluded.letters <= %s RETURNING day",
             (user["id"], seconds, letters, SECONDS_PER_DAY, LETTERS_PER_DAY)).fetchone()
-    if counted is None:
-        raise ServiceError("voice_limit", "You have reached today's limit for voice. Please type your message.", 429)
+        if counted is None:
+            raise ServiceError("voice_limit", "You have reached today's limit for voice. Please type your message.", 429)
+        if not spending.reserve(conn, "voice", seconds * spending.HEARING_PRICE + letters * spending.SPEAKING_PRICE):
+            # This error also undoes the count of the user above.
+            raise ServiceError("voice_limit", "Our voice has reached its limit for today. Please type your message.", 429)
 
 
 async def ask_sarvam(step, path, read_answer, **request):

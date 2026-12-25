@@ -9,6 +9,7 @@ import json
 from collections import Counter
 from statistics import median
 
+from app import spending
 from evals.judge import DATA
 from evals.run import RESULTS
 
@@ -16,18 +17,10 @@ from evals.run import RESULTS
 PRICES = {"gemini-3.5-flash-lite": (0.30, 2.50), "gemini-3.1-flash-lite": (0.25, 1.50)}
 
 
-# Rupees per 1 million tokens: input, output, input that was cached. From docs.sarvam.ai/api/getting-started/pricing on
-# 25 Dec 2026. It is an introductory price until the end of 2026.
-SARVAM_PRICE = (10, 25, 0.25)
-
-
 def cost(call):
     """Dollars for Gemini, rupees for Sarvam. One run never mixes them."""
     if call["model"].startswith("sarvam"):
-        price_in, price_out, price_cached = SARVAM_PRICE
-        cached = call.get("cached_tokens", 0)
-        return ((call["input_tokens"] - cached) * price_in + cached * price_cached
-                + call["output_tokens"] * price_out) / 1_000_000
+        return spending.chat_cost(call)
     price_in, price_out = PRICES[call["model"]]
     return (call["input_tokens"] * price_in + call["output_tokens"] * price_out) / 1_000_000
 

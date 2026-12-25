@@ -9,10 +9,10 @@ from zoneinfo import ZoneInfo
 
 import httpx2
 
-from app import gemini, sarvam
+from app import gemini, sarvam, spending
 from app.timing import timed
 
-ALL_MODELS = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,sarvam-105b"
+ALL_MODELS = "sarvam-105b,gemini-3.5-flash-lite,gemini-3.1-flash-lite"
 
 
 def read_models(setting):
@@ -26,6 +26,8 @@ SLOW_SECONDS = 120  # and then we ask it last for two minutes
 RETRY_WAIT_SECONDS = 2
 BUSY = {500, 502, 503, 504}
 LIMIT_WAIT_SECONDS = 10  # if the answer does not say how long to wait
+NOT_ALLOWED = {401, 402, 403}  # a wrong key or no credit. That will not change in the next seconds
+NOT_ALLOWED_SECONDS = 600
 TRANSPORT = None  # tests put a pretend provider here
 
 # Sometimes the model writes a tool call as text. A normal reply never starts with one of these.
@@ -59,13 +61,22 @@ def usable_models():
     return [model for model in ready if now() >= slow.get(model, 0)] or ready
 
 
+async def affordable_models():
+    """The usable models, without Sarvam if today's money for it is used up. Gemini is free for us."""
+    models = usable_models()
+    if any(provider(model) is sarvam for model in models) and not await asyncio.to_thread(spending.has_money, "chat"):
+        log.warning("The daily limit for Sarvam chat is reached")
+        return [model for model in models if provider(model) is not sarvam]
+    return models
+
+
 async def stream(system, contents, tools, allow_tools=True):
     """Yield ("text", piece) while the model talks, then ("usage", tokens) and one ("parts", all_parts) at the end.
 
     The first model gets a second try after a short wait if it is busy. Then every other model gets one try.
     """
     reason = "every model has reached its limit"
-    for number, model in enumerate(usable_models()):
+    for number, model in enumerate(await affordable_models()):
         for wait in [0, RETRY_WAIT_SECONDS] if number == 0 else [0]:
             await asyncio.sleep(wait)
             started = False
@@ -90,10 +101,12 @@ async def ask_once(model, system, contents, tools, allow_tools):
     api = provider(model)
     url, headers, body = api.request(model, system, contents, tools, allow_tools)
     parts, usage = [], None
+    may_cost = True  # also if we stop waiting: the model may have worked already
     try:
         async with httpx2.AsyncClient(timeout=None, transport=TRANSPORT) as http:  # we watch the time ourselves
             request = http.build_request("POST", url, json=body, headers=headers)
             response = await asyncio.wait_for(http.send(request, stream=True), SILENCE_SECONDS)
+            may_cost = response.status_code == 200
             await check_status(model, response)
             lines = response.aiter_lines()
             while (line := await asyncio.wait_for(anext(lines, None), SILENCE_SECONDS)) is not None:
@@ -116,9 +129,14 @@ async def ask_once(model, system, contents, tools, allow_tools):
         slow[model] = now() + SLOW_SECONDS
         raise NextModel(f"sent nothing for {SILENCE_SECONDS} seconds") from None
     except httpx2.TransportError as error:
+        may_cost = may_cost and not isinstance(error, httpx2.ConnectError)
         raise TryAgain(type(error).__name__) from None
     except ValueError:
         raise TryAgain("sent broken JSON") from None
+    finally:
+        if api is sarvam and may_cost:
+            guess = {"input_tokens": len(json.dumps(body, ensure_ascii=False)) / 3, "output_tokens": 0}  # about 3 letters each
+            await asyncio.to_thread(spending.add, "chat", spending.chat_cost(usage or guess))
     if usage:
         yield "usage", {"model": model, **usage}
     if not any(part.get("text") or "functionCall" in part for part in parts):
@@ -137,6 +155,8 @@ async def check_status(model, response):
         await response.aread()
         resting[model] = limit_ends(response)
         raise NextModel("limit reached (429)")
+    if status in NOT_ALLOWED:
+        resting[model] = now() + NOT_ALLOWED_SECONDS
     raise NextModel(f"refused the request ({status})")  # a wrong key, no money left, no such model: another one may work
 
 

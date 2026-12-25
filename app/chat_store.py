@@ -4,6 +4,7 @@ from psycopg.types.json import Jsonb
 from app.chat_rules import asks_for_yes, is_clear_yes, is_question, reply_language, stated_budget
 from app.db import transaction
 from app.errors import ServiceError
+from app.quantity import Wish
 
 HISTORY_ROWS = 24  # how much of the conversation the model sees
 MESSAGES_PER_DAY = 100
@@ -61,6 +62,24 @@ def budget_from_chat(user_id):
             (user_id, user_id)).fetchall()
     budgets = [stated_budget(row["parts"][0]["text"]) for row in rows]
     return next((budget for budget in budgets if budget), None)
+
+
+def load_wish(user_id):
+    """How many of which dish the user asked for since their last order, without what is already in the cart."""
+    with transaction() as conn:
+        rows = conn.execute(
+            "SELECT role, parts FROM chat_messages WHERE user_id = %s AND role IN ('user', 'tool') AND created_at > "
+            "COALESCE((SELECT max(placed_at) FROM orders WHERE user_id = %s), '-infinity') ORDER BY id DESC LIMIT 60",
+            (user_id, user_id)).fetchall()
+    wish = Wish()
+    for row in reversed(rows):
+        if row["role"] == "user":
+            wish.hear(row["parts"][0]["text"])
+        for part in row["parts"] if row["role"] == "tool" else []:
+            dish = part["functionResponse"]["response"].get("changed")
+            if dish:
+                wish.added(dish)
+    return wish
 
 
 def language_of_chat(user_id):
