@@ -75,7 +75,8 @@ The 8 tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `prev
 | 8 extra evals for restaurants with planted instructions | Written, not run yet |
 | Voice in Hindi, English and Hinglish, without choosing a language | Works, tested with a real microphone |
 | Order updates pushed into the chat by the server (SSE) | Works |
-| "Your usual?" and suggestions by time of day | Planned |
+| "Your usual?" from past orders, with all checks done again | Works |
+| Suggestions by time of day | Planned |
 | Why Engine: totals of why dishes were left out | Planned |
 | Payments and delivery | Not real. No money moves and no food is sent |
 

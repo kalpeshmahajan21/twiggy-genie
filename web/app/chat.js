@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { call, followOrders, streamChat } from "./api";
 import Cart from "./cart";
 import { createOrderFollower } from "./order_updates";
+import Suggestions from "./suggestions";
 import VoiceBar from "./voice_bar";
 import { canUseVoice, createBrowserVoice } from "./voice_browser";
 
@@ -31,6 +32,7 @@ export default function Chat({ onOpenProfile, onLogOut }) {
   const [cart, setCart] = useState(null);
   const [warning, setWarning] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [suggested, setSuggested] = useState(null);
   const [voiceStatus, setVoiceStatus] = useState(null); // {state, text, problem}, or null without voice
   const bottom = useRef(null);
   const voice = useRef(null); // made when the user first presses Speak
@@ -57,6 +59,12 @@ export default function Chat({ onOpenProfile, onLogOut }) {
     });
     return () => follower.current.stop();
   }, []);
+
+  const isEmpty = lines.length === 0;
+  useEffect(() => {
+    // The chat works without suggestions, so a problem here stays quiet.
+    if (isEmpty) call("/api/suggestions").then(setSuggested).catch(() => {});
+  }, [isEmpty]);
 
   useEffect(() => {
     bottom.current?.scrollIntoView();
@@ -158,7 +166,8 @@ export default function Chat({ onOpenProfile, onLogOut }) {
       </header>
       <main>
         <div className="lines" aria-live="polite">
-          {lines.length === 0 && <p>What are you craving? English, Hindi and Hinglish all work.</p>}
+          {isEmpty && <p>What are you craving? English, Hindi and Hinglish all work.</p>}
+          {isEmpty && <Suggestions suggested={suggested} busy={busy} onChoose={send} />}
           {lines.map((line, index) => (
             <p key={index} className={line.role}>
               {line.text}

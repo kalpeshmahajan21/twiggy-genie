@@ -453,3 +453,34 @@ def test_a_dish_over_the_limit_names_its_price_and_the_similar_dish(chat, script
     note = last_result(seen[1]["contents"], "search_restaurants")["note"]
     assert "Rs 272" in note
     assert "Mysore Masala Dosa (Special) for Rs 228" in note
+
+
+def order_twice(user, dish_id=DISH):
+    for _ in range(2):
+        user.add(dish_id, replace_cart=True)
+        assert user.place(user.preview().json()["confirmation_id"]).status_code == 200
+
+
+def test_my_usual_is_ordered_like_everything_else(chat, script):
+    seen = script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Your favourite again.", place_newest, "Ordered!")
+    user, say = chat()
+    order_twice(user)
+    events = say("my usual please")
+    assert f"dish_id {DISH}" in seen[0]["system"]
+    assert reply(events).endswith("(yes/no)")  # still a bill and a question, nothing is placed by itself
+    assert user.cart()["items"]
+    say("yes")
+    assert user.cart()["items"] == []
+
+
+def test_the_model_is_told_when_the_usual_is_not_possible(chat, script):
+    seen = script("Sorry, not today.", "You have no usual yet.")
+    user, say = chat()
+    order_twice(user)
+    user.patch("/api/me", {"allergens": ["sesame"]})
+    say("my usual please")
+    assert "usual dish cannot be ordered now" in seen[0]["system"]
+    assert f"dish_id {DISH}" not in seen[0]["system"]
+    _, say = chat()
+    say("my usual please")
+    assert "no usual dish yet" in seen[1]["system"]

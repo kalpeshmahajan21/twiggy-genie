@@ -8,12 +8,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app import agent, carts, catalog, chat_store, order_updates, orders, speech, users
+from app import agent, carts, catalog, chat_store, order_updates, orders, speech, suggestions, users
 from app.db import close_pool
 from app.errors import ServiceError
 from app.mcp_server import create_mcp_app, mcp
 from app.models import (AddToCart, Cart, ChatHistory, ChatMessage, EvalProfile, Login, Menu, Order, PlaceOrder, PlaceResult, Preview,
-                        PreviewRequest, Profile, ProfileUpdate, SearchFilters, SearchResult, Signup, SpeakText, Token)
+                        PreviewRequest, Profile, ProfileUpdate, SearchFilters, SearchResult, Signup, SpeakText, Suggestions, Token)
 
 
 mcp_app = create_mcp_app()
@@ -79,6 +79,11 @@ def get_profile(user: CurrentUser):
 @app.patch("/api/me", response_model=Profile)
 def update_profile(user: CurrentUser, changes: ProfileUpdate):
     return users.update_profile(user, changes)
+
+
+@app.get("/api/suggestions", response_model=Suggestions)
+def suggest(user: CurrentUser):
+    return suggestions.suggest(user)
 
 
 @app.get("/api/restaurants", response_model=SearchResult)

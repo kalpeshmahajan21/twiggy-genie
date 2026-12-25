@@ -220,6 +220,21 @@ class PlaceResult(BaseModel):
 
 # ---------- Chat ----------
 
+class Usual(BaseModel):
+    dish_id: str
+    name: str
+    restaurant: str
+    price: int
+    quantity: int
+    times_ordered: int
+    can_order: bool = Field(description="Checked now: allergies, diet, budget, city and opening")
+    reasons: list[str]
+
+
+class Suggestions(BaseModel):
+    usual: Usual | None = Field(description="The dish this user ordered most, at least twice")
+
+
 class SpeakText(BaseModel):
     text: str = Field(min_length=1, max_length=1500)
 
