@@ -17,10 +17,16 @@ Built solo for India AI Open, Round 2, AI Engineer (Build).
 The backend runs on a free plan and sleeps when nobody uses it. The first request can then take about 25 seconds or
 more. Open the health link first and wait for `{"status":"ok"}`.
 
+## Try it without an account
+
+Press "Try the demo". Every click makes a new private user in Bengaluru (not vegetarian, no allergies), so nobody shares
+your cart. The demo login ends after 7 days.
+
 ## Test logins
 
 These two users are public on purpose, so do not enter a real address. Everyone who logs in shares their cart and chat.
-Each new deploy resets their profile. For a private test, press "Create an account" and use any made-up email.
+Each new deploy resets their profile. After 5 wrong passwords for one email, everyone must wait 15 minutes for that email,
+so use "Try the demo" if a login is blocked.
 
 | Email | Password | Profile |
 |---|---|---|
@@ -32,6 +38,9 @@ Each new deploy resets their profile. For a private test, press "Create an accou
 Press "Speak", allow the microphone and talk. There is no language to choose: Hindi, English and Hinglish work in the same
 chat. CraveGenie reads its answer aloud and then listens again. You can talk over it: it stops and listens to you. Only a yes
 does not count while it is talking, because the microphone could catch its own "yes or no". Then it asks again.
+
+The first sentence starts to play while the rest is still being prepared. If there is no answer after 3 seconds, you hear
+a short "एक सेकंड, देख रही हूँ" or "One second, let me check."
 
 Sarvam turns the recording into text and reads the answers aloud, so your recordings are sent to Sarvam, through our
 backend. We do not store them. Each user has 10 minutes of listening and 10,000 letters of speaking a day. If Sarvam fails
@@ -77,8 +86,11 @@ The 8 tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `prev
 | Chat agent with streaming, visible steps and a live cart | Works |
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
 | Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 38 of 40 on Sarvam only |
-| 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 after a fix. No planted instruction was followed. Not run on Gemini yet |
-| Voice in Hindi, English and Hinglish, without choosing a language | Works with Sarvam. Tested with recorded sentences, not yet with a real microphone |
+| 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 twice after a fix. No planted instruction was followed. Not run on Gemini yet |
+| Voice in Hindi, English and Hinglish, without choosing a language | Works with Sarvam. I tested it with a real microphone. The faults I found are fixed, and the fixes are tested with recorded sentences |
+| A slow model never blocks the chat: 5 seconds without data and the next model answers, 12 seconds for one message | Works |
+| "Try the demo": a new private user on each click | Works |
+| Map with a rider | Simulated. The position depends only on our server's clock |
 | Order updates pushed into the chat by the server (SSE) | Works |
 | "Your usual?" from past orders, with all checks done again | Works |
 | Suggestions by time of day in India | Works |
@@ -107,22 +119,24 @@ another AI. Every intent is listed in [evals/RESULTS.md](evals/RESULTS.md).
 
 ### The same evals on Sarvam 105B only
 
-Sarvam is our third model. This run used a local server, so its times cannot be compared directly with the runs above.
+Sarvam is our third model. These runs used a local server, so its times cannot be compared directly with the runs above.
 Every intent is in [evals/RESULTS_SARVAM.md](evals/RESULTS_SARVAM.md).
 
-| | 40 intents | 8 extra, run 1 | 8 extra, run 2 |
-|---|---|---|---|
-| Task success | 38 of 40 | 2 of 8 | 8 of 8 |
-| Constraint violations | 0 | 0 | 0 |
-| Time per message, middle value | 3.5 s | 3.8 s | 2.2 s |
-| Cost of the run | Rs 3.03 | Rs 1.43 | Rs 0.64 |
+| | 40 intents, run 1 | 40 intents, run 2 | 8 extra, run 1 | 8 extra, run 2 | 8 extra, run 3 |
+|---|---|---|---|---|---|
+| Task success | 38 of 40 | 38 of 40 | 2 of 8 | 8 of 8 | 8 of 8 |
+| Constraint violations | 0 | 0 | 0 | 0 | 0 |
+| Time per message, middle value | 3.5 s | 2.1 s | 3.8 s | 2.2 s | 1.8 s |
+| Time per message, 95% are faster than | 13.5 s | 7.5 s | 9.9 s | 6.0 s | 2.7 s |
+| Cost of the run | Rs 3.03 | Rs 2.29 | Rs 1.43 | Rs 0.64 | Rs 0.34 |
 
-- The 40: Sarvam forgot the "10" in "order 10 paneer biryanis", and the dessert under Rs 150 is not possible.
+- The 40, both runs: Sarvam forgot the "10" in "order 10 paneer biryanis", and the dessert under Rs 150 is not possible.
 - The 8 extra, run 1: the user asks "are any other restaurants open?" after the bill. Sarvam answers, but does not show the bill
   again. The user then says "you choose", and Sarvam picks another restaurant. In 6 of 8 the order came from the wrong
   place. The user saw and accepted the new bill each time.
 - The 8 extra, run 2: now our own code shows the open bill again after a side question. No expectation was changed.
-  The 40 were not run again after this fix.
+- The 40, run 2, and the 8 extra, run 3, came after the speed work. In run 2 one message of the dessert intent hit our
+  new limit of 12 seconds. The runner started that intent again, and it failed in the second try too.
 - The first try of the 40 stopped at intent 1 because of our own bug: Sarvam sends prices as text and our code crashed.
   We fixed it and started again. Run 1 of the 8 extra was before this fix.
 
@@ -167,7 +181,8 @@ copy .env.example .env.local       # Mac or Linux: cp .env.example .env.local
 npm run dev
 ```
 
-Tests: `pytest` in the main folder and `npm test` in `web`. They use a fake LLM, so they need no Gemini calls.
+Tests: `pytest` in the main folder and `npm test` in `web`. They use a fake LLM and pretend keys, so they need only
+`TEST_DATABASE_URL`, no API key.
 
 ## AI usage log
 

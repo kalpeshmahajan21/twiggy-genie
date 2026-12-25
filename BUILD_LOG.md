@@ -196,3 +196,17 @@
 - What broke in the first try: the backup Gemini model searched for "मसाला डोसा" in Hindi letters and found nothing, although the prompt says to use English words. Now a small word table in code changes the letters.
 - What also broke: a model wrote its own bill in Hindi, so voice would read two bills. Our code now cuts that one off too.
 - Tested with recorded sentences in the browser. The echo can only be tested with a real loudspeaker and microphone.
+
+**After my test with a real microphone: five faults, and speed**
+- I tested voice with my own microphone. It worked, but it was too slow and had faults. I wrote the list, and Claude Code wrote a failing test for each fault first.
+- "हाँ, order कीजिए" was refused as a yes. More polite forms count now. "हाँ, मत कीजिए" and "हाँ, दो कीजिए" still do not.
+- replace_cart with the same dish made 2 instead of 1. Now it always empties the cart first.
+- "Biryani under 300" in Pune: the dataset has no biryani there at all, but Genie blamed the price. The search now says so itself.
+- Short clicks counted as speech. Now about 0.2 seconds of sound are needed.
+- Genie has a female voice, so our code also corrects "सकता हूँ" to "सकती हूँ" if a model writes it.
+- Why it was slow: our own message times in the database show one model call of 22.6 seconds, and a 34 second wait that fits a hanging model plus a retry. The old limit was 30 seconds.
+- Now: 5 seconds without data and the next model answers, 12 seconds for one message, and the bill comes without another model call.
+- Slowest of the same nine messages on the live site: text 54.7 seconds before, 7.8 after. Voice 57.4 before, 9.5 after.
+- Decision: a slow model is still asked if it is the only one left. Otherwise one hang would mean 2 minutes without AI.
+- Older chat tests changed, because the bill now comes without a last sentence from the model. No safety test got weaker.
+- New: login limit, "Try the demo", and a simple map with a simulated rider. Three tests needed a real key. Now none do, checked in a fresh clone.

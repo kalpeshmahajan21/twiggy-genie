@@ -34,7 +34,8 @@ flowchart TD
 2. Gemini asks for `search_restaurants`. The agent runs it through `/mcp` with the user's own token.
 3. The service layer removes unsafe, closed and too expensive dishes. Gemini only sees what is left.
 4. Gemini calls `add_to_cart` and `preview_order`. Both check the dish again. The preview returns a confirmation id.
-5. Our code, not Gemini, writes the bill and the question "Place this order for Rs X? (yes/no)".
+5. Our code, not Gemini, writes the bill and the question "Place this order for Rs X? (yes/no)", at once, without another
+   call to a model.
    If the user asks something first ("is it spicy?"), the model answers and our code shows the bill again.
 6. The user says yes. Our code checks that it is a clear yes to the newest bill, and places the order itself
    through the same `place_order` tool. This step needs no AI. If we fail before we answer, the user can say yes again.
@@ -49,11 +50,14 @@ rules. The provider is in one file, `app/speech.py`. The website part is `web/ap
 It is always in one state: off, listening, thinking or speaking.
 
 - **End of speech:** the website measures the loudness 20 times a second. One second of quiet after speech ends a recording.
+  Speech is about 0.2 seconds of sound, so a short click does not count.
 - **Talking over Genie:** while she speaks, the microphone waits for about 0.3 seconds of loud speech. Then she stops, and
   the half second before that is kept too, so the first word is not lost. The browser removes most of her own voice from
   the microphone. In case some is left, a yes from such a recording does not count, and she asks again.
 - **Silence:** a speech model can invent an order for a silent recording. So the website and the server both measure the
   loudness first, and a recording without speech never reaches the model. Unclear speech has no text, so it is never a yes.
+- **Fast start:** the website asks for the sound of the first sentence and of the rest at the same time, and plays the first
+  as soon as it is ready. After 3 seconds without an answer it plays a short saved line, once.
 - **Limits:** 25 seconds for a recording, and for each user 10 minutes of listening and 10,000 letters of speaking a day.
 - **If Sarvam fails:** the browser's own voice and speech recognition take over until voice is started again.
 - **Hindi letters:** speech recognition writes "मसाला डोसा", but our data has only English letters. `hindi_food.py` changes
@@ -66,6 +70,9 @@ depends only on the time, so the server knows when the next change comes, sleeps
 sends the news. In between it does not touch the database. The updates are not saved in the chat, so they can never come
 between a bill and the user's yes.
 
+The same connection moves the rider on the map every 5 seconds while the food is on its way. There is no real rider:
+`rider_position` in `orders.py` draws a straight line from the restaurant to the user and uses only our server's clock.
+
 ## When a model is not available
 
 `llm.py` tries the models in this order: Gemini 3.5 Flash-Lite, Gemini 3.1 Flash-Lite, Sarvam 105B. `LLM_MODELS` changes the
@@ -73,14 +80,18 @@ list, so `LLM_MODELS=sarvam-105b` runs on Sarvam only.
 
 | What happens | What we do |
 |---|---|
+| No data for 5 seconds | Next model at once, without a retry. Skip this model for 2 minutes, unless it is the only one left |
 | Server busy (500, 503) | Wait 2 seconds and try the first model once more, then the next model |
-| No money, wrong key, no such model (402, 403, 404) | Next model at once |
+| Wrong request or key, no money, no such model (400, 401, 402, 403, 404) | Next model at once. The key is never logged |
 | Limit per minute (429) | Next model at once. Skip this model for as long as the answer says |
 | Limit per day (429) | Next model at once. Skip this model until midnight in California, when Google's day ends |
+| One message takes 12 seconds | Stop asking models, say honestly that it takes too long, and use the simple rules below. The cart stays |
 | Every model is out | Say so in the user's language. Search, cart, bill, yes and tracking still work with simple rules (`no_ai.py`) |
 
 The chat history is saved in Gemini's format. `sarvam.py` converts messages and tool calls in both directions. The list of
 skipped models is only in memory, so after a restart each model is asked once again.
+
+`timing.py` logs the time of every step (hearing, each model by name, each tool, speaking), without any text of the user.
 
 ## Suggestions
 
@@ -118,6 +129,7 @@ erDiagram
 | `restaurants`, `dishes` | The dataset, unchanged. `allergens` is NULL when we do not know them, and then users with an allergy cannot order the dish |
 | `users` | Diet, allergies, city, address, budget. The password is stored only as a salted scrypt hash |
 | `tokens` | Only a hash of the token. Login tokens last 7 days |
+| `login_tries` | Failed logins for each email, as a hash. After 5 the email waits 15 minutes. It is the same for an email we do not know |
 | `carts`, `cart_items` | One cart per user, from one restaurant at a time |
 | `confirmations` | A random id, a hash of the cart, the total, an expiry after 10 minutes and when it was used |
 | `orders`, `order_items` | Names and prices are copied, so an old order never changes. There is no status column |
@@ -154,8 +166,8 @@ erDiagram
 - **Yes in other MCP clients:** we cannot see what the user typed there. The confirmation id forces a preview, but the
   client must ask its user. Only our own chat can check the yes itself.
 - **Voice:** it can write down Tamil and Kannada, but CraveGenie answers and understands a yes only in Hindi, English and
-  Hinglish. Several people talking at once can confuse it. A reply starts to play after about 5 to 10 seconds,
-  because the whole answer is written first and then spoken.
+  Hinglish. Several people talking at once can confuse it. A reply starts to play after about 3 to 10 seconds,
+  because the whole answer is written before the first sentence is spoken.
 - **Without AI:** the simple rules know only dish names, and no wishes like "something light".
 - **Free plans:** the server sleeps when unused. Gemini allows 15 calls a minute and 500 a day for each model, about 90
   conversations. After that Sarvam answers, which costs money.
@@ -167,4 +179,6 @@ erDiagram
 - **Allergies depend on the dataset:** we can check eight allergens. We add two that it misses (gluten in Bhel Puri,
   fish in Fish Fry). This is a demo and must not be trusted for a real allergy.
 - **Eval tokens are open to everyone:** the contest needs this. There is no limit on how many can be made.
+- **Login limit:** someone who knows an email can block its login for 15 minutes. That is the price of a limit for each email.
+- **Demo users are open to everyone:** there is no limit on how many can be made.
 - **No password reset and no email check.**
