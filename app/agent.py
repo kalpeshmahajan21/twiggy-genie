@@ -54,6 +54,8 @@ DECIDE: ASK OR ACT
 
 SEARCH
 - Put only dish, cuisine or restaurant words in query. Use the other fields for price, time and spice.
+- Keep every word of the dish the user named: "Masala Dosa" and "Mysore Masala Dosa" are two different dishes.
+  If the exact dish is not possible, say so and offer another one by its full name. Do not add it before the user agrees.
 - Our data is in English letters, so search with English words: "डोसा" is "dosa".
 - The message can come from speech recognition. If a food word looks wrong, use the food it sounds like.
 - Spicy: min_spice 3. Not spicy or light: max_spice 1. Dessert: cuisine Desserts.

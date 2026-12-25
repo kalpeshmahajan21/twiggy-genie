@@ -29,9 +29,11 @@ Each new deploy resets their profile. For a private test, press "Create an accou
 
 ## Voice
 
-Open the website in Chrome or Edge, choose English or हिंदी, press "Speak" and allow the microphone. CraveGenie reads its
-answer aloud and then listens again. It does not listen while it speaks. Typing always works. The browser turns speech
-into text, and Chrome sends the sound to Google for that.
+Press "Speak", allow the microphone and talk. There is no language to choose: Hindi, English and Hinglish work in the same
+chat. CraveGenie reads its answer aloud and then listens again. It does not listen while it speaks. Typing always works.
+
+Gemini turns the recording into text and reads the answers aloud, so your recordings are sent to Google. We do not store
+them. The free plan allows only a few spoken answers a minute. After that, the browser's own voice takes over.
 
 ## Get a test token
 
@@ -71,7 +73,7 @@ The 8 tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `prev
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
 | Evals: all 40 intents, judged by code | Works, 39 of 40 |
 | 8 extra evals for restaurants with planted instructions | Written, not run yet |
-| Voice in Hindi and English, in Chrome and Edge | Works with a simulated microphone. Real microphone test in progress |
+| Voice in Hindi, English and Hinglish, without choosing a language | Works with recordings. Second test with a real microphone in progress |
 | Order updates pushed into the chat | Planned |
 | "Your usual?" and suggestions by time of day | Planned |
 | Why Engine: totals of why dishes were left out | Planned |

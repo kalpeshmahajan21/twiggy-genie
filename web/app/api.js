@@ -8,9 +8,10 @@ export const forgetToken = () => localStorage.removeItem(TOKEN);
 
 // Sends a request. If it fails, throws an Error with the backend's own message.
 async function send(path, method = "GET", body) {
-  const headers = { "Content-Type": "application/json" };
+  const isSound = body instanceof ArrayBuffer;
+  const headers = { "Content-Type": isSound ? "audio/wav" : "application/json" };
   if (hasToken()) headers.Authorization = `Bearer ${localStorage.getItem(TOKEN)}`;
-  const response = await fetch(API + path, { method, headers, body: body && JSON.stringify(body) }).catch(() => {
+  const response = await fetch(API + path, { method, headers, body: isSound ? body : body && JSON.stringify(body) }).catch(() => {
     throw new Error("Cannot reach the server. It may be waking up. Please try again in a minute.");
   });
   if (!response.ok) {
@@ -26,6 +27,12 @@ export async function call(path, method, body) {
   const response = await send(path, method, body);
   return response.status === 204 ? null : response.json();
 }
+
+// Speech to text: a WAV recording becomes {text, clear}.
+export const hearSound = (wav) => call("/api/voice/hear", "POST", wav);
+
+// Text to speech: returns the sound file.
+export const speakText = async (text) => (await send("/api/voice/speak", "POST", { text })).arrayBuffer();
 
 // Sends a chat message and calls onEvent for every event while the answer streams in.
 export async function streamChat(message, onEvent) {

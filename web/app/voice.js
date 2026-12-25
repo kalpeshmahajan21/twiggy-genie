@@ -1,25 +1,19 @@
-// Voice is only a layer: speech becomes text, the same chat answers, and the answer is read aloud.
-// Everything about speech is in this file, so another speech provider can replace it.
+// Voice is only a layer: a recording becomes text, the same chat answers, and the answer is read aloud.
+// This file is the logic. The microphone and the loudspeaker are in voice_browser.js.
 //
-// It is always in one state: off, listening, thinking (the chat is working) or speaking.
-// The microphone counts only while listening, so Genie never hears itself.
+// It is always in one state: off, listening, thinking or speaking.
+// It records only while listening, so Genie never hears itself. No language has to be chosen.
 
-export const LANGUAGES = { "en-IN": "English", "hi-IN": "हिंदी" };
-
-const LOWEST_CONFIDENCE = 0.5; // from 0 to 1. Some browsers always say 0, which means unknown
 const MAX_SILENCES = 3;
-const SAY_AGAIN = { "en-IN": "Sorry, I did not hear that clearly. Please say that again.", "hi-IN": "माफ़ कीजिए, ठीक से सुनाई नहीं दिया। फिर से बोलिए।" };
-const PROBLEMS = {
-  "not-allowed": "The microphone is blocked. Allow it in the browser and try again.",
-  "service-not-allowed": "The microphone is blocked. Allow it in the browser and try again.",
-  "audio-capture": "No microphone was found.",
-  "network": "Speech recognition is not available in this browser. Try Chrome or Edge.",
-  "language-not-supported": "This browser cannot understand this language.",
+const SAY_AGAIN = "Sorry, please say that again. फिर से बोलिए।";
+const MIC_PROBLEMS = {
+  NotAllowedError: "The microphone is blocked. Allow it in the browser and try again.",
+  NotFoundError: "No microphone was found.",
 };
 
 // Makes text sound natural: "2 x Dosa: Rs 1,686" becomes "2 Dosa: 1686 rupees".
-export function speakable(text, language) {
-  const rupees = language === "hi-IN" ? "रुपये" : "rupees";
+export function speakable(text) {
+  const rupees = /[\u0900-\u097f]/.test(text) ? "रुपये" : "rupees";
   return text
     .replace(/(?:Rs\.?|₹)\s*([\d,]*\d)/g, (_, number) => `${number.replaceAll(",", "")} ${rupees}`)
     .replace(/(\d+) x /g, "$1 ")
@@ -29,121 +23,115 @@ export function speakable(text, language) {
 }
 
 // onHeard(text) gets every clear sentence. onChange({state, text, problem}) is for the screen.
-export function createVoice({ recognition, synthesis, makeUtterance, onHeard, onChange, wait }) {
+export function createVoice({ recorder, hear, speaker, onHeard, onChange }) {
   let state = "off";
-  let language = "en-IN";
   let silences = 0;
-  let utterances = []; // kept here, because Chrome can forget an utterance and then never says it ended
-
-  recognition.continuous = false;
-  recognition.interimResults = true;
+  let turn = 0; // goes up when something new starts, so a late answer from an older turn is ignored
 
   function change(next, details) {
     state = next;
+    turn += 1;
     onChange({ state, text: "", problem: "", ...details });
+    return turn;
   }
 
-  function listen() {
-    change("listening");
-    recognition.lang = language;
+  function turnOff(problem = "") {
+    change("off", { problem });
+    recorder.close();
+    speaker.stop();
+  }
+
+  async function listen() {
+    const myTurn = change("listening");
+    let sound;
     try {
-      recognition.start();
-    } catch {
-      // The last session is still closing. onend comes next and listens again.
+      sound = await recorder.record(); // null if nobody spoke
+    } catch (error) {
+      if (turn === myTurn) turnOff(MIC_PROBLEMS[error.name] || "The microphone does not work.");
+      return;
     }
-  }
-
-  function speak(text, heard = "") {
-    if (state === "off") return;
-    recognition.abort();
-    const spokenLanguage = /[\u0900-\u097f]/.test(text) ? "hi-IN" : language;
-    const voices = synthesis.getVoices();
-    const voice = voices.find((one) => one.lang.replace("_", "-") === spokenLanguage);
-    const problem = voices.length && !voice ? `This device has no ${LANGUAGES[spokenLanguage]} voice. Please read the answer.` : "";
-    change("speaking", { problem, text: heard });
-
-    // Short pieces, because Chrome stops in the middle of long ones.
-    const pieces = speakable(text, spokenLanguage).split(/\n+|(?<=[.!?।])\s+/).filter(Boolean);
-    const current = pieces.map(makeUtterance);
-    utterances = current;
-    const finish = () => wait(() => {
-      if (state === "speaking" && utterances === current) listen();
-    });
-    if (!current.length) return finish();
-    for (const utterance of current) {
-      utterance.lang = spokenLanguage;
-      if (voice) utterance.voice = voice;
-      synthesis.speak(utterance);
-    }
-    current.at(-1).onend = finish;
-    current.at(-1).onerror = finish;
-  }
-
-  recognition.onresult = (event) => {
-    if (state !== "listening") return;
-    const result = event.results[event.results.length - 1];
-    const { transcript, confidence } = result[0];
-    const text = transcript.trim();
-    if (!text) return;
-    silences = 0;
-    if (!result.isFinal) return onChange({ state, text, problem: "" });
-    if (confidence > 0 && confidence < LOWEST_CONFIDENCE) return speak(SAY_AGAIN[language], text); // never sent to the chat
-    change("thinking", { text });
-    onHeard(text);
-  };
-
-  // The browser closes the microphone after each sentence and after some silence.
-  recognition.onend = () => {
-    if (state !== "listening") return;
+    if (turn !== myTurn) return;
+    if (sound) return understand(sound);
     silences += 1;
-    if (silences < MAX_SILENCES) listen();
-    else change("off", { problem: "I did not hear anything, so I stopped listening." });
-  };
+    if (silences < MAX_SILENCES) return listen();
+    turnOff("I did not hear anything, so I stopped listening.");
+  }
 
-  recognition.onerror = (event) => {
-    if (state !== "off" && PROBLEMS[event.error]) change("off", { problem: PROBLEMS[event.error] });
-  };
+  async function understand(sound) {
+    const myTurn = change("thinking");
+    silences = 0;
+    let heard;
+    try {
+      heard = await hear(sound);
+    } catch (error) {
+      if (turn === myTurn) turnOff(error.message);
+      return;
+    }
+    if (turn !== myTurn) return;
+    if (!heard.clear || !heard.text) return speak(SAY_AGAIN); // unclear speech never reaches the chat
+    change("thinking", { text: heard.text });
+    onHeard(heard.text);
+  }
+
+  async function speak(text) {
+    if (state === "off") return;
+    const myTurn = change("speaking");
+    await speaker.say(speakable(text));
+    if (turn === myTurn) listen();
+  }
 
   return {
     speak,
-    start(newLanguage) {
-      language = newLanguage;
+    start() {
       silences = 0;
       listen();
     },
-    setLanguage(newLanguage) {
-      language = newLanguage;
-      if (state !== "listening") return;
-      silences = 0;
-      recognition.abort(); // onend listens again, in the new language
-    },
-    // The chat is working on a message, spoken or typed.
+    // The chat is working on a message, spoken or typed. A running recording is thrown away.
     pause() {
-      if (state === "off") return;
-      change("thinking");
-      recognition.abort();
-      synthesis.cancel();
+      if (state === "listening" || state === "speaking") {
+        change("thinking");
+        speaker.stop();
+      }
     },
-    stop() {
-      change("off");
-      recognition.abort();
-      synthesis.cancel();
-    },
+    stop: () => turnOff(),
   };
 }
 
-const browserRecognition = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+// Decides when a recording is over. Call it again and again with the loudness (0 to 1) and the time in milliseconds.
+// It answers "speech" one second after the last word, "silence" if nobody spoke, or null to go on.
+export function createEndOfSpeech() {
+  let quietest = 1; // the background noise of this room
+  let loudPieces = 0;
+  let lastLoud = 0;
+  return (loudness, time) => {
+    quietest = Math.min(quietest, Math.max(loudness, 0.003));
+    if (loudness > 3 * quietest) {
+      loudPieces += 1;
+      lastLoud = time;
+    }
+    const spoke = loudPieces >= 3;
+    if (spoke && (time - lastLoud > 1000 || time >= 20000)) return "speech";
+    if (!spoke && time >= 8000) return "silence";
+    return null;
+  };
+}
 
-export const canUseVoice = () => Boolean(browserRecognition() && window.speechSynthesis);
-
-export function createBrowserVoice({ onHeard, onChange }) {
-  const Recognition = browserRecognition();
-  return createVoice({
-    recognition: new Recognition(),
-    synthesis: window.speechSynthesis,
-    makeUtterance: (text) => new SpeechSynthesisUtterance(text),
-    wait: (callback) => setTimeout(callback, 300), // lets the loudspeaker go quiet first
-    onHeard,
-    onChange,
-  });
+// A WAV file from samples between -1 and 1. The server can measure the loudness of a WAV easily.
+export function toWav(samples, rate) {
+  const view = new DataView(new ArrayBuffer(44 + samples.length * 2));
+  const write = (at, text) => [...text].forEach((letter, i) => view.setUint8(at + i, letter.charCodeAt(0)));
+  write(0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  write(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // plain samples
+  view.setUint16(22, 1, true); // one channel
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true); // bits
+  write(36, "data");
+  view.setUint32(40, samples.length * 2, true);
+  samples.forEach((sample, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sample)) * 32767, true));
+  return view.buffer;
 }

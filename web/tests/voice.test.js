@@ -1,158 +1,173 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createVoice, speakable } from "../app/voice.js";
+import { createEndOfSpeech, createVoice, speakable, toWav } from "../app/voice.js";
 
-// A fake browser: the test decides what the microphone hears and when speaking ends.
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+// A fake browser and server: the test decides what is recorded, what is heard and when speaking ends.
 function setup() {
   const log = [];
-  const spoken = [];
-  const recognition = {
-    start() { log.push("listen " + this.lang); },
-    abort() { log.push("mic off"); },
-  };
-  const synthesis = { speak: (utterance) => { log.push("speak"); spoken.push(utterance); }, cancel: () => log.push("quiet"), getVoices: () => [] };
-  const heard = [];
+  const sent = [];
   const states = [];
+  let endRecording, endSpeaking, answerHearing;
   const voice = createVoice({
-    recognition, synthesis, wait: (callback) => callback(),
-    makeUtterance: (text) => ({ text }),
-    onHeard: (text) => heard.push(text),
-    onChange: (change) => states.push(change),
+    recorder: {
+      record: () => { log.push("record"); return new Promise((resolve, reject) => { endRecording = { resolve, reject }; }); },
+      close: () => log.push("mic off"),
+    },
+    hear: (sound) => { log.push("hear " + sound); return new Promise((resolve, reject) => { answerHearing = { resolve, reject }; }); },
+    speaker: {
+      say: (text) => { log.push("say " + text); return new Promise((resolve) => { endSpeaking = resolve; }); },
+      stop: () => log.push("quiet"),
+    },
+    onHeard: (text) => sent.push(text),
+    onChange: (status) => states.push(status),
   });
-  function hear(text, { confidence = 0.9, isFinal = true } = {}) {
-    recognition.onresult({ results: [Object.assign([{ transcript: text, confidence }], { isFinal })] });
-  }
-  const finishSpeaking = () => spoken.at(-1).onend();
-  return { voice, recognition, log, spoken, heard, states, hear, finishSpeaking, listens: () => log.filter((l) => l.startsWith("listen")).length };
+  return {
+    voice, log, sent, states,
+    count: (word) => log.filter((line) => line.startsWith(word)).length,
+    last: () => states.at(-1),
+    async record(sound) { endRecording.resolve(sound); await settle(); },
+    async micFails(name) { endRecording.reject(Object.assign(new Error(name), { name })); await settle(); },
+    async hears(text, clear = true) { answerHearing.resolve({ text, clear }); await settle(); },
+    async hearingFails(message) { answerHearing.reject(new Error(message)); await settle(); },
+    async spoken() { endSpeaking(); await settle(); },
+  };
 }
 
-test("sends clear speech and shows the recognised text", () => {
+test("a recording becomes text, is shown, and goes to the chat", async () => {
   const t = setup();
-  t.voice.start("hi-IN");
-  t.hear("तीन सौ", { isFinal: false });
-  assert.equal(t.states.at(-1).text, "तीन सौ");
-  assert.deepEqual(t.heard, []);
-  t.hear("तीन सौ के अंदर डोसा");
-  assert.deepEqual(t.heard, ["तीन सौ के अंदर डोसा"]);
-  assert.equal(t.log[0], "listen hi-IN");
+  t.voice.start();
+  assert.equal(t.last().state, "listening");
+  await t.record("sound");
+  assert.equal(t.last().state, "thinking");
+  await t.hears("250 के अंदर मसाला डोसा");
+  assert.deepEqual(t.sent, ["250 के अंदर मसाला डोसा"]);
+  assert.equal(t.last().text, "250 के अंदर मसाला डोसा");
 });
 
-test("does not listen while Genie thinks or speaks, then listens again by itself", () => {
+test("does not record while Genie thinks or speaks, then listens again by itself", async () => {
   const t = setup();
-  t.voice.start("en-IN");
-  t.hear("order a dosa");
-  t.recognition.onend(); // the browser closes the microphone after each sentence
-  assert.equal(t.listens(), 1);
+  t.voice.start();
+  await t.record("sound");
+  await t.hears("order a dosa");
   t.voice.speak("Here is your bill.");
-  assert.equal(t.states.at(-1).state, "speaking");
-  t.recognition.onend();
-  t.hear("yes"); // Genie's own voice, or a late result
-  assert.deepEqual(t.heard, ["order a dosa"]);
-  assert.equal(t.listens(), 1);
-  t.finishSpeaking();
-  assert.equal(t.listens(), 2);
-  assert.equal(t.states.at(-1).state, "listening");
+  assert.equal(t.last().state, "speaking");
+  assert.equal(t.count("record"), 1);
+  await t.spoken();
+  assert.equal(t.count("record"), 2);
+  assert.equal(t.last().state, "listening");
 });
 
-test("unclear speech is never sent, so it can never place an order", () => {
+test("unclear speech is never sent, so it can never place an order", async () => {
   const t = setup();
-  t.voice.start("en-IN");
-  t.hear("yes?", { confidence: 0.3 });
-  assert.deepEqual(t.heard, []);
-  assert.match(t.spoken.at(-1).text, /say that again/);
-  assert.equal(t.states.at(-1).text, "yes?"); // the user can see what we heard
-  t.finishSpeaking();
-  assert.equal(t.states.at(-1).state, "listening");
-  t.hear("   ");
-  assert.deepEqual(t.heard, []);
+  t.voice.start();
+  await t.record("sound");
+  await t.hears("", false);
+  assert.deepEqual(t.sent, []);
+  assert.match(t.log.at(-1), /say .*फिर से/);
+  await t.spoken();
+  assert.equal(t.last().state, "listening");
 });
 
-test("asks again in Hindi when Hindi is chosen", () => {
+test("a recording without speech is never sent to the server, and the third one switches voice off", async () => {
   const t = setup();
-  t.voice.start("hi-IN");
-  t.hear("हां", { confidence: 0.2 });
-  assert.match(t.spoken.at(-1).text, /फिर से/);
-  assert.equal(t.spoken.at(-1).lang, "hi-IN");
+  t.voice.start();
+  await t.record(null);
+  await t.record(null);
+  assert.equal(t.count("record"), 3);
+  await t.record(null);
+  assert.equal(t.count("record"), 3);
+  assert.equal(t.count("hear"), 0);
+  assert.equal(t.last().state, "off");
+  assert.equal(t.count("mic off"), 1);
 });
 
-test("some browsers always report 0 for the confidence, which means unknown", () => {
-  const t = setup();
-  t.voice.start("en-IN");
-  t.hear("order a dosa", { confidence: 0 });
-  assert.deepEqual(t.heard, ["order a dosa"]);
+test("a blocked or missing microphone gives a clear message", async () => {
+  for (const name of ["NotAllowedError", "NotFoundError"]) {
+    const t = setup();
+    t.voice.start();
+    await t.micFails(name);
+    assert.equal(t.last().state, "off");
+    assert.match(t.last().problem, /microphone/i);
+  }
 });
 
-test("silence: listens again twice, then switches off", () => {
+test("if the server cannot hear, the message is shown and voice stops", async () => {
   const t = setup();
-  t.voice.start("en-IN");
-  t.recognition.onend();
-  t.recognition.onend();
-  assert.equal(t.listens(), 3);
-  t.recognition.onend();
-  assert.equal(t.listens(), 3);
-  assert.equal(t.states.at(-1).state, "off");
+  t.voice.start();
+  await t.record("sound");
+  await t.hearingFails("Please type your message.");
+  assert.equal(t.last().state, "off");
+  assert.equal(t.last().problem, "Please type your message.");
 });
 
-test("a blocked microphone switches voice off with a clear message", () => {
+test("stop: quiet at once, and a late answer changes nothing", async () => {
   const t = setup();
-  t.voice.start("en-IN");
-  t.recognition.onerror({ error: "not-allowed" });
-  t.recognition.onend();
-  assert.equal(t.states.at(-1).state, "off");
-  assert.match(t.states.at(-1).problem, /microphone/i);
-  assert.equal(t.listens(), 1);
-});
-
-test("stop: quiet at once, and nothing starts again", () => {
-  const t = setup();
-  t.voice.start("en-IN");
-  t.hear("order a dosa");
-  t.voice.speak("Here is your bill.");
+  t.voice.start();
+  await t.record("sound");
   t.voice.stop();
-  t.finishSpeaking();
-  t.recognition.onend();
-  assert.equal(t.listens(), 1);
-  assert.equal(t.log.at(-1), "quiet");
+  assert.equal(t.count("mic off"), 1);
+  assert.equal(t.count("quiet"), 1);
+  await t.hears("yes");
+  assert.deepEqual(t.sent, []);
   t.voice.speak("late answer");
-  assert.equal(t.spoken.length, 1);
+  assert.equal(t.count("say"), 0);
+  assert.equal(t.last().state, "off");
 });
 
-test("typing pauses the microphone until the answer is spoken", () => {
+test("typing throws the running recording away until the answer is spoken", async () => {
   const t = setup();
-  t.voice.start("en-IN");
+  t.voice.start();
   t.voice.pause();
-  t.recognition.onend();
-  t.hear("yes");
-  assert.deepEqual(t.heard, []);
+  await t.record("yes, from the room");
+  assert.equal(t.count("hear"), 0);
   t.voice.speak("Done.");
-  t.finishSpeaking();
-  assert.equal(t.listens(), 2);
+  await t.spoken();
+  assert.equal(t.count("record"), 2);
 });
 
-test("changing the language while listening restarts the microphone in that language", () => {
-  const t = setup();
-  t.voice.start("en-IN");
-  t.voice.setLanguage("hi-IN");
-  t.recognition.onend();
-  assert.equal(t.log.at(-1), "listen hi-IN");
-  assert.equal(t.listens(), 2);
+// Loudness every 50 milliseconds, for example [20 pieces, loudness 0.01].
+function listenTo(...sounds) {
+  const isOver = createEndOfSpeech();
+  let time = 0;
+  for (const [pieces, loudness] of sounds) {
+    for (let i = 0; i < pieces; i += 1, time += 50) {
+      const answer = isOver(loudness, time);
+      if (answer) return { answer, time };
+    }
+  }
+  return null;
+}
+
+test("a recording ends about one second after the last word, not in a short pause", () => {
+  const { answer, time } = listenTo([10, 0.003], [20, 0.1], [10, 0.003], [20, 0.1], [60, 0.003]);
+  assert.equal(answer, "speech");
+  assert.ok(time > 3900 && time < 4500, String(time));
 });
 
-test("a long answer is spoken in short pieces, and only the last one starts listening", () => {
-  const t = setup();
-  t.voice.start("en-IN");
-  t.hear("menu");
-  t.voice.speak("First line.\nSecond line.");
-  assert.equal(t.spoken.length, 2);
-  t.spoken[0].onend?.(); // a browser skips a handler that is not set
-  assert.equal(t.listens(), 1);
-  t.spoken[1].onend();
-  assert.equal(t.listens(), 2);
+test("silence, a loud fan and a click are not speech", () => {
+  assert.equal(listenTo([400, 0.003]).answer, "silence");
+  assert.equal(listenTo([400, 0.08]).answer, "silence");
+  assert.equal(listenTo([10, 0.003], [1, 0.3], [400, 0.003]).answer, "silence");
+});
+
+test("a very long recording is cut, so it always fits the server's limit", () => {
+  assert.ok(listenTo([10, 0.003], [2000, 0.1]).time <= 20000);
 });
 
 test("speakable: prices and the bill sound natural", () => {
-  assert.equal(speakable("2 x Masala Dosa: Rs 1,686", "en-IN"), "2 Masala Dosa: 1686 rupees");
-  assert.equal(speakable("Rs 343 का यह ऑर्डर कर दूँ? (हाँ/नहीं)", "hi-IN"), "343 रुपये का यह ऑर्डर कर दूँ? हाँ या नहीं");
-  assert.equal(speakable("Place this order for Rs 343? (yes/no)", "en-IN"), "Place this order for 343 rupees? yes or no");
-  assert.equal(speakable("**Great** choice 🍛", "en-IN"), "Great choice");
+  assert.equal(speakable("2 x Masala Dosa: Rs 1,686"), "2 Masala Dosa: 1686 rupees");
+  assert.equal(speakable("Rs 343 का यह ऑर्डर कर दूँ? (हाँ/नहीं)"), "343 रुपये का यह ऑर्डर कर दूँ? हाँ या नहीं");
+  assert.equal(speakable("Place this order for Rs 343? (yes/no)"), "Place this order for 343 rupees? yes or no");
+  assert.equal(speakable("**Great** choice 🍛"), "Great choice");
+});
+
+test("toWav writes a correct 16 bit header", () => {
+  const view = new DataView(toWav(new Float32Array([0, 1, -1]), 16000));
+  const word = (at) => String.fromCharCode(...[0, 1, 2, 3].map((i) => view.getUint8(at + i)));
+  assert.deepEqual([word(0), word(8), word(36)], ["RIFF", "WAVE", "data"]);
+  assert.equal(view.getUint32(24, true), 16000);
+  assert.equal(view.getUint32(40, true), 6);
+  assert.deepEqual([44, 46, 48].map((at) => view.getInt16(at, true)), [0, 32767, -32767]);
 });

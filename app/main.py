@@ -5,15 +5,15 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app import agent, carts, catalog, chat_store, orders, users
+from app import agent, carts, catalog, chat_store, orders, speech, users
 from app.db import close_pool
 from app.errors import ServiceError
 from app.mcp_server import create_mcp_app, mcp
 from app.models import (AddToCart, Cart, ChatHistory, ChatMessage, EvalProfile, Login, Menu, Order, PlaceOrder, PlaceResult, Preview,
-                        PreviewRequest, Profile, ProfileUpdate, SearchFilters, SearchResult, Signup, Token)
+                        PreviewRequest, Profile, ProfileUpdate, SearchFilters, SearchResult, Signup, SpeakText, Token)
 
 
 mcp_app = create_mcp_app()
@@ -127,6 +127,20 @@ async def chat(user: CurrentUser, message: ChatMessage, request: Request):
     port = request.scope["server"][1]  # the port we are running on, so the agent can call our own /mcp
     events = agent.start_message(user, token, port, message.message)
     return StreamingResponse(events, media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+@app.post("/api/voice/hear")
+async def hear(user: CurrentUser, request: Request):
+    """Speech to text. The body is a short WAV recording. Nothing is ordered here: the text goes through /api/chat."""
+    if int(request.headers.get("content-length", 0)) > speech.MAX_BYTES:
+        raise ServiceError("too_long", "This recording is too long.", 413)
+    return await speech.hear(await request.body())
+
+
+@app.post("/api/voice/speak", response_class=Response)
+async def speak(user: CurrentUser, words: SpeakText):
+    """Text to speech, as a WAV sound."""
+    return Response(await speech.speak(words.text), media_type="audio/wav")
 
 
 @app.get("/api/chat", response_model=ChatHistory)

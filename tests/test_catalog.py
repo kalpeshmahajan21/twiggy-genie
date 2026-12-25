@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from app.catalog import SPEED_KMPH, distance_km, travel_minutes
+from app.catalog import SPEED_KMPH, distance_km, named_dish, travel_minutes
 from app.db import transaction
 
 
@@ -147,3 +147,30 @@ def test_nothing_in_the_budget_tells_the_cheapest_safe_price(make_user):
     assert search_all(user, max_price=150)["over_limit"] == {"limit": 150, "cheapest": 184}
     assert search_all(user, query="unicorn")["over_limit"] is None
     assert search_all(user, max_price=400)["over_limit"] is None
+
+
+def base_names(found):
+    return {dish["name"].split(" (")[0] for dish in dishes_of(found)}
+
+
+@pytest.mark.parametrize("query, expected", [
+    ("Masala Dosa", {"Masala Dosa"}),  # not Mysore Masala Dosa, which is another dish
+    ("masala dosas", {"Masala Dosa"}),
+    ("masala dosa tiffin", {"Masala Dosa"}),
+    ("Mysore Masala Dosa", {"Mysore Masala Dosa"}),
+])
+def test_a_complete_dish_name_finds_only_that_dish(make_user, query, expected):
+    assert base_names(make_user(city="Pune").search(query=query, limit=20)) == expected
+
+
+def test_part_of_a_name_can_be_any_dish():
+    dishes = [{"name": "Masala Dosa (Large)"}, {"name": "Mysore Masala Dosa"}]
+    assert named_dish("dosa", dishes) is None
+    assert named_dish("spicy masala dosa", dishes) == {"masala", "dosa"}
+
+
+def test_a_named_dish_over_the_limit_is_not_replaced_by_another_dish(make_user):
+    # What happened in the first voice test: Masala Dosa under 250 in Pune gave a Mysore Masala Dosa for 228.
+    result = search_all(make_user(city="Pune", diet="veg"), query="masala dosa", max_price=250)
+    assert result["restaurants"] == []
+    assert result["over_limit"] == {"limit": 250, "cheapest": 272}

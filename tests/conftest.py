@@ -71,6 +71,9 @@ class User:
     def get(self, path, **params):
         return self.client.get(path, params=params, headers=self.headers)
 
+    def post(self, path, headers=None, **body):
+        return self.client.post(path, headers={**self.headers, **(headers or {})}, **body)
+
     def patch(self, path, body):
         return self.client.patch(path, json=body, headers=self.headers)
 

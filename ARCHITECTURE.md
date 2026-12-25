@@ -40,11 +40,14 @@ flowchart TD
 
 ## Voice
 
-Voice is a thin layer in the browser (`web/app/voice.js`): speech becomes text, the same chat answers, and the answer is
-read aloud. The server does not know if a message was spoken, so a spoken order passes exactly the same rules.
+Voice is a thin layer: a recording becomes text (`POST /api/voice/hear`), the same chat answers, and the answer is read
+aloud (`POST /api/voice/speak`). The chat does not know if a message was spoken, so a spoken order passes exactly the same
+rules. The provider is in one file, `app/speech.py`. The website part is `web/app/voice.js`.
 
-It is always in one state: off, listening, thinking or speaking. What the microphone hears counts only while listening.
-If the browser is not sure what it heard, the text is shown but not sent.
+It is always in one state: off, listening, thinking or speaking. It records only while listening.
+
+For a silent recording the speech model invents an order. So the website and the server both measure the loudness first,
+and a recording without speech never reaches the model. Unclear speech has no text, so it can never be a yes.
 
 ## Data model
 
@@ -91,7 +94,7 @@ erDiagram
 | Order status is calculated from the time since the order | Correct even after the server slept, and no background worker | It is a simulation, not a real kitchen |
 | Plain SQL, no ORM | Easy to read and explain | We write every query ourselves |
 | Our code writes the bill and decides what a yes is | A model mistake cannot place an order | The wording is fixed, and some unusual ways to say yes are asked again |
-| Speech features of the browser | Free, no key, and no sound passes through our server | Only Chrome and Edge work well, and the Hindi voice depends on the device |
+| Gemini for speech, not the browser's speech recognition | The browser needs one fixed language and wrote "दोष" for "डोसा". Gemini needs no language | One more call for each spoken message, and about 2 seconds more |
 | A small, cheap model with a backup | Fast, and it fits the free plan | It sometimes searches more than needed, so we stop it after 4 searches |
 | Search reads all dishes of a city and filters in Python | We can count why each dish was left out | Fine for 3,000 dishes, not for millions |
 
@@ -99,8 +102,8 @@ erDiagram
 
 - **Yes in other MCP clients:** we cannot see what the user typed there. The confirmation id forces a preview, but the
   client must ask its user. Only our own chat can check the yes itself.
-- **Voice:** some browsers do not report how sure they are about what they heard. Then only the yes rule protects the
-  order: every word must be a yes word. Several people talking at once can still confuse it.
+- **Voice:** it can write down Tamil and Kannada, but CraveGenie answers and understands a yes only in Hindi, English and
+  Hinglish. Several people talking at once can confuse it. A reply starts to play after about 3 to 5 seconds.
 - **Free plans:** the server sleeps when unused. Gemini allows 15 calls a minute and 500 a day, about 90 conversations.
 - **One server process:** the rule "one chat message at a time per user" is kept in memory. Two processes would need it
   in the database.

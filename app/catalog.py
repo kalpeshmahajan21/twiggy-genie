@@ -37,6 +37,20 @@ def matches_text(query, dish, restaurant):
     return all(word in text or word.removesuffix("s") in text for word in query.lower().split())
 
 
+def name_words(text):
+    """The words of a dish name, without a size like "(Large)" and without a plural s."""
+    return {word.removesuffix("s") for word in text.split(" (")[0].lower().split()}
+
+
+def named_dish(query, dishes):
+    """The words of the complete dish name inside the query, or None.
+
+    "masala dosa" names the Masala Dosa, so a Mysore Masala Dosa is not what the user asked for.
+    "dosa" is not a complete name, so it can be both."""
+    names = [name_words(dish["name"]) for dish in dishes]
+    return max((name for name in names if name <= name_words(query)), key=len, default=None)
+
+
 def why_removed(user, dish, restaurant, filters, max_price):
     """Return every rule that removes this dish from the results. An empty list means it is a match."""
     rules = {
@@ -66,10 +80,13 @@ def search_restaurants(user, filters):
 
     hits = {r["id"]: {**add_travel(user, r), "matching_dishes": []} for r in restaurants}
     removed = dict.fromkeys(["matching", "diet", "allergen", "price", "eta", "spice", "closed", "rating"], 0)
+    wanted = named_dish(filters.query, dishes) if filters.query else None
     too_expensive = []  # prices of dishes that are fine except for the price
     for dish in dishes:
         restaurant = hits[dish["restaurant_id"]]
         if filters.query and not matches_text(filters.query, dish, restaurant):
+            continue
+        if wanted and name_words(dish["name"]) != wanted:
             continue
         dish = add_details(dish, restaurant)
         reasons = why_removed(user, dish, restaurant, filters, max_price)

@@ -214,6 +214,10 @@ class PlaceResult(BaseModel):
 
 # ---------- Chat ----------
 
+class SpeakText(BaseModel):
+    text: str = Field(min_length=1, max_length=1500)
+
+
 class ChatMessage(BaseModel):
     message: str = Field(max_length=1000)
 

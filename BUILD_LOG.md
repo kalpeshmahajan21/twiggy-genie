@@ -151,3 +151,10 @@
 
 **Open**
 - Some browsers do not say how sure they are. Then we rely on the yes rule: every word must be a yes word.
+
+**My first test with a real voice, and what I changed after it**
+- I asked for a Masala Dosa under 250 and got a Mysore Masala Dosa. The search accepted every dish that contains all the words. Now a complete dish name finds only that dish, and if it is too expensive, the user is told the real price.
+- The browser wrote "दोष" for "डोसा", and I had to choose a language. I decided that nobody should choose a language. The browser cannot do that, so Gemini now does the hearing.
+- The browser's voice was not good enough. Gemini now speaks, and the browser's voice is only the backup.
+- Found while testing: for a silent recording both models invented an order, such as "ek veg biryani order kijiye". Now the code measures the loudness first, and silence is never sent.
+- Found while testing: gemini-3.5-flash-lite translated Tamil into Hindi, and 3.1 wrote it correctly. So 3.1 listens and 3.5 is the backup.

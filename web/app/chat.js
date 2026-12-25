@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { call, streamChat } from "./api";
 import Cart from "./cart";
-import { canUseVoice, createBrowserVoice } from "./voice";
 import VoiceBar from "./voice_bar";
+import { canUseVoice, createBrowserVoice } from "./voice_browser";
 
 const TOOL_NAMES = {
   search_restaurants: "Searching restaurants",
@@ -29,7 +29,6 @@ export default function Chat({ onOpenProfile, onLogOut }) {
   const [warning, setWarning] = useState(null);
   const [busy, setBusy] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState(null); // {state, text, problem}, or null without voice
-  const [language, setLanguage] = useState("en-IN");
   const bottom = useRef(null);
   const voice = useRef(null); // made when the user first presses Speak
   const sendRef = useRef(null); // always the newest send, because the voice object keeps living
@@ -119,12 +118,7 @@ export default function Chat({ onOpenProfile, onLogOut }) {
   function toggleVoice() {
     if (voiceStatus.state !== "off") return voice.current.stop();
     voice.current ||= createBrowserVoice({ onHeard: (text) => sendRef.current(text), onChange: setVoiceStatus });
-    voice.current.start(language);
-  }
-
-  function changeLanguage(newLanguage) {
-    setLanguage(newLanguage);
-    voice.current?.setLanguage(newLanguage);
+    voice.current.start();
   }
 
   async function newChat() {
@@ -158,7 +152,7 @@ export default function Chat({ onOpenProfile, onLogOut }) {
           {busy && <p className="tool">Thinking...</p>}
           <div ref={bottom} />
         </div>
-        <VoiceBar status={voiceStatus} language={language} busy={busy} onToggle={toggleVoice} onLanguage={changeLanguage} />
+        <VoiceBar status={voiceStatus} busy={busy} onToggle={toggleVoice} />
         <form onSubmit={submit}>
           <input name="message" aria-label="Your message" maxLength={1000} autoComplete="off" autoFocus />
           <button disabled={busy}>Send</button>
