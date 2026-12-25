@@ -7,11 +7,11 @@ export const saveToken = (token) => localStorage.setItem(TOKEN, token);
 export const forgetToken = () => localStorage.removeItem(TOKEN);
 
 // Sends a request. If it fails, throws an Error with the backend's own message.
-async function send(path, method = "GET", body) {
+async function send(path, method = "GET", body, signal) {
   const isSound = body instanceof ArrayBuffer;
   const headers = { "Content-Type": isSound ? "audio/wav" : "application/json" };
   if (hasToken()) headers.Authorization = `Bearer ${localStorage.getItem(TOKEN)}`;
-  const response = await fetch(API + path, { method, headers, body: isSound ? body : body && JSON.stringify(body) }).catch(() => {
+  const response = await fetch(API + path, { method, headers, signal, body: isSound ? body : body && JSON.stringify(body) }).catch(() => {
     throw new Error("Cannot reach the server. It may be waking up. Please try again in a minute.");
   });
   if (!response.ok) {
@@ -36,7 +36,16 @@ export const speakText = async (text) => (await send("/api/voice/speak", "POST",
 
 // Sends a chat message and calls onEvent for every event while the answer streams in.
 export async function streamChat(message, onEvent) {
-  const response = await send("/api/chat", "POST", { message });
+  await readEvents(await send("/api/chat", "POST", { message }), onEvent);
+}
+
+// Status changes of the user's orders. Ends when all orders are finished.
+export async function followOrders(onEvent, signal) {
+  await readEvents(await send("/api/orders/updates", "GET", undefined, signal), onEvent);
+}
+
+// Reads server-sent events. Lines that start with ":" only keep the connection open.
+async function readEvents(response, onEvent) {
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let waiting = "";
   while (true) {
@@ -45,6 +54,8 @@ export async function streamChat(message, onEvent) {
     waiting += value;
     const events = waiting.split("\n\n");
     waiting = events.pop(); // the last piece may be only half an event
-    for (const event of events) onEvent(JSON.parse(event.replace("data: ", "")));
+    for (const event of events) {
+      if (event.startsWith("data: ")) onEvent(JSON.parse(event.slice(6)));
+    }
   }
 }

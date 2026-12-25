@@ -18,6 +18,7 @@ h1 { font-size: 20px; margin: 0; }
 .lines p { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .lines .user { margin-left: 20%; padding: 8px 12px; background: #eee; }
 .lines .tool { color: #555; font-size: 14px; }
+.lines .update { padding: 8px 12px; border: 1px solid #ccc; }
 .error { color: #b00020; }
 .page main form { display: flex; gap: 8px; padding: 8px 16px 16px; }
 .page main form input { flex: 1; min-width: 0; }

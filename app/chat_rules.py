@@ -123,3 +123,36 @@ def remove_questions(text):
     """Drop every sentence with a question mark, so the model cannot ask something next to our question."""
     sentences = re.split(r"(?<=[.!?।\n])\s+", text)
     return " ".join(sentence for sentence in sentences if "?" not in sentence).strip()
+
+
+# What the user reads when an order moves on. Our code writes this, not the model.
+STATUS_WORDS = {
+    "English": {
+        "PLACED": "Your order from {place} is placed. About {left} minutes left.",
+        "ACCEPTED": "{place} accepted your order. About {left} minutes left.",
+        "PREPARING": "{place} is preparing your food. About {left} minutes left.",
+        "OUT_FOR_DELIVERY": "Your food from {place} is on the way. About {left} minutes left.",
+        "DELIVERED": "Your order from {place} is delivered. Enjoy your meal!",
+        "CANCELLED": "Your order from {place} is cancelled.",
+    },
+    "Hinglish": {
+        "PLACED": "{place} ka aapka order place ho gaya. Lagbhag {left} minute baaki.",
+        "ACCEPTED": "{place} ne aapka order accept kar liya. Lagbhag {left} minute baaki.",
+        "PREPARING": "{place} mein aapka khana ban raha hai. Lagbhag {left} minute baaki.",
+        "OUT_FOR_DELIVERY": "{place} se aapka khana nikal chuka hai. Lagbhag {left} minute baaki.",
+        "DELIVERED": "{place} ka aapka order pahunch gaya. Enjoy kijiye!",
+        "CANCELLED": "{place} ka aapka order cancel ho gaya.",
+    },
+    "Hindi in Devanagari script": {
+        "PLACED": "{place} से आपका ऑर्डर हो गया। लगभग {left} मिनट बाकी।",
+        "ACCEPTED": "{place} ने आपका ऑर्डर स्वीकार कर लिया। लगभग {left} मिनट बाकी।",
+        "PREPARING": "{place} में आपका खाना तैयार हो रहा है। लगभग {left} मिनट बाकी।",
+        "OUT_FOR_DELIVERY": "{place} से आपका खाना निकल चुका है। लगभग {left} मिनट बाकी।",
+        "DELIVERED": "{place} से आपका ऑर्डर पहुँच गया। खाने का आनंद लीजिए!",
+        "CANCELLED": "{place} से आपका ऑर्डर रद्द हो गया।",
+    },
+}
+
+
+def status_text(order, language):
+    return STATUS_WORDS[language][order["status"]].format(place=order["restaurant_name"], left=order["minutes_left"])

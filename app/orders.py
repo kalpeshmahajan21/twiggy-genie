@@ -148,6 +148,23 @@ def order_status(minutes, prep_minutes, eta_minutes, cancelled):
     return "PLACED"
 
 
+def next_change(minutes, prep_minutes, eta_minutes):
+    """Seconds until the status changes again, or None if the order is finished."""
+    if minutes >= eta_minutes:
+        return None
+    return min(60 * (step - minutes) for step in (ACCEPTED_AT, PREPARING_AT, prep_minutes, eta_minutes) if step > minutes)
+
+
+def open_orders(user, also=()):
+    """Orders that are still on their way, plus the ones in `also`, oldest first."""
+    with transaction() as conn:
+        rows = conn.execute(
+            "SELECT id FROM orders WHERE user_id = %s AND (id = ANY(%s) OR (cancelled_at IS NULL "
+            "AND placed_at + make_interval(mins => eta_minutes) > clock_timestamp())) ORDER BY placed_at",
+            (user["id"], list(also))).fetchall()
+        return [read_order(conn, user, row["id"]) for row in rows]
+
+
 def read_order(conn, user, order_id):
     """Read one order of this user and lock it, so it cannot be cancelled twice at once."""
     order = conn.execute(

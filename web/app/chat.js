@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { call, streamChat } from "./api";
+import { call, followOrders, streamChat } from "./api";
 import Cart from "./cart";
+import { createOrderFollower } from "./order_updates";
 import VoiceBar from "./voice_bar";
 import { canUseVoice, createBrowserVoice } from "./voice_browser";
 
@@ -17,13 +18,15 @@ const TOOL_NAMES = {
   cancel_order: "Cancelling the order",
 };
 
+const ORDER_TOOLS = ["place_order", "cancel_order"]; // after these there is news to follow
+
 // "max_price: 300, min_spice: 3". Ids mean nothing to the user, so they are left out.
 function describe(args) {
   return Object.entries(args).filter(([key]) => !key.endsWith("_id")).map(([key, value]) => `${key}: ${value}`).join(", ");
 }
 
 export default function Chat({ onOpenProfile, onLogOut }) {
-  // Each line is {role: "user" | "assistant" | "tool" | "error", text, ...}
+  // Each line is {role: "user" | "assistant" | "tool" | "update" | "error", text, ...}
   const [lines, setLines] = useState([]);
   const [cart, setCart] = useState(null);
   const [warning, setWarning] = useState(null);
@@ -31,6 +34,7 @@ export default function Chat({ onOpenProfile, onLogOut }) {
   const [voiceStatus, setVoiceStatus] = useState(null); // {state, text, problem}, or null without voice
   const bottom = useRef(null);
   const voice = useRef(null); // made when the user first presses Speak
+  const follower = useRef(null); // pushes order updates into the chat
   const sendRef = useRef(null); // always the newest send, because the voice object keeps living
 
   useEffect(() => {
@@ -40,8 +44,18 @@ export default function Chat({ onOpenProfile, onLogOut }) {
 
   useEffect(() => {
     Promise.all([call("/api/chat"), call("/api/cart")])
-      .then(([chat, savedCart]) => { setLines(chat.messages); setCart(savedCart); })
+      .then(([chat, savedCart]) => {
+        setLines(chat.messages);
+        setCart(savedCart);
+        follower.current.start(); // an earlier order may still be on its way
+      })
       .catch(showProblem);
+    follower.current = createOrderFollower({
+      open: followOrders,
+      onUpdate: (text) => setLines((old) => [...old, { role: "update", text }]),
+      wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
+    });
+    return () => follower.current.stop();
   }, []);
 
   useEffect(() => {
@@ -56,9 +70,10 @@ export default function Chat({ onOpenProfile, onLogOut }) {
   function handle(event) {
     if (event.type === "text") {
       setLines((old) => {
-        const last = old.at(-1);
-        if (last?.role !== "assistant") return [...old, { role: "assistant", text: event.text }];
-        return [...old.slice(0, -1), { ...last, text: last.text + event.text }];
+        // An order update may arrive in the middle of an answer. The answer still goes on in its own line.
+        const at = old.findLastIndex((line) => line.role !== "update");
+        if (old[at]?.role !== "assistant") return [...old, { role: "assistant", text: event.text }];
+        return old.with(at, { ...old[at], text: old[at].text + event.text });
       });
     }
     if (event.type === "tool_start") {
@@ -84,6 +99,7 @@ export default function Chat({ onOpenProfile, onLogOut }) {
   // Typed and spoken messages both come here. With voice on, the answer is also read aloud.
   async function send(text) {
     let answer = "";
+    let ordersChanged = false;
     voice.current?.pause();
     setBusy(true);
     setLines((old) => [...old, { role: "user", text }]);
@@ -92,6 +108,7 @@ export default function Chat({ onOpenProfile, onLogOut }) {
         handle(event);
         if (event.type === "text") answer += event.text;
         if (event.type === "error") answer = event.message;
+        if (event.type === "tool_end" && event.ok && ORDER_TOOLS.includes(event.name)) ordersChanged = true;
       });
     } catch (problem) {
       const shown = problem.status ? problem : new Error("The connection was lost. Please try again.");
@@ -99,6 +116,7 @@ export default function Chat({ onOpenProfile, onLogOut }) {
       showProblem(shown);
     }
     setBusy(false);
+    if (ordersChanged) follower.current.start();
     voice.current?.speak(answer);
   }
 

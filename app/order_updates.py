@@ -1,0 +1,45 @@
+"""Pushes order status changes to the website by itself.
+
+There is no background worker. The status depends only on the time since the order, so we know when the next change
+comes. The open connection sleeps until then, reads the order again (it may be cancelled) and sends the news."""
+import json
+from asyncio import sleep
+
+import anyio.to_thread
+
+from app.chat_rules import status_text
+from app.chat_store import language_of_chat
+from app.orders import next_change, open_orders
+
+KEEP_ALIVE_SECONDS = 20  # a silent connection may be cut, so we send an empty comment now and then
+
+
+async def stream(user):
+    in_thread = anyio.to_thread.run_sync
+    known = {}  # order id -> the last status we sent
+    while True:
+        orders = await in_thread(open_orders, user, list(known))
+        language = await in_thread(language_of_chat, user["id"]) if orders else None
+        waits = []
+        for order in orders:
+            if known.get(order["id"]) != order["status"]:
+                known[order["id"]] = order["status"]
+                yield as_event({"type": "order", "id": order["id"], "status": order["status"],
+                                "text": status_text(order, language)})
+            if order["status"] in ("DELIVERED", "CANCELLED"):
+                del known[order["id"]]
+            else:
+                waits.append(next_change(order["minutes"], order["prep_minutes"], order["eta_minutes"]))
+        if not waits:
+            yield as_event({"type": "done"})
+            return
+
+        left = min(waits) + 0.5  # half a second later, so the change has surely happened
+        while left > 0:
+            await sleep(min(left, KEEP_ALIVE_SECONDS))
+            left -= KEEP_ALIVE_SECONDS
+            yield ": still here\n\n"
+
+
+def as_event(event):
+    return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"

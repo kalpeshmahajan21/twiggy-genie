@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app import agent, carts, catalog, chat_store, orders, speech, users
+from app import agent, carts, catalog, chat_store, order_updates, orders, speech, users
 from app.db import close_pool
 from app.errors import ServiceError
 from app.mcp_server import create_mcp_app, mcp
@@ -109,6 +109,12 @@ def preview_order(user: CurrentUser, request: PreviewRequest):
 @app.post("/api/orders", response_model=PlaceResult)
 def place_order(user: CurrentUser, request: PlaceOrder):
     return orders.place_order(user, request)
+
+
+@app.get("/api/orders/updates")
+async def follow_orders(user: CurrentUser):
+    """Push every status change of the user's open orders as server-sent events, until all are finished."""
+    return StreamingResponse(order_updates.stream(user), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/orders/{order_id}", response_model=Order)

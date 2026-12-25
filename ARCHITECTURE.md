@@ -49,6 +49,13 @@ It is always in one state: off, listening, thinking or speaking. It records only
 For a silent recording the speech model invents an order. So the website and the server both measure the loudness first,
 and a recording without speech never reaches the model. Unclear speech has no text, so it can never be a yes.
 
+## Order updates
+
+The website keeps `GET /api/orders/updates` open while an order is on its way. There is no background worker: the status
+depends only on the time, so the server knows when the next change comes, sleeps until then, reads the order again and
+sends the news. In between it does not touch the database. The updates are not saved in the chat, so they can never come
+between a bill and the user's yes.
+
 ## Data model
 
 ```mermaid
