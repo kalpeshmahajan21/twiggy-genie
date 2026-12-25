@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { call, followOrders, streamChat } from "./api";
 import Cart from "./cart";
@@ -60,7 +61,7 @@ export default function Chat({ onOpenProfile, onLogOut }) {
     return () => follower.current.stop();
   }, []);
 
-  const isEmpty = lines.length === 0;
+  const isEmpty = lines.every((line) => line.role === "update"); // nobody has said anything yet
   useEffect(() => {
     // The chat works without suggestions, so a problem here stays quiet.
     if (isEmpty) call("/api/suggestions").then(setSuggested).catch(() => {});
@@ -160,6 +161,7 @@ export default function Chat({ onOpenProfile, onLogOut }) {
     <div className="page">
       <header>
         <h1>CraveGenie</h1>
+        <Link href="/why">Why Engine</Link>
         <button onClick={newChat} disabled={busy}>New chat</button>
         <button onClick={onOpenProfile} disabled={busy}>Profile</button>
         <button onClick={onLogOut}>Log out</button>

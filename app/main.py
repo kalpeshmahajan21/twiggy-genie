@@ -8,12 +8,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app import agent, carts, catalog, chat_store, order_updates, orders, speech, suggestions, users
+from app import agent, carts, catalog, chat_store, order_updates, orders, speech, suggestions, users, why_engine
 from app.db import close_pool
 from app.errors import ServiceError
 from app.mcp_server import create_mcp_app, mcp
-from app.models import (AddToCart, Cart, ChatHistory, ChatMessage, EvalProfile, Login, Menu, Order, PlaceOrder, PlaceResult, Preview,
-                        PreviewRequest, Profile, ProfileUpdate, SearchFilters, SearchResult, Signup, SpeakText, Suggestions, Token)
+from app.models import (AddToCart, Cart, ChatHistory, ChatMessage, EvalProfile, Insights, Login, Menu, Order, PlaceOrder,
+                        PlaceResult, Preview, PreviewRequest, Profile, ProfileUpdate, SearchFilters, SearchResult, Signup,
+                        SpeakText, Suggestions, Token)
 
 
 mcp_app = create_mcp_app()
@@ -54,6 +55,12 @@ CurrentUser = Annotated[dict, Depends(current_user)]
 def health():
     # Must never touch the database, so uptime pings do not use up Neon hours.
     return {"status": "ok"}
+
+
+@app.get("/api/insights", response_model=Insights)
+def insights():
+    """The Why Engine: why dishes were left out of searches. Only totals, so it needs no login."""
+    return why_engine.insights()
 
 
 @app.post("/api/eval/token", response_model=Token)

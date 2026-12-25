@@ -112,3 +112,20 @@ CREATE TABLE IF NOT EXISTS chat_messages (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS chat_messages_user ON chat_messages(user_id, id);
+
+-- The Why Engine. One row per search, on purpose without the user and without the words they typed.
+CREATE TABLE IF NOT EXISTS search_events (
+    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    city       TEXT NOT NULL,
+    found      BOOLEAN NOT NULL
+);
+CREATE INDEX IF NOT EXISTS search_events_time ON search_events(created_at);
+
+-- How many dishes each rule removed from that search.
+CREATE TABLE IF NOT EXISTS search_rejections (
+    event_id BIGINT NOT NULL REFERENCES search_events(id) ON DELETE CASCADE,
+    reason   TEXT NOT NULL,
+    dishes   INTEGER NOT NULL CHECK (dishes > 0),
+    PRIMARY KEY (event_id, reason)
+);

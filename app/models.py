@@ -246,6 +246,28 @@ class Suggestions(BaseModel):
     dishes: list[SuggestedDish] = Field(description="Up to 3 dishes for this meal that this user can order now")
 
 
+class ReasonTotal(BaseModel):
+    reason: str = Field(description="The rule that removed dishes: price, allergen, diet, eta, spice, closed or rating")
+    searches: int
+    dishes: int
+
+
+class CityTotal(BaseModel):
+    city: str
+    searches: int
+    nothing_found: int | None
+
+
+class Insights(BaseModel):
+    """Only totals. A number below smallest_group is hidden: it is null, or its row is missing."""
+    days: int
+    smallest_group: int
+    searches: int | None
+    nothing_found: int | None
+    reasons: list[ReasonTotal]
+    cities: list[CityTotal]
+
+
 class SpeakText(BaseModel):
     text: str = Field(min_length=1, max_length=1500)
 

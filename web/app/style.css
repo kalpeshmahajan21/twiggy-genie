@@ -20,6 +20,10 @@ h1 { font-size: 20px; margin: 0; }
 .lines .tool { color: #555; font-size: 14px; }
 .lines .update { padding: 8px 12px; border: 1px solid #ccc; }
 .suggestions { display: grid; gap: 8px; justify-items: start; }
+.why { max-width: 720px; margin: 24px auto; padding: 0 16px; }
+.why table { width: 100%; margin: 16px 0; border-collapse: collapse; }
+.why caption { text-align: left; font-weight: bold; }
+.why th, .why td { padding: 6px 8px; border-bottom: 1px solid #ccc; text-align: left; }
 .error { color: #b00020; }
 .page main form { display: flex; gap: 8px; padding: 8px 16px 16px; }
 .page main form input { flex: 1; min-width: 0; }

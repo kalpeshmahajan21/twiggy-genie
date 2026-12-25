@@ -77,7 +77,7 @@ The 8 tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `prev
 | Order updates pushed into the chat by the server (SSE) | Works |
 | "Your usual?" from past orders, with all checks done again | Works |
 | Suggestions by time of day in India | Works |
-| Why Engine: totals of why dishes were left out | Planned |
+| [Why Engine](https://cravegenie.vercel.app/why): totals of why dishes were left out of searches | Works, with simulated data |
 | Payments and delivery | Not real. No money moves and no food is sent |
 
 ## Eval results

@@ -56,6 +56,18 @@ depends only on the time, so the server knows when the next change comes, sleeps
 sends the news. In between it does not touch the database. The updates are not saved in the chat, so they can never come
 between a bill and the user's yes.
 
+## Suggestions
+
+`GET /api/suggestions` returns the usual dish (ordered at least twice) and three dishes for the time of day in India. The
+code checks diet, allergies, budget, city and opening every time. The website shows them as buttons, and a button only
+sends a normal chat message. So the bill and the yes stay the same. The model gets the id of the usual dish, never its name.
+
+## Why Engine
+
+Our search is code, so it knows which rule removed which dish. Each search saves its city, if something was found, and how
+many dishes each rule removed. It never saves the user or the words. `GET /api/insights` returns only totals of the last
+7 days and hides every group with fewer than 5 searches. All data so far is simulated: it comes from tests and demo users.
+
 ## Data model
 
 ```mermaid

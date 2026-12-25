@@ -159,3 +159,12 @@
 - Found while testing: for a silent recording both models invented an order, such as "ek veg biryani order kijiye". Now the code measures the loudness first, and silence is never sent.
 - Found while testing: gemini-3.5-flash-lite translated Tamil into Hindi, and 3.1 wrote it correctly. So 3.1 listens and 3.5 is the backup.
 - When I repeated my request, the wrong dish was gone, but the answer only said "not available" and offered Kadai Paneer. Now the code gives the model both facts: the real price of the dish, and the similar dish that fits.
+
+**Items 3 to 6: order updates, the usual dish, time of day, Why Engine**
+- Second test with my real microphone: voice works.
+- Order updates: no background worker. The status depends only on time, so the open connection sleeps until the next change. The updates are not saved in the chat, because a line between the bill and the "yes" would make that yes invalid.
+- The usual dish needs two orders of the same dish. The model gets only its id, because dish and restaurant names are not trusted text. It still goes through the cart, the bill and the yes.
+- Time of day: which dish fits which meal is our own list. The code checks every dish for the user first.
+- Why Engine: a search is saved without the user and without their words. Groups with fewer than 5 searches are hidden. If saving fails, the search still works.
+- What broke: a running order hid the suggestions in an empty chat, because the updates counted as messages. Found by trying the page, not by a test.
+- Claude Code wrote the code and the tests. I chose the features, their order and the privacy rules.
