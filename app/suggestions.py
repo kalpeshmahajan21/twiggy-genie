@@ -26,8 +26,13 @@ def now():
     return datetime.now(INDIA)
 
 
+def suits_better(dish, distance_km, other):
+    """Nearer, if the user shared a location. Then better rated, then cheaper."""
+    return (-(distance_km or 0), dish["rating"], -dish["price"]) > (-(other["distance_km"] or 0), other["rating"], -other["price"])
+
+
 def find_dishes(user, meal):
-    """Up to 3 different dishes for this meal, the best rated first. Same rules as in the search."""
+    """Up to 3 different dishes for this meal, the best rated first, or the nearest with a location. Same rules as in the search."""
     restaurants, dishes = read_city(user)
     best = {}  # dish name without the size -> its best rated dish
     for dish in dishes:
@@ -37,10 +42,10 @@ def find_dishes(user, meal):
         dish = add_details(dish, restaurant)
         if why_removed(user, dish, restaurant, SearchFilters(), user["budget"]):
             continue
-        if name not in best or (dish["rating"], -dish["price"]) > (best[name]["rating"], -best[name]["price"]):
+        if name not in best or suits_better(dish, restaurant["distance_km"], best[name]):
             best[name] = {"dish_id": dish["id"], "name": dish["name"], "restaurant": restaurant["name"], "price": dish["price"],
-                          "rating": dish["rating"], "eta_minutes": dish["eta_minutes"]}
-    return sorted(best.values(), key=lambda dish: (-dish["rating"], dish["eta_minutes"]))[:3]
+                          "rating": dish["rating"], "eta_minutes": dish["eta_minutes"], "distance_km": restaurant["distance_km"]}
+    return sorted(best.values(), key=lambda dish: (dish["distance_km"] or 0, -dish["rating"], dish["eta_minutes"]))[:3]
 
 
 def order_check(conn, user, dish_id, quantity):

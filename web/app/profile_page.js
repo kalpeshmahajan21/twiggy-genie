@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { call } from "./api";
+import Learned from "./learned_list";
+import LocationBox from "./location_box";
 import { readProfile } from "./profile";
 import ProfileFields from "./profile_fields";
 import { balanceLine } from "./wallet";
@@ -19,6 +21,16 @@ export default function ProfilePage({ onClose, onLogOut }) {
   function showProblem(problem) {
     if (problem.status === 401) onLogOut();
     else setError(problem.message);
+  }
+
+  // After "Use my location" or its delete button
+  async function showPlace() {
+    try {
+      const { city, address, located } = await call("/api/me");
+      setProfile((old) => ({ ...old, city, address, located, place: `${city} ${address}` }));
+    } catch (problem) {
+      showProblem(problem);
+    }
   }
 
   function submit(event) {
@@ -39,8 +51,8 @@ export default function ProfilePage({ onClose, onLogOut }) {
     setError("");
     setSaving(true);
     try {
-      const { comfort_food, wallet_limit, wallet_balance } = await send();
-      setProfile((old) => ({ ...old, comfort_food, wallet_limit, wallet_balance })); // shows exactly what we kept
+      const { comfort_food, wallet_limit, wallet_balance, located } = await send();
+      setProfile((old) => ({ ...old, comfort_food, wallet_limit, wallet_balance, located })); // shows exactly what we kept
       setMessage(done);
     } catch (problem) {
       showProblem(problem);
@@ -53,7 +65,8 @@ export default function ProfilePage({ onClose, onLogOut }) {
       <h1>Your profile</h1>
       {profile && (
         <form onSubmit={submit}>
-          <ProfileFields profile={profile} />
+          {/* a new location can change the city and the address, and the key makes the fields show it */}
+          <ProfileFields key={profile.place} profile={profile} />
           <label>
             Comfort food (optional)
             {/* the key makes the field show the new value after saving */}
@@ -78,6 +91,8 @@ export default function ProfilePage({ onClose, onLogOut }) {
           <button disabled={saving}>Save</button>
         </form>
       )}
+      {profile && <LocationBox located={profile.located} onChange={showPlace} />}
+      {profile && <Learned onProblem={showProblem} />}
       {message && <p role="status">{message}</p>}
       {error && <p role="alert" className="error">{error}</p>}
       <button className="link" onClick={onClose}>Back to the chat</button>

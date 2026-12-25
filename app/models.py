@@ -344,6 +344,7 @@ class SuggestedDish(BaseModel):
     price: int
     rating: float
     eta_minutes: int
+    distance_km: float | None = Field(default=None, description="Only for a user who shared a location")
 
 
 class Suggestions(BaseModel):

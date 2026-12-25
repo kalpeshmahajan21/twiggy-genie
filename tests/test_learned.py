@@ -534,3 +534,8 @@ def test_the_first_order_of_a_regular_customer_brings_the_question(server, regul
     text = order_in_chat(say, script, dish, "My usual, please")
     assert text.endswith("Can I set it as your usual?")
     assert "separate order" in reply(say("yes"))
+
+
+def test_the_model_knows_that_an_old_order_is_a_sample(regular):
+    from app.agent import shorten
+    assert "sample history" in shorten("track_order", regular.track("latest").json())["note"]

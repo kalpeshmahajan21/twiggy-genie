@@ -1,3 +1,5 @@
+import { distanceText } from "./location";
+
 // Buttons for an empty chat. A press only sends a normal message, so every check stays the same.
 export default function Suggestions({ suggested, busy, onChoose }) {
   if (!suggested) return null;
@@ -13,7 +15,7 @@ export default function Suggestions({ suggested, busy, onChoose }) {
       {dishes.length > 0 && <p>Good for {meal}:</p>}
       {dishes.map((dish) => (
         <button key={dish.dish_id} disabled={busy} onClick={() => onChoose(`${dish.name} from ${dish.restaurant}`)}>
-          {dish.name} from {dish.restaurant}, Rs {dish.price}, {dish.eta_minutes} min
+          {dish.name} from {dish.restaurant}, Rs {dish.price}, {dish.eta_minutes} min{distanceText(dish)}
         </button>
       ))}
     </div>

@@ -226,3 +226,17 @@ def test_without_a_location_the_model_answers_as_today(demo_chat, script):
     seen = script("I am the model")
     assert reply(say("what's good nearby?")) == "I am the model"
     assert "Use my location" in seen[0]["system"]
+
+
+def test_the_suggested_dishes_are_nearest_first_with_their_distance(demo, monkeypatch):
+    assert all(dish["distance_km"] is None for dish in demo.get("/api/suggestions").json()["dishes"])
+    share(demo)
+    far = [dish["distance_km"] for dish in demo.get("/api/suggestions").json()["dishes"]]
+    assert far and None not in far and far == sorted(far)
+
+
+def test_another_city_also_ends_the_address_near_the_location(demo):
+    share(demo)
+    address = demo.get("/api/me").json()["address"]
+    assert address == "Near your location, Bengaluru"
+    assert demo.patch("/api/me", {"city": "Pune", "address": address}).json()["address"] == "Pune city centre"

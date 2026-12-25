@@ -161,6 +161,8 @@ def update_profile(user, changes):
             elif city["city"] != user["city"]:  # the form always sends the city, and the same city must not end the location
                 location.clean_orders(conn, user)
                 new.update({**city, "located": False})
+                if new["address"].startswith("Near your location"):
+                    new["address"] = f"{city['city']} city centre"
         if changes.comfort_food is not None:
             new["comfort_food"] = mood.clean_food(changes.comfort_food)
         new["allergens"] = clean_allergens(new["allergens"])

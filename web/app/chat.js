@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { call, followOrders, streamChat } from "./api";
 import Cart from "./cart";
 import DeliveryMap from "./delivery_map";
+import LocationBox from "./location_box";
 import { createOrderFollower } from "./order_updates";
 import Suggestions from "./suggestions";
 import VoiceBar from "./voice_bar";
@@ -36,6 +37,7 @@ export default function Chat({ onOpenProfile, onLogOut }) {
   const [maps, setMaps] = useState({}); // order id -> where its rider is. null for a cancelled order
   const [busy, setBusy] = useState(false);
   const [suggested, setSuggested] = useState(null);
+  const [located, setLocated] = useState(null); // did the user share a location? null: we do not know yet
   const [voiceStatus, setVoiceStatus] = useState(null); // {state, text, problem}, or null without voice
   const bottom = useRef(null);
   const voice = useRef(null); // made when the user first presses Speak
@@ -48,10 +50,11 @@ export default function Chat({ onOpenProfile, onLogOut }) {
   }, []);
 
   useEffect(() => {
-    Promise.all([call("/api/chat"), call("/api/cart")])
-      .then(([chat, savedCart]) => {
+    Promise.all([call("/api/chat"), call("/api/cart"), call("/api/me")])
+      .then(([chat, savedCart, profile]) => {
         setLines(chat.messages);
         setCart(savedCart);
+        setLocated(profile.located);
         follower.current.start(); // an earlier order may still be on its way
       })
       .catch(showProblem);
@@ -63,6 +66,14 @@ export default function Chat({ onOpenProfile, onLogOut }) {
     });
     return () => follower.current.stop();
   }, []);
+
+  // Distance and time in the cart and in the suggestions belong to the old place, so ask for them again.
+  async function showNewPlace() {
+    const [profile, savedCart, suggestions] = await Promise.all([call("/api/me"), call("/api/cart"), call("/api/suggestions")]);
+    setLocated(profile.located);
+    setCart(savedCart);
+    setSuggested(suggestions);
+  }
 
   const isEmpty = lines.every((line) => line.role === "update"); // nobody has said anything yet
   useEffect(() => {
@@ -193,6 +204,7 @@ export default function Chat({ onOpenProfile, onLogOut }) {
       </main>
       <div>
         <Cart cart={cart} warning={warning} />
+        {located !== null && <LocationBox located={located} onChange={showNewPlace} />}
         {Object.entries(maps).map(([id, map]) => map && <DeliveryMap key={id} map={map} />)}
       </div>
     </div>

@@ -27,11 +27,11 @@ export default function Login({ onLogIn }) {
     }
   }
 
-  async function tryDemo() {
+  async function tryDemo(path) {
     setError("");
     setSending(true);
     try {
-      saveToken((await call("/api/auth/demo", "POST")).token);
+      saveToken((await call(path, "POST")).token);
       onLogIn();
     } catch (problem) {
       setError(problem.message);
@@ -43,8 +43,10 @@ export default function Login({ onLogIn }) {
     <main className="login">
       <h1>CraveGenie</h1>
       <p>The AI ordering assistant for Twiggy</p>
-      <button onClick={tryDemo} disabled={sending}>Try the demo</button>
+      <button onClick={() => tryDemo("/api/auth/demo")} disabled={sending}>Try the demo</button>
       <p>No account needed. Every click makes a new private user in Bengaluru.</p>
+      <button onClick={() => tryDemo("/api/auth/demo?regular=true")} disabled={sending}>Try as a regular customer</button>
+      <p>The same, with 30 days of sample history: made-up orders that show what Genie learns. Open Profile to see it.</p>
       <form onSubmit={submit}>
         <label>Email <input name="email" type="email" autoComplete="email" required /></label>
         <label>

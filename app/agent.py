@@ -172,6 +172,8 @@ def shorten(tool, result):
         return {"status": result["status"], "message": result["message"], "confirmation_id": result["confirmation_id"],
                 "eta": result["order"] and result["order"]["eta_minutes"]}
     order = {key: result[key] for key in ("id", "status", "restaurant_name", "total", "minutes_left")}
+    if result.get("is_sample"):
+        order["note"] = "This is a made-up order from the sample history, not a real one"
     if result["refunded"]:
         order["note"] = f"Rs {result['refunded']} of demo money went back to the demo wallet"
     return order
