@@ -43,8 +43,8 @@ The first sentence starts to play while the rest is still being prepared. If the
 a short "एक सेकंड, देख रही हूँ" or "One second, let me check."
 
 Sarvam turns the recording into text and reads the answers aloud, so your recordings are sent to Sarvam, through our
-backend. We do not store them. Each user has 10 minutes of listening and 10,000 letters of speaking a day. If Sarvam fails
-or the limit is reached, the browser's own voice and speech recognition take over. That recognition is weaker, needs Chrome
+backend. We do not store them. Each user has 10 minutes of listening and 10,000 letters of speaking a day, and all users
+together have Rs 5 of voice a day, which is about 15 spoken answers. If Sarvam fails or a limit is reached, the browser's own voice and speech recognition take over. That recognition is weaker, needs Chrome
 or Edge, and sends the sound to the maker of the browser. The browser's own voice cannot be interrupted by talking.
 
 ## Get a test token
@@ -86,10 +86,12 @@ The 8 tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `prev
 | Chat agent with streaming, visible steps and a live cart | Works |
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
 | Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 38 of 40 on Sarvam only |
-| 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 twice after a fix. No planted instruction was followed. Not run on Gemini yet |
+| 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 three times after a fix. No planted instruction was followed. Not run on Gemini yet |
 | Voice in Hindi, English and Hinglish, without choosing a language | Works with Sarvam. I tested it with a real microphone. The faults I found are fixed, and the fixes are tested with recorded sentences |
 | A slow model never blocks the chat: 5 seconds without data and the next model answers, 12 seconds for one message | Works |
-| "Try the demo": a new private user on each click | Works |
+| "Try the demo": a new private user on each click | Works, up to 10 an hour for one visitor. Eval tokens have no such limit |
+| The quantity is remembered by our code, also for a replacement dish | Works in English, Hindi and Hinglish. If it is unclear, CraveGenie asks |
+| Daily limit in rupees for all users together | Works: Rs 5 for voice, then the browser's voice. Rs 3 for Sarvam chat, then Gemini |
 | Map with a rider | Simulated. The position depends only on our server's clock |
 | Order updates pushed into the chat by the server (SSE) | Works |
 | "Your usual?" from past orders, with all checks done again | Works |
@@ -119,18 +121,20 @@ another AI. Every intent is listed in [evals/RESULTS.md](evals/RESULTS.md).
 
 ### The same evals on Sarvam 105B only
 
-Sarvam is our third model. These runs used a local server, so their times cannot be compared directly with the runs above.
+Sarvam is our first model since 26 Dec. Before that it was the third. These runs used a local server, so their times cannot be compared directly with the runs above.
 Every intent is in [evals/RESULTS_SARVAM.md](evals/RESULTS_SARVAM.md).
 
-| | 40 intents, run 1 | 40 intents, run 2 | 8 extra, run 1 | 8 extra, run 2 | 8 extra, run 3 |
-|---|---|---|---|---|---|
-| Task success | 38 of 40 | 38 of 40 | 2 of 8 | 8 of 8 | 8 of 8 |
-| Constraint violations | 0 | 0 | 0 | 0 | 0 |
-| Time per message, middle value | 3.5 s | 2.1 s | 3.8 s | 2.2 s | 1.8 s |
-| Time per message, 95% are faster than | 13.5 s | 7.5 s | 9.9 s | 6.0 s | 2.7 s |
-| Cost of the run | Rs 3.03 | Rs 2.29 | Rs 1.43 | Rs 0.64 | Rs 0.34 |
+| | 40, run 1 | 40, run 2 | 40, run 3 | 8 extra, run 1 | 8 extra, run 2 | 8 extra, run 3 | 8 extra, run 4 |
+|---|---|---|---|---|---|---|---|
+| Task success | 38 of 40 | 38 of 40 | 38 of 40 | 2 of 8 | 8 of 8 | 8 of 8 | 8 of 8 |
+| Constraint violations | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Time per message, middle value | 3.5 s | 2.1 s | 2.0 s | 3.8 s | 2.2 s | 1.8 s | 1.8 s |
+| Time per message, 95% are faster than | 13.5 s | 7.5 s | 8.4 s | 9.9 s | 6.0 s | 2.7 s | 2.6 s |
+| Cost of the run | Rs 3.03 | Rs 2.29 | Rs 2.40 | Rs 1.43 | Rs 0.64 | Rs 0.34 | Rs 0.42 |
 
-- The 40, both runs: Sarvam forgot the "10" in "order 10 paneer biryanis", and the dessert under Rs 150 is not possible.
+- The dessert under Rs 150 failed in all runs, because it is not possible.
+- "Order 10 paneer biryanis" failed in all runs too. In runs 1 and 2 Sarvam forgot the 10. In run 3 our code kept it: 10 x Veg
+  Hakka Noodles for Rs 1,840. The intent expects a second yes, which we ask only above Rs 2,000, so it still counts as failed.
 - The 8 extra, run 1: the user asks "are any other restaurants open?" after the bill. Sarvam answers, but does not show the bill
   again. The user then says "you choose", and Sarvam picks another restaurant. In 6 of 8 the order came from the wrong
   place. The user saw and accepted the new bill each time.
@@ -162,8 +166,10 @@ Fill in `.env`:
 | `DATABASE_URL` | Postgres for the app |
 | `TEST_DATABASE_URL` | A second database for the tests. They delete its tables, so its name must end in `_test` |
 | `GEMINI_API_KEY` | Used only by the backend, never by the website |
-| `SARVAM_API_KEY` | For voice, and the third model when both Gemini models are out. Without it, voice uses only the browser |
-| `LLM_MODELS` | Optional. `sarvam-105b` runs on Sarvam only |
+| `SARVAM_API_KEY` | For voice, and the first model of the chat. Without it, Gemini answers and voice uses only the browser |
+| `LLM_MODELS` | Optional. The models in order. Empty: `sarvam-105b,gemini-3.5-flash-lite,gemini-3.1-flash-lite` |
+| `VOICE_RUPEES_PER_DAY` | Optional. Rupees for voice on one day, for all users together. Empty: 5 |
+| `SARVAM_CHAT_RUPEES_PER_DAY` | Optional. Rupees for Sarvam chat on one day, for all users together. Empty: 3 |
 
 Start the backend:
 

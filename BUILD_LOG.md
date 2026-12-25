@@ -210,3 +210,12 @@
 - Decision: a slow model is still asked if it is the only one left. Otherwise one hang would mean 2 minutes without AI.
 - Older chat tests changed, because the bill now comes without a last sentence from the model. No safety test got weaker.
 - New: login limit, "Try the demo", and a simple map with a simulated rider. Three tests needed a real key. Now none do, checked in a fresh clone.
+
+## Quantity, money and Sarvam first (26 Dec)
+
+- What broke: "order 10 paneer biryanis", the dish does not exist, "you choose", and only 1 was in the cart. The model forgot the 10.
+- Fix: `quantity.py` reads the numbers from the user's own messages and our code puts them in the cart. It also handles "for two", "make it three", number words, several dishes and swaps, in English, Hindi and Hinglish. If it is unclear, we ask.
+- Hard part: "do" means two in "do dosa", but not in "kar do" or "do you have dosa". Budgets, minutes and "Dosa House 41" are removed before we look for a quantity.
+- Money: the voice limits were for each user, but "Try the demo" makes new users without end. Now all users together have Rs 5 of voice and Rs 3 of Sarvam chat a day, and one visitor can make 10 demo users an hour. After the eval run our counter showed Rs 2.82, the same as the report.
+- I decided: Sarvam first, because it was faster than Gemini in our tests. If it fails or has no credit, Gemini answers the same message.
+- Eval run 3 on Sarvam: 38 of 40, and 8 of 8 extra. "10 paneer biryanis" now gets 10, but of a cheaper dish for Rs 1,840, so the second yes above Rs 2,000 never came. We did not change what the intent expects.

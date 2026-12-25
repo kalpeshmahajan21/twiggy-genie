@@ -59,6 +59,7 @@ It is always in one state: off, listening, thinking or speaking.
 - **Fast start:** the website asks for the sound of the first sentence and of the rest at the same time, and plays the first
   as soon as it is ready. After 3 seconds without an answer it plays a short saved line, once.
 - **Limits:** 25 seconds for a recording, and for each user 10 minutes of listening and 10,000 letters of speaking a day.
+  For all users together Rs 5 a day, see "Money".
 - **If Sarvam fails:** the browser's own voice and speech recognition take over until voice is started again.
 - **Hindi letters:** speech recognition writes "मसाला डोसा", but our data has only English letters. `hindi_food.py` changes
   the food words before every search.
@@ -75,14 +76,15 @@ The same connection moves the rider on the map every 5 seconds while the food is
 
 ## When a model is not available
 
-`llm.py` tries the models in this order: Gemini 3.5 Flash-Lite, Gemini 3.1 Flash-Lite, Sarvam 105B. `LLM_MODELS` changes the
+`llm.py` tries the models in this order: Sarvam 105B, Gemini 3.5 Flash-Lite, Gemini 3.1 Flash-Lite. `LLM_MODELS` changes the
 list, so `LLM_MODELS=sarvam-105b` runs on Sarvam only.
 
 | What happens | What we do |
 |---|---|
 | No data for 5 seconds | Next model at once, without a retry. Skip this model for 2 minutes, unless it is the only one left |
 | Server busy (500, 503) | Wait 2 seconds and try the first model once more, then the next model |
-| Wrong request or key, no money, no such model (400, 401, 402, 403, 404) | Next model at once. The key is never logged |
+| Wrong request or key, no money, no such model (400, 401, 402, 403, 404) | Next model at once, in the same message. After 401, 402 or 403, skip this model for 10 minutes. The key is never logged |
+| Today's money for Sarvam chat is used up | Do not ask Sarvam. Gemini answers |
 | Limit per minute (429) | Next model at once. Skip this model for as long as the answer says |
 | Limit per day (429) | Next model at once. Skip this model until midnight in California, when Google's day ends |
 | One message takes 12 seconds | Stop asking models, say honestly that it takes too long, and use the simple rules below. The cart stays |
@@ -92,6 +94,20 @@ The chat history is saved in Gemini's format. `sarvam.py` converts messages and 
 skipped models is only in memory, so after a restart each model is asked once again.
 
 `timing.py` logs the time of every step (hearing, each model by name, each tool, speaking), without any text of the user.
+
+## Money
+
+Sarvam costs money, and "Try the demo" makes a new user on every click, so limits for one user are not enough.
+`spending.py` counts rupees for all users together, on each day in India: Rs 5 for voice and Rs 3 for Sarvam chat. Both are
+settings in Render. The price of voice is known before the call, so the limit is exact. The price of a chat call is known only
+after it, so the last calls can go a little over. If a model hangs and never tells its price, we count an estimate.
+
+## How many
+
+A model can forget "10" when the first dish is not possible. So `quantity.py` reads the numbers in the user's own messages and
+remembers them until the dish is in the cart. `right_quantity` in `agent.py` then puts the user's number in every
+`add_to_cart`, whatever the model wrote. Budgets, minutes, ratings and restaurant numbers are removed first. If the number is
+unclear, such as "2 or 3 dosas", nothing is added and the user is asked. An order starts the count again.
 
 ## Suggestions
 
@@ -135,6 +151,8 @@ erDiagram
 | `orders`, `order_items` | Names and prices are copied, so an old order never changes. There is no status column |
 | `chat_messages` | The conversation of each user, including tool calls |
 | `chat_usage` | Messages per user and day in India. The limit is 100 |
+| `spending` | Rupees for Sarvam on each day in India, for all users together |
+| `demo_visitors` | Demo users of one visitor in this hour. Only a hash of the address, deleted after the hour |
 | `voice_usage` | Seconds of listening and letters of speaking per user and day in India |
 | `search_events`, `search_rejections` | The Why Engine. No user and no search words |
 
@@ -169,8 +187,10 @@ erDiagram
   Hinglish. Several people talking at once can confuse it. A reply starts to play after about 3 to 10 seconds,
   because the whole answer is written before the first sentence is spoken.
 - **Without AI:** the simple rules know only dish names, and no wishes like "something light".
-- **Free plans:** the server sleeps when unused. Gemini allows 15 calls a minute and 500 a day for each model, about 90
-  conversations. After that Sarvam answers, which costs money.
+- **Free plans and money:** the server sleeps when unused. Rs 3 of Sarvam chat is about 50 conversations a day. After that
+  Gemini answers, which allows 15 calls a minute and 500 a day for each model. Rs 5 of voice is about 15 spoken answers a day.
+- **Quantity:** the rules know common ways to say a number in English, Hindi and Hinglish, not every one. For other sentences the
+  model decides. The bill always shows the number before the user says yes. Other MCP clients send their own quantity.
 - **One server process:** the rule "one chat message at a time per user" is kept in memory. Two processes would need it
   in the database.
 - **No fees or tax:** the dataset has none, so we show 0 instead of inventing a number.
