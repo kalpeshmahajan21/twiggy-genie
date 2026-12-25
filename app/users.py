@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from psycopg.errors import UniqueViolation
 
-from app import mood, wallet
+from app import mood, sample_history, wallet
 from app.db import transaction
 from app.errors import ServiceError
 from app.models import EvalProfile
@@ -65,21 +65,23 @@ def find_city(conn, name):
     return city
 
 
-def create_user(profile, expires_at, email=None, password=None, address=None, wallet_limit=None, is_eval=False):
+def create_user(profile, expires_at, email=None, password=None, address=None, wallet_limit=None, is_eval=False, regular=False):
     """Create a user with an empty cart and return a token for them."""
     with transaction() as conn:
         city = find_city(conn, profile.city)
         try:
             user = conn.execute(
                 "INSERT INTO users (email, password_hash, diet, allergens, city, address, lat, lng, budget, "
-                "wallet_limit, wallet_balance, is_eval) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                "wallet_limit, wallet_balance, is_eval, has_sample_history) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *",
                 (email, password and hash_password(password), profile.diet, clean_allergens(profile.allergens),
                  city["city"], address or f"{city['city']} city centre", city["lat"], city["lng"], profile.budget,
-                 wallet_limit, wallet_limit or 0, is_eval),
+                 wallet_limit, wallet_limit or 0, is_eval, regular),
             ).fetchone()
         except UniqueViolation:
             raise ServiceError("email_taken", "An account with this email already exists")
         conn.execute("INSERT INTO carts (user_id) VALUES (%s)", (user["id"],))
+        if regular:
+            sample_history.make(conn, user, datetime.now(timezone.utc))
         return new_token(conn, user["id"], expires_at)
 
 
@@ -91,10 +93,12 @@ def signup(form):
     return create_user(form, login_expiry(), form.email.strip().lower(), form.password, form.address)
 
 
-def create_demo_user(address):
-    """A new private user for "Try the demo", so two visitors never share a cart. It starts with demo money."""
+def create_demo_user(address, regular=False):
+    """A new private user for "Try the demo", so two visitors never share a cart. It starts with demo money.
+
+    regular: with 30 days of sample orders, for "Try as a regular customer"."""
     count_demo(address)
-    return create_user(EvalProfile(diet="nonveg", city="Bengaluru"), login_expiry(), wallet_limit=wallet.START_LIMIT)
+    return create_user(EvalProfile(diet="nonveg", city="Bengaluru"), login_expiry(), wallet_limit=wallet.START_LIMIT, regular=regular)
 
 
 def count_demo(address):
@@ -158,7 +162,7 @@ def update_profile(user, changes):
         saved = conn.execute(
             "UPDATE users SET diet = %(diet)s, allergens = %(allergens)s, city = %(city)s, address = %(address)s, "
             "lat = %(lat)s, lng = %(lng)s, budget = %(budget)s, "
-            "comfort_food = %(comfort_food)s, wallet_limit = %(wallet_limit)s, wallet_balance = CASE "
+            "comfort_food = %(comfort_food)s, learning = %(learning)s, wallet_limit = %(wallet_limit)s, wallet_balance = CASE "
             "WHEN %(wallet_limit)s::integer IS NULL OR wallet_limit = %(wallet_limit)s THEN wallet_balance ELSE %(wallet_limit)s END "
             "WHERE id = %(id)s RETURNING *", new).fetchone()
         return wallet.in_profile(saved)

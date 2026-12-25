@@ -71,6 +71,24 @@ def since_last_order(user_id, role):
     return [message_text(row["parts"]) for row in rows]
 
 
+def talk_since_last_order(user_id):
+    """What the user and we wrote since their last order, as (role, text), the oldest first."""
+    with transaction() as conn:
+        rows = conn.execute(
+            "SELECT role, parts FROM chat_messages WHERE user_id = %s AND role <> 'tool' AND created_at > "
+            "COALESCE((SELECT max(placed_at) FROM orders WHERE user_id = %s), '-infinity') ORDER BY id DESC LIMIT 60",
+            (user_id, user_id)).fetchall()
+    return [(row["role"], text) for row in reversed(rows) if (text := message_text(row["parts"]))]
+
+
+def offered_dish(user_id):
+    """The {dish_id, quantity} that our code offered in its last message, or None. See offer_dish in agent.py."""
+    rows = newest_rows(user_id, 3)
+    if [row["role"] for row in rows] != ["tool", "model", "user"]:
+        return None
+    return rows[0]["parts"][0]["functionResponse"]["response"].get("offer")
+
+
 def budget_from_chat(user_id):
     """The newest budget the user typed since their last order, or None."""
     budgets = [stated_budget(text) for text in since_last_order(user_id, "user")]

@@ -8,11 +8,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app import agent, carts, catalog, chat_store, order_updates, orders, speech, suggestions, users, wallet, why_engine
+from app import agent, carts, catalog, chat_store, learned, order_updates, orders, speech, suggestions, users, wallet, why_engine
 from app.db import close_pool
 from app.errors import ServiceError
 from app.mcp_server import create_mcp_app, mcp
-from app.models import (AddToCart, Cart, ChatHistory, ChatMessage, EvalProfile, Insights, Login, Menu, Order, PlaceOrder,
+from app.models import (AddToCart, Cart, ChatHistory, ChatMessage, EvalProfile, Insights, Learned, Login, Menu, Order, PlaceOrder,
                         PlaceResult, Preview, PreviewRequest, Profile, ProfileUpdate, SearchFilters, SearchResult, Signup,
                         SpeakText, Suggestions, Token)
 from app.timing import show_in_logs
@@ -81,10 +81,11 @@ def login(form: Login):
 
 
 @app.post("/api/auth/demo", response_model=Token, status_code=201)
-def demo(request: Request):
+def demo(request: Request, regular: bool = False):
+    """regular: a user with 30 days of made-up sample orders, to see what Genie learns."""
     # Render is behind Cloudflare, which writes the visitor's real address here. X-Forwarded-For can be made up.
     address = request.headers.get("cf-connecting-ip") or request.client.host
-    return {"token": users.create_demo_user(address)}
+    return {"token": users.create_demo_user(address, regular)}
 
 
 @app.get("/api/me", response_model=Profile)
@@ -95,6 +96,16 @@ def get_profile(user: CurrentUser):
 @app.patch("/api/me", response_model=Profile)
 def update_profile(user: CurrentUser, changes: ProfileUpdate):
     return users.update_profile(user, changes)
+
+
+@app.get("/api/me/learned", response_model=Learned)
+def what_genie_learned(user: CurrentUser):
+    return learned.in_profile(user)
+
+
+@app.delete("/api/me/learned/{key}", status_code=204)
+def forget_learned(user: CurrentUser, key: str):
+    learned.forget(user, key)
 
 
 @app.post("/api/wallet/fill", response_model=Profile)

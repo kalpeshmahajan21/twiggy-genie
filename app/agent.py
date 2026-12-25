@@ -12,8 +12,8 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import catalog, chat_store, llm, mood, no_ai, suggestions, wallet
-from app.chat_rules import (WALLET_WORDS, bill_text, deal_line, genie_is_female, is_question, money_back_text, only_about_payment, payment_wish,
+from app import catalog, chat_store, learned, llm, mood, no_ai, suggestions, wallet
+from app.chat_rules import (WALLET_WORDS, bill_text, deal_line, genie_is_female, is_clear_yes, is_question, money_back_text, only_about_payment, payment_wish,
                             placed_text, remove_bill, remove_health_claims, remove_questions)
 from app.errors import ServiceError
 from app.quantity import ASK, Wish
@@ -287,6 +287,7 @@ async def run_tool(turn, name, args, refused=None):
     if name == "add_to_cart" and not refused:
         args, dish_name, refused = await right_quantity(turn, args)
     turn.emit({"type": "tool_start", "name": name, "args": args})
+    choice = await in_thread(learned.choice_now, turn.user) if name == "place_order" else None  # the order empties the cart
     if refused:
         ok, result = False, refused
     else:
@@ -302,6 +303,8 @@ async def run_tool(turn, name, args, refused=None):
         result = await in_thread(say_once, turn, result)
         turn.emit({"type": "preview", "preview": result})
     if ok and name == "place_order":
+        if result["status"] == "placed":
+            await in_thread(learned.save_choice, turn.user, result["order"]["id"], choice)
         result = {**result, "cart": (await turn.mcp.call_tool("view_cart", {})).structured_content}
         turn.emit({"type": "cart", "cart": result["cart"]})
         result["cart"] = {**result["cart"], "wallet": result["wallet"]}  # for the second question above Rs 2,000
@@ -361,7 +364,72 @@ async def place_agreed(turn, bill_id):
         text = bill_text(result["cart"], turn.language, second=True)
     else:
         text = placed_text(result["order"], turn.language, result["wallet_left"])
+        question = await in_thread(learned.question, turn.user, result["order"]["id"], turn.language) if learned.is_on(turn.user) else None
+        if question is None:
+            await finish(turn, text, *saved)
+            await offer_dessert(turn)
+            return True
+        text += f"\n{question}"
     await finish(turn, text, *saved)
+    return True
+
+
+# ---------- What Genie learned ----------
+
+async def offer_dish(turn, text, dish):
+    """Offer one dish. It is saved like a search, with "offer", so a yes adds exactly this dish. A yes here only makes a bill."""
+    call = {"name": "search_restaurants", "args": {"query": dish["name"]}}
+    response = {"offer": {"dish_id": dish["dish_id"], "quantity": dish["quantity"]},
+                "options": [{key: dish[key] for key in ("dish_id", "name", "price", "restaurant", "restaurant_id")}],
+                "note": f"We offered this dish. If the user wants another one from there, call get_menu for {dish['restaurant_id']}"}
+    await finish(turn, text, ("model", [{"functionCall": call}]),
+                 ("tool", [{"functionResponse": {"id": None, "name": call["name"], "response": response}}]))
+
+
+async def offer_dessert(turn):
+    """After a main dish, once a day: the loved dessert place, as a separate order, because a cart holds one restaurant."""
+    dish = await in_thread(suggestions.dessert_after, turn.user)
+    if dish:
+        words = learned.WORDS[turn.language]["dessert"]
+        await offer_dish(turn, "\n" + words.format(place=dish["restaurant"], name=dish["name"], price=dish["price"] * dish["quantity"]), dish)
+
+
+async def answer_learned(turn, message):
+    """The user answered one of our questions about what they love, or asked for their usual place. True if our code answered."""
+    if not learned.is_on(turn.user):
+        return False
+    agreed, refused = is_clear_yes(message), mood.is_no(message)
+    earlier = await in_thread(chat_store.recent_replies, turn.user["id"])
+    if earlier and learned.is_question(earlier[0]) and (agreed or refused):
+        await finish(turn, await in_thread(learned.answer_question, turn.user, agreed, turn.language))
+        await offer_dessert(turn)
+        return True
+    offer = await in_thread(chat_store.offered_dish, turn.user["id"])
+    if offer and refused:
+        await finish(turn, learned.WORDS[turn.language]["fine"])
+        return True
+    if offer and agreed:
+        return await add_offered(turn, offer)
+    if learned.asks_for_usual(message):
+        usual = await in_thread(suggestions.usual_now, turn.user)
+        if usual and usual["learned"] == "place" and usual["can_order"]:
+            words = learned.WORDS[turn.language]["offer"]
+            await offer_dish(turn, words.format(place=usual["restaurant"], name=usual["name"], price=usual["price"], eta=usual["eta_minutes"]), usual)
+            return True
+    return False
+
+
+async def add_offered(turn, offer):
+    """Put the offered dish in the cart and show the bill. False if that is not possible: then the model explains it."""
+    saved = []
+    for name, args in (("add_to_cart", offer), ("preview_order", {})):
+        call = {"name": name, "args": args}
+        ok, result = await run_tool(turn, name, args)
+        saved += [("model", [{"functionCall": call}]), ("tool", [tool_answer(call, ok, result)])]
+        if not ok:
+            await in_thread(chat_store.save, turn.user["id"], *saved)
+            return False
+    await finish(turn, bill_text(result, turn.language), *saved)
     return True
 
 
@@ -406,6 +474,8 @@ async def answer(user, message, token, port, emit, usage, deadline):
                 turn.cart_items = (await mcp.call_tool("view_cart", {})).structured_content["items"]
                 await answer_payment(turn, message)
                 return
+        if await answer_learned(turn, message):  # before the bill, so a yes to "your usual?" can never order
+            return
         if agreed and await place_agreed(turn, agreed):
             return
 

@@ -48,7 +48,9 @@ class ProfileUpdate(BaseModel):
 
     wallet_limit: int | None = Field(default=None, gt=0, le=100_000, description="Rupees of demo money. null turns the demo wallet off")
 
-    @field_validator("diet", "allergens", "city", "address")
+    learning: bool | None = Field(default=None, description="false: Genie learns nothing from orders and uses nothing it learned")
+
+    @field_validator("diet", "allergens", "city", "address", "learning")
     @classmethod
     def not_null(cls, value):
         if value is None:
@@ -73,6 +75,20 @@ class Profile(BaseModel):
     comfort_food: str | None
     wallet_limit: int | None = Field(description="null if the demo wallet is off")
     wallet_balance: int | None = Field(description="Demo money in rupees. No real money")
+    learning: bool
+
+
+class LearnedFact(BaseModel):
+    key: str = Field(description="Send this to delete it")
+    text: str
+    reason: str
+    saved: bool = Field(description="True after the user said yes: it is a usual")
+    is_sample: bool = Field(description="True if it comes only from the made-up sample history")
+
+
+class Learned(BaseModel):
+    on: bool
+    facts: list[LearnedFact]
 
 
 # ---------- Restaurants and dishes ----------
@@ -280,6 +296,7 @@ class Order(BaseModel):
     minutes_left: int
     map: DeliveryMap | None = Field(description="null for a cancelled order")
     payment: Payment | None = Field(description="null for a user without a demo wallet")
+    is_sample: bool = Field(default=False, description="A made-up order from the sample history")
     refunded: int = Field(description="Demo money that went back to the wallet when this order was cancelled")
     wallet_left: int | None = Field(default=None, description="Only in the answer to cancel_order: the demo money after the refund")
 
@@ -316,7 +333,7 @@ class SuggestedDish(BaseModel):
 
 
 class Suggestions(BaseModel):
-    usual: Usual | None = Field(description="The dish this user ordered most, at least twice")
+    usual: Usual | None = Field(description="The usual the user agreed to, or the dish ordered most, at least twice")
     meal: str = Field(description="breakfast, lunch, snacks, dinner or late night, by the clock in India")
     dishes: list[SuggestedDish] = Field(description="Up to 3 dishes for this meal that this user can order now")
 

@@ -182,7 +182,8 @@ def search_restaurants(user, filters):
         hit["matching_dishes"].sort(key=lambda d: (-d["rating"], d["eta_minutes"], d["id"]))
         del hit["matching_dishes"][DISHES_PER_RESTAURANT:]
     found.sort(key=lambda r: (-r["rating"], r["travel_minutes"], r["id"]))
-    why_engine.record(user["city"], bool(found), removed)
+    if not user.get("has_sample_history"):
+        why_engine.record(user["city"], bool(found), removed)
     over_limit = None
     if too_expensive and not found:
         over_limit = {"limit": max_price, "cheapest": min(too_expensive)}

@@ -105,6 +105,22 @@ CREATE INDEX IF NOT EXISTS orders_user ON orders(user_id);
 ALTER TABLE confirmations ADD COLUMN IF NOT EXISTS payment TEXT CHECK (payment IN ('wallet', 'cash'));
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment TEXT CHECK (payment IN ('wallet', 'cash'));
 
+-- How the user chose this order. Only this word, never the message. NULL: we do not know, or we may not learn.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS chosen TEXT CHECK (chosen IN ('dish', 'dish_budget', 'restaurant', 'usual', 'genie'));
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS is_sample BOOLEAN NOT NULL DEFAULT FALSE;  -- made up, for "Try as a regular customer"
+ALTER TABLE users ADD COLUMN IF NOT EXISTS has_sample_history BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS learning BOOLEAN NOT NULL DEFAULT TRUE;
+
+-- What Genie asked about, and the answer. The key is for example "dish:R055:Gulab Jamun". Only "yes" makes it a usual.
+CREATE TABLE IF NOT EXISTS learned (
+    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key        TEXT NOT NULL,
+    status     TEXT NOT NULL CHECK (status IN ('asked', 'yes', 'no', 'deleted')),
+    fact       JSONB,  -- what the user agreed to. Empty after a no or a delete
+    changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, key)
+);
+
 -- Name and price are copied, so an old order never changes when the menu does.
 CREATE TABLE IF NOT EXISTS order_items (
     order_id   TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
