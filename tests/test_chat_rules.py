@@ -1,6 +1,6 @@
 import pytest
 
-from app.chat_rules import bill_text, is_clear_yes, remove_questions, reply_language, stated_budget, asks_for_yes
+from app.chat_rules import bill_text, is_clear_yes, is_question, remove_questions, reply_language, stated_budget, asks_for_yes
 
 
 @pytest.mark.parametrize("text", [
@@ -61,6 +61,15 @@ def test_no_total_budget(text):
 ])
 def test_reply_language(newest_first, language):
     assert reply_language(newest_first) == language
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Are any other restaurants open right now?", True), ("is it spicy", True), ("kitna time lagega", True),
+    ("क्या यह तीखा है", True), ("yes?", True), ("how long will it take", True),
+    ("no", False), ("nahi", False), ("add a coke", False), ("cancel", False), ("yes", False), ("make it two", False), ("", False),
+])
+def test_is_question(text, expected):
+    assert is_question(text) == expected
 
 
 HINDI = "Hindi in Devanagari script"

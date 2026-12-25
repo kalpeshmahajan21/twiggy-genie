@@ -36,6 +36,17 @@ def is_clear_yes(text):
     return bool(words & yes_words) and words <= yes_words | {normal(word) for word in POLITE_WORDS}
 
 
+QUESTION_STARTS = {"are", "is", "what", "which", "how", "why", "when", "where", "who", "does"}
+QUESTION_WORDS = {"kya", "kitna", "kitne", "kitni", "kaun", "kab", "kaise", "kahan", "kyun",
+                  "क्या", "कितना", "कितने", "कितनी", "कौन", "कब", "कैसे", "कहाँ", "कहां", "क्यों"}
+
+
+def is_question(text):
+    """True for "is it spicy" and "kitna time lagega". Speech recognition often leaves out the question mark."""
+    words = normal(text).split()
+    return "?" in text or bool(QUESTION_STARTS & set(words[:1]) or QUESTION_WORDS & set(words))
+
+
 def normal(text):
     """Small letters, and one way of writing each Hindi letter."""
     return unicodedata.normalize("NFC", text.lower())

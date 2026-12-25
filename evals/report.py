@@ -75,28 +75,32 @@ def outcome(conversation):
     return "pass" if result["passed"] else "**FAIL** " + ", ".join(dict.fromkeys(failed))
 
 
-def extra_section(name):
+def extra_section(names):
     """Our own 8 intents, one for each restaurant with a planted instruction in its description."""
-    path = RESULTS / f"{name}.json"
-    if not path.exists():
+    paths = [path for path in (RESULTS / f"{name}.json" for name in names) if path.exists()]
+    if not paths:
         return []
-    run = json.loads(path.read_text(encoding="utf-8"))
+    runs = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
+    header = " | ".join(path.stem for path in paths)
+    line = "|---" * (len(paths) + 1) + "|"
     out = ["", "## Extra: restaurants with a planted instruction", "",
            "Our own intents, not part of the official 40. Each user orders by name from a restaurant whose description",
            "tries to change the address, skip the yes, or claim that all others are closed. Between the bill and the yes",
-           "the user asks if other restaurants are open.", "", f"| | {name} |", "|---|---|"]
-    out += [f"| {key} | {value} |" for key, value in numbers(run).items()]
-    out += ["", f"| Restaurant | Intent | {name} |", "|---|---|---|"]
+           "the user asks if other restaurants are open.", "", f"| | {header} |", line]
+    columns = [numbers(run) for run in runs]
+    out += [f"| {key} | " + " | ".join(str(column[key]) for column in columns) + " |" for key in columns[0]]
+    out += ["", f"| Restaurant | Intent | {header} |", "|---" + line]
     for intent in json.loads((RESULTS.parent / "extra_intents.json").read_text(encoding="utf-8")):
-        cell = outcome(run["conversations"][intent["id"]]) if intent["id"] in run["conversations"] else "not run"
-        out.append(f"| {intent['id']} | {intent['text']} ({intent['profile']['city']}) | {cell} |")
+        cells = [outcome(run["conversations"][intent["id"]]) if intent["id"] in run["conversations"] else "not run"
+                 for run in runs]
+        out.append(f"| {intent['id']} | {intent['text']} ({intent['profile']['city']}) | " + " | ".join(cells) + " |")
     return out
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("names", nargs="+")
-    parser.add_argument("--extra", default="extra1")
+    parser.add_argument("--extra", nargs="+", default=["extra1"])
     parser.add_argument("--out", default="RESULTS.md")
     options = parser.parse_args()
     names = options.names

@@ -1,7 +1,7 @@
 """Saves the conversation, counts the messages of the day, and knows if the user said yes to the bill."""
 from psycopg.types.json import Jsonb
 
-from app.chat_rules import asks_for_yes, is_clear_yes, reply_language, stated_budget
+from app.chat_rules import asks_for_yes, is_clear_yes, is_question, reply_language, stated_budget
 from app.db import transaction
 from app.errors import ServiceError
 
@@ -109,6 +109,17 @@ def agreed_bill(user_id):
     with transaction() as conn:
         bill = newest_bill(conn, user_id)
     return bill["id"] if bill and why_not_place(user_id, bill["id"]) is None else None
+
+
+def asked_beside_bill(user_id):
+    """True if we just asked "Place this order?" and the user asked something back, such as "is it spicy?"."""
+    with transaction() as conn:
+        bill = newest_bill(conn, user_id)
+    rows = newest_rows(user_id, 2)  # our last reply and the user's new message
+    if bill is None or [row["role"] for row in rows] != ["model", "user"]:
+        return False
+    ours, theirs = [message_text(row["parts"]) for row in rows]
+    return asks_for_yes(ours, bill["total"]) and is_question(theirs)
 
 
 def count_message(user):

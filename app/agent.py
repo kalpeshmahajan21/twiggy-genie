@@ -75,7 +75,7 @@ BILL AND YES
   You only write one or two short sentences before it: why you chose this dish, and up to 2 other options.
   Never ask a question there, and never repeat the bill.
 - If there is a budget_warning, name a cheaper option. A budget is for the whole order, not one dish.
-- If the user asks something else after a bill, answer it, then call preview_order again.
+- If the user asks something else after a bill, answer it in one or two sentences. Our app shows the bill again.
 - Call place_order only when the newest message is a clear yes to the newest bill. "Yes, but ..." is a change.
 - needs_second_confirmation means nothing is ordered yet. Our app asks the user once more, so stop.
 
@@ -267,6 +267,7 @@ async def answer(user, message, token, port, emit, usage):
     budget = await in_thread(chat_store.budget_from_chat, user["id"])
     language = await in_thread(chat_store.language_of_chat, user["id"])
     agreed = await in_thread(chat_store.agreed_bill, user["id"])
+    side_question = await in_thread(chat_store.asked_beside_bill, user["id"])
 
     async with connect(port, token) as mcp:
         tools = await list_tools(mcp)
@@ -288,7 +289,7 @@ async def answer(user, message, token, port, emit, usage):
             parts = []
             try:
                 async for kind, value in llm.stream(system, history, tools, allow_tools=may_call_tools):
-                    if kind == "text" and not bill:
+                    if kind == "text" and not bill and not side_question:  # else we send the text at the end
                         emit({"type": "text", "text": value})
                     elif kind == "usage":
                         usage.append(value)
@@ -302,11 +303,17 @@ async def answer(user, message, token, port, emit, usage):
             calls = [part["functionCall"] for part in parts if "functionCall" in part]
             if not calls or not may_call_tools:
                 text = chat_store.message_text(parts)
+                if side_question and not bill and not cart_changed:
+                    # The model only answered. Show the bill again, so the user can still say yes to it.
+                    ok, result = await run_tool(turn, "preview_order", {})
+                    bill = bill_text(result, language) if ok else ""
                 if bill:
                     text = remove_bill(text, bill)
                     await finish(turn, f"{remove_questions(text)}\n\n{bill}".strip())
                 elif not text:
                     await finish(turn, "Sorry, I got a bit lost. Could you say that again?")
+                elif side_question:
+                    await finish(turn, text)
                 else:
                     await in_thread(chat_store.save, user["id"], ("model", [{"text": text}]))  # it was sent while it came
                 return

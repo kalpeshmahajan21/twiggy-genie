@@ -336,17 +336,62 @@ def test_yes_to_two_dosas_over_budget_is_exactly_clear(chat, script):
     assert order["total"] == 686 and [(i["dish_id"], i["quantity"]) for i in order["items"]] == [(DISH, 2)]
 
 
-def test_a_yes_after_another_message_needs_a_new_bill(chat, script):
-    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Good one.", "It is medium spicy. Want it?",
-           place_newest, [call("preview_order")], "Here it is.", place_newest, "Ordered!")
+def test_a_side_question_brings_the_bill_back(chat, script):
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Good one.", "It is medium spicy. Want it?")
     user, say = chat()
-    say("order a dosa")
-    say("is it spicy?")
-    events = say("yes")  # a yes to "Want it?", not to the bill
-    assert tool_ends(events) == [("place_order", False), ("preview_order", True)]
-    assert count_orders(user) == 0 and reply(events).endswith("Place this order for Rs 343? (yes/no)")
+    old = of_type(say("order a dosa"), "preview")[0]["preview"]["confirmation_id"]
+    events = say("is it spicy?")  # the model only answers. Our code shows the bill again
+    assert tool_ends(events) == [("preview_order", True)]
+    assert of_type(events, "preview")[0]["preview"]["confirmation_id"] != old
+    text = reply(events)
+    assert text.startswith("It is medium spicy.") and text.endswith("Place this order for Rs 343? (yes/no)")
+    assert text.count("?") == 1  # "Want it?" is gone, so a yes can only answer our question
+    assert user.get("/api/chat").json()["messages"][-1]["text"] == text
     say("yes")
     assert count_orders(user) == 1
+
+
+def test_the_bill_is_shown_once_if_the_model_shows_it_too(chat, script):
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Good one.", [call("preview_order")], "It is medium spicy.")
+    _, say = chat()
+    say("order a dosa")
+    events = say("is it spicy?")
+    assert tool_ends(events) == [("preview_order", True)] and reply(events).count("Place this order") == 1
+
+
+@pytest.mark.parametrize("answer", ["no", "nahi", "leave it"])
+def test_a_no_does_not_bring_the_bill_back(chat, script, answer):
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Good one.", "Okay, no order.")
+    _, say = chat()
+    say("order a dosa")
+    events = say(answer)
+    assert tool_ends(events) == [] and reply(events) == "Okay, no order."
+
+
+def test_a_question_without_an_open_bill_gets_only_an_answer(chat, script):
+    script("Yes, many are open.", [call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Good one.", "On its way.")
+    _, say = chat()
+    assert reply(say("is anything open?")) == "Yes, many are open."
+    say("order a dosa")
+    say("yes")
+    assert reply(say("how long will it take?")) == "On its way."  # this bill is already ordered
+
+
+def test_a_changed_cart_after_a_question_does_not_get_the_old_question(chat, script):
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Good one.",
+           [call("add_to_cart", dish_id=DISH)], "Added one more.")
+    _, say = chat()
+    say("order a dosa")
+    assert reply(say("can you add one more?")) == "Added one more."
+
+
+def test_the_answer_is_still_given_when_the_bill_is_not_possible_any_more(chat, script):
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Good one.", "It is medium spicy.")
+    user, say = chat()
+    say("order a dosa")
+    user.patch("/api/me", {"allergens": ["sesame"]})  # now this dish is blocked
+    events = say("is it spicy?")
+    assert tool_ends(events) == [("preview_order", False)] and reply(events) == "It is medium spicy."
 
 
 def test_a_bill_never_shown_in_the_chat_cannot_be_agreed_to(chat, script):
