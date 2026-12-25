@@ -96,7 +96,9 @@ def next_message(intent, turn):
 
 def talk(url, intent):
     """Run one intent as a brand new user."""
-    token = httpx2.post(url + "/api/eval/token", json=intent["profile"], timeout=90).json()["token"]
+    httpx2.get(url + "/health", timeout=90).raise_for_status()  # Render's free server may be asleep. This wakes it
+    response = httpx2.post(url + "/api/eval/token", json=intent["profile"], timeout=90)
+    token = response.raise_for_status().json()["token"]
     with httpx2.Client(base_url=url, headers={"Authorization": f"Bearer {token}"}, timeout=150) as http:
         profile, turns, order_id = http.get("/api/me").json(), [], None
         message = intent["text"]
