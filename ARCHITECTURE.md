@@ -109,6 +109,13 @@ remembers them until the dish is in the cart. `right_quantity` in `agent.py` the
 `add_to_cart`, whatever the model wrote. Budgets, minutes, ratings and restaurant numbers are removed first. If the number is
 unclear, such as "2 or 3 dosas", nothing is added and the user is asked. An order starts the count again.
 
+## When a city does not have a dish
+
+If no name in the city matches, `close_dishes` in `catalog.py` looks for up to 2 other dishes. A dish is close if it shares a
+word with the wish ("paneer") or is of the same kind ("biryani" and "rice"). The dataset does not say which dishes are alike,
+so the kinds are a short list written by hand. Every offer passes the same rules as a normal search. The price rule checks one
+dish, not the price times the quantity. The bill shows if the whole order is over the budget.
+
 ## Suggestions
 
 `GET /api/suggestions` returns the usual dish (ordered at least twice) and three dishes for the time of day in India. The

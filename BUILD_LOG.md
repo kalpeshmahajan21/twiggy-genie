@@ -219,3 +219,10 @@
 - Money: the voice limits were for each user, but "Try the demo" makes new users without end. Now all users together have Rs 5 of voice and Rs 3 of Sarvam chat a day, and one visitor can make 10 demo users an hour. After the eval run our counter showed Rs 2.82, the same as the report.
 - I decided: Sarvam first, because it was faster than Gemini in our tests. If it fails or has no credit, Gemini answers the same message.
 - Eval run 3 on Sarvam: 38 of 40, and 8 of 8 extra. "10 paneer biryanis" now gets 10, but of a cheaper dish for Rs 1,840, so the second yes above Rs 2,000 never came. We did not change what the intent expects.
+
+**Close dishes, and an order by another assistant (26 Dec)**
+
+- Before: for biryani in Pune the model searched again and chose something by itself. Now our code offers up to 2 close dishes that pass every check.
+- What broke: in the first try with Sarvam, an English message got a Hinglish answer, and "right now" sounded as if biryani could come back. The tool's note now asks for the reply language and says "not at all".
+- Proof for MCP: a separate Claude Code searched, filled the cart, showed the bill, waited for my yes, ordered and tracked on the live server.
+- Seen there: it searched two more times although the close dishes were already in the first result. The order was still right.

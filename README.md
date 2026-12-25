@@ -73,6 +73,38 @@ npx @modelcontextprotocol/inspector@2.20.0 --cli https://cravegenie-api.onrender
 The 8 tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`,
 `track_order`, `cancel_order`. `place_order` needs the confirmation id that `preview_order` returns.
 
+## Connect your AI assistant
+
+Any assistant that supports MCP over HTTP with a bearer token can order here. With Claude Code:
+
+1. Get a test token (see above). It is like a password for this test user, so do not save it in a repo.
+2. Connect. By default Claude Code saves this in your own settings, not in the project:
+
+   ```bash
+   claude mcp add --transport http cravegenie https://cravegenie-api.onrender.com/mcp \
+     --header "Authorization: Bearer YOUR_TOKEN"
+   ```
+
+3. Check it with `claude mcp list`. It should say "Connected".
+4. Start `claude` and write: "Order 2 biryanis for me. Show me the final bill and wait for my yes."
+5. When you are done: `claude mcp remove cravegenie`.
+
+**Real result, 26 Dec 2026.** Claude Code 2.1.312 with Claude Sonnet ordered through the live server. The test user was
+vegetarian, with a peanut allergy, in Pune, with a budget of Rs 500.
+
+| Step | What happened |
+|---|---|
+| Request | "Order 2 biryanis for me", or the closest dish if that is not possible |
+| `search_restaurants` | No restaurant in Pune has biryani. The server offered two close dishes |
+| `add_to_cart` | 2 x Jeera Rice from Spice Express 89 |
+| `preview_order` | Rs 682, about 29 minutes. The assistant said that this is Rs 182 over the budget |
+| The yes | I read the bill and said yes. Until then I had blocked `place_order` in the assistant |
+| `place_order` | Order `ORD-305EFF86CA9A` placed |
+| `track_order` | PLACED, 29 minutes left |
+
+No money moved and no food was sent. We tested only Claude Code. Our server cannot see what a user types in another
+assistant, so there the assistant itself must wait for the yes.
+
 ## Feature status
 
 | Feature | Status |
@@ -82,7 +114,8 @@ The 8 tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `prev
 | 100 chat messages a day for each user | Works |
 | Search with filters, menus, carts, delivery time | Works |
 | Orders with a calculated status: PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY, DELIVERED | Works |
-| MCP server with 8 typed tools and one token per user | Works |
+| MCP server with 8 typed tools and one token per user | Works. Claude Code placed a complete test order through it |
+| A dish that the city does not have | Works: says so, and offers up to 2 close dishes that pass the diet, allergy and price checks |
 | Chat agent with streaming, visible steps and a live cart | Works |
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
 | Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 38 of 40 on Sarvam only |
