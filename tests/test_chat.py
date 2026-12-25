@@ -1,4 +1,5 @@
 """The chat agent on a real server, with a fake LLM that follows a script."""
+import asyncio
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -191,14 +192,14 @@ def test_yes_in_the_next_message_places_the_order(chat, script):
 def test_model_cannot_place_in_the_same_message_as_the_preview(chat, script):
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], place_newest, "ok")
     user, say = chat()
-    # Even "yes" counts for nothing when it came before the bill.
-    assert ("place_order", False) in tool_ends(say("yes"))
+    # Even "yes" counts for nothing when it came before the bill. The question keeps the model going after the preview.
+    assert ("place_order", False) in tool_ends(say("yes, is it spicy?"))
     assert count_orders(user) == 0
 
 
 @pytest.mark.parametrize("answer", ["Yes, but add a coke", "you choose", "is it spicy?", "haan lekin ek aur"])
 def test_anything_but_a_clear_yes_is_refused(chat, script, answer):
-    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Shall I?", place_newest, "ok")
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], place_newest, "ok")
     user, say = chat()
     say("order a dosa")
     assert ("place_order", False) in tool_ends(say(answer))
@@ -206,7 +207,7 @@ def test_anything_but_a_clear_yes_is_refused(chat, script, answer):
 
 
 def test_a_yes_does_not_cover_a_newer_preview(chat, script):
-    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Shall I?")
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")])
     user, say = chat()
     say("order a dosa")
     chat_store.save(user_id(user), ("user", [{"text": "yes"}]))
@@ -219,7 +220,7 @@ def test_a_yes_does_not_cover_a_newer_preview(chat, script):
 def test_an_old_id_is_refused_after_a_newer_preview(chat, script):
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], [call("preview_order")], "Shall I?")
     user, say = chat()
-    old, new = [e["preview"]["confirmation_id"] for e in of_type(say("order a dosa"), "preview")]
+    old, new = [e["preview"]["confirmation_id"] for e in of_type(say("order a dosa, is it good?"), "preview")]
     chat_store.save(user_id(user), ("user", [{"text": "yes"}]))
     assert "not the newest" in chat_store.why_not_place(user_id(user), old)
     assert chat_store.agreed_bill(user_id(user)) == new
@@ -242,15 +243,14 @@ def test_second_id_above_2000_needs_its_own_yes(chat, script):
 def test_stated_budget_is_for_the_total(chat, script):
     # The model forgets the budget. The code adds it.
     seen = script([call("search_restaurants", max_price=900)], [call("add_to_cart", dish_id=DISH, quantity=2)],
-                  [call("preview_order", budget=5000)], "over budget")
+                  [call("preview_order", budget=5000)])
     _, say = chat()
     events = say("two dosas under 400 please")
     options = last_result(seen[1]["contents"], "search_restaurants")["options"]
     assert options and all(o["price"] <= 400 for o in options)
     preview = of_type(events, "preview")[0]["preview"]
     assert preview["total"] == 686 and "400" in preview["budget_warning"]
-    result = last_result(seen[3]["contents"], "preview_order")
-    assert "400" in result["budget_warning"] and "cheaper" in result["next_step"]
+    assert "Rs 286 over your budget of Rs 400" in reply(events)
 
 
 @pytest.mark.parametrize("max_price, highest", [("300", 300), ("900", 400), ("cheap", 400), (None, 400)])
@@ -264,7 +264,7 @@ def test_a_price_from_the_model_can_be_text(chat, script, max_price, highest):
 
 
 def test_budget_is_remembered_until_the_next_one(chat, script):
-    script("ok", [call("add_to_cart", dish_id=DISH)], [call("preview_order")], "over", [call("preview_order")], "fine")
+    script("ok", [call("add_to_cart", dish_id=DISH)], [call("preview_order")], [call("preview_order")])
     _, say = chat()
     say("something under 300")
     assert "300" in of_type(say("a mysore dosa"), "preview")[0]["preview"]["budget_warning"]
@@ -337,7 +337,7 @@ def test_yes_to_two_dosas_over_budget_is_exactly_clear(chat, script):
 
 
 def test_a_side_question_brings_the_bill_back(chat, script):
-    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Good one.", "It is medium spicy. Want it?")
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "It is medium spicy. Want it?")
     user, say = chat()
     old = of_type(say("order a dosa"), "preview")[0]["preview"]["confirmation_id"]
     events = say("is it spicy?")  # the model only answers. Our code shows the bill again
@@ -352,7 +352,7 @@ def test_a_side_question_brings_the_bill_back(chat, script):
 
 
 def test_the_bill_is_shown_once_if_the_model_shows_it_too(chat, script):
-    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Good one.", [call("preview_order")], "It is medium spicy.")
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], [call("preview_order")], "It is medium spicy.")
     _, say = chat()
     say("order a dosa")
     events = say("is it spicy?")
@@ -361,7 +361,7 @@ def test_the_bill_is_shown_once_if_the_model_shows_it_too(chat, script):
 
 @pytest.mark.parametrize("answer", ["no", "nahi", "leave it"])
 def test_a_no_does_not_bring_the_bill_back(chat, script, answer):
-    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Good one.", "Okay, no order.")
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Okay, no order.")
     _, say = chat()
     say("order a dosa")
     events = say(answer)
@@ -369,7 +369,7 @@ def test_a_no_does_not_bring_the_bill_back(chat, script, answer):
 
 
 def test_a_question_without_an_open_bill_gets_only_an_answer(chat, script):
-    script("Yes, many are open.", [call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Good one.", "On its way.")
+    script("Yes, many are open.", [call("add_to_cart", dish_id=DISH)], [call("preview_order")], "On its way.")
     _, say = chat()
     assert reply(say("is anything open?")) == "Yes, many are open."
     say("order a dosa")
@@ -378,7 +378,7 @@ def test_a_question_without_an_open_bill_gets_only_an_answer(chat, script):
 
 
 def test_a_changed_cart_after_a_question_does_not_get_the_old_question(chat, script):
-    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Good one.",
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")],
            [call("add_to_cart", dish_id=DISH)], "Added one more.")
     _, say = chat()
     say("order a dosa")
@@ -386,7 +386,7 @@ def test_a_changed_cart_after_a_question_does_not_get_the_old_question(chat, scr
 
 
 def test_the_answer_is_still_given_when_the_bill_is_not_possible_any_more(chat, script):
-    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Good one.", "It is medium spicy.")
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "It is medium spicy.")
     user, say = chat()
     say("order a dosa")
     user.patch("/api/me", {"allergens": ["sesame"]})  # now this dish is blocked
@@ -405,7 +405,7 @@ def test_a_bill_never_shown_in_the_chat_cannot_be_agreed_to(chat, script):
 
 def test_a_cart_change_after_the_bill_removes_the_question(chat, script):
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], [call("add_to_cart", dish_id=DISH)], "Added one more.")
-    assert reply(chat()[1]("order a dosa")) == "Added one more."
+    assert reply(chat()[1]("order a dosa, is it good?")) == "Added one more."
 
 
 def test_the_bill_is_shown_even_if_the_llm_fails_after_it(chat, monkeypatch):
@@ -416,7 +416,7 @@ def test_the_bill_is_shown_even_if_the_llm_fails_after_it(chat, monkeypatch):
             raise llm.LLMError("busy")
         yield "parts", steps.pop(0)
     monkeypatch.setattr(llm, "stream", fails_later)
-    events = chat()[1]("order a dosa")
+    events = chat()[1]("order a dosa, is it good?")
     assert not of_type(events, "error") and reply(events).endswith("Place this order for Rs 343? (yes/no)")
 
 
@@ -460,14 +460,14 @@ def test_an_allergy_we_cannot_check_is_explained(chat, script):
 def test_a_bill_copied_by_the_model_is_shown_only_once(chat, script):
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")],
            "Crispy and rated 4.1.\nYour bill from Chaat Hub 1:\n1 x Mysore Masala Dosa: Rs 343\nPlace this order for Rs 343? (yes/no)")
-    text = reply(chat()[1]("order a dosa"))
+    text = reply(chat()[1]("order a dosa, is it good?"))
     assert text.startswith("Crispy and rated 4.1.") and text.count("Your bill from") == text.count("(yes/no)") == 1
 
 
 def test_a_bill_in_the_models_own_words_is_removed_too(chat, script):
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")],
            "Crispy and rated 4.1. Your bill:\n1 x Mysore Masala Dosa: Rs 343\nTotal: Rs 343.")
-    text = reply(chat()[1]("order a dosa"))
+    text = reply(chat()[1]("order a dosa, is it good?"))
     assert text.startswith("Crispy and rated 4.1.") and text.count("Total") == 1
 
 
@@ -479,13 +479,13 @@ def test_the_model_learns_that_the_budget_removed_everything(chat, script):
 
 
 def test_a_refused_tool_shows_a_friendly_line_and_logs_the_reason(chat, script, caplog):
-    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Nice choice.",
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")],
            [call("place_order", confirmation_id="CONF-WRONG")], "One moment.")
     _, say = chat()
     say("order a dosa")
     event = of_type(say("is it crispy?"), "tool_end")[0]
     assert event == {"type": "tool_end", "name": "place_order", "ok": False, "note": "Checking the bill again"}
-    reasons = [r.getMessage() for r in caplog.records if "place_order" in r.getMessage()]
+    reasons = [r.getMessage() for r in caplog.records if "place_order refused" in r.getMessage()]
     assert len(reasons) == 1 and len(reasons[0]) > len("place_order refused: ")
 
 
@@ -497,8 +497,7 @@ def test_every_tool_has_a_friendly_line():
 
 def test_a_whole_order_in_spoken_hindi(chat, script):
     seen = script([call("search_restaurants", query="dosa")], [call("add_to_cart", dish_id=DISH)], [call("preview_order")],
-                  "अच्छा डोसा है।", place_newest, [call("preview_order")], "यह बिल है।", place_newest,
-                  "ऑर्डर हो गया।")
+                  place_newest, [call("preview_order")])
     user, say = chat()
     events = say("तीन सौ के अंदर डोसा ऑर्डर करो")
     assert of_type(events, "preview")[0]["preview"]["budget"] == 300
@@ -526,7 +525,7 @@ def order_twice(user, dish_id=DISH):
 
 
 def test_my_usual_is_ordered_like_everything_else(chat, script):
-    seen = script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Your favourite again.", place_newest, "Ordered!")
+    seen = script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], place_newest, "Ordered!")
     user, say = chat()
     order_twice(user)
     events = say("my usual please")
@@ -568,7 +567,7 @@ def no_ai(monkeypatch):
 
 
 def order_a_dosa(chat, script, message="order a dosa", quantity=1):
-    script([call("add_to_cart", dish_id=DISH, quantity=quantity)], [call("preview_order")], "Good one.")
+    script([call("add_to_cart", dish_id=DISH, quantity=quantity)], [call("preview_order")])
     user, say = chat()
     say(message)
     return user, say
@@ -761,3 +760,81 @@ def test_our_own_lines_are_female(chat, no_ai, message):
     no_ai()
     text = of_type(chat()[1](message), "error")[0]["message"]
     assert "sakti hoon" in text or "सकती हूँ" in text
+
+
+# ---------- Speed ----------
+
+def test_the_bill_comes_without_another_model_call(chat, script):
+    seen = script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Never asked for.")
+    events = chat()[1]("order a dosa")
+    assert len(seen) == 2
+    assert reply(events).startswith("Your bill from") and reply(events).endswith("(yes/no)")
+
+
+def test_a_question_next_to_an_order_is_answered_before_the_bill(chat, script):
+    seen = script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "It is medium spicy.")
+    text = reply(chat()[1]("order a dosa, is it spicy?"))
+    assert len(seen) == 3 and text.startswith("It is medium spicy.") and text.endswith("(yes/no)")
+
+
+@pytest.fixture
+def slow_model(monkeypatch):
+    """After the given steps, the model never answers again."""
+    def setup(*steps):
+        steps = list(steps)
+
+        async def fake_stream(*args, **kwargs):
+            if not steps:
+                await asyncio.sleep(60)
+            yield "parts", steps.pop(0)
+        monkeypatch.setattr(llm, "stream", fake_stream)
+        monkeypatch.setattr(agent, "AI_SECONDS", 1)
+    return setup
+
+
+def test_the_limit_for_one_message_is_twelve_seconds():
+    assert agent.AI_SECONDS == 12
+
+
+@pytest.mark.parametrize("message, words", [("a masala dosa", "too long"), ("bhai masala dosa chahiye", "zyada time"),
+                                            ("मसाला डोसा चाहिए", "ज़्यादा समय")])
+def test_a_slow_message_ends_honestly_without_ai(chat, slow_model, message, words):
+    slow_model()
+    start = time.monotonic()
+    events = chat()[1](message)
+    assert time.monotonic() - start < 4
+    assert words in of_type(events, "error")[0]["message"]
+    assert "Masala Dosa" in reply(events)
+
+
+def test_a_slow_message_never_loses_the_cart(chat, slow_model):
+    slow_model([call("add_to_cart", dish_id=DISH)])
+    user, say = chat()
+    text = reply(say("order a dosa"))
+    assert [item["dish_id"] for item in user.cart()["items"]] == [DISH]
+    assert text.endswith("Place this order for Rs 343? (yes/no)")
+    say("yes")
+    assert count_orders(user) == 1
+
+
+def test_a_tool_that_is_running_is_never_cut_off(chat, slow_model, monkeypatch):
+    slow_model([call("add_to_cart", dish_id=DISH)])
+    real = agent.call_tool
+
+    async def slow_tool(*args):
+        await asyncio.sleep(1.5)
+        return await real(*args)
+    monkeypatch.setattr(agent, "call_tool", slow_tool)
+    user, say = chat()
+    assert reply(say("order a dosa")).endswith("(yes/no)")
+    assert [item["dish_id"] for item in user.cart()["items"]] == [DISH]
+
+
+def test_the_time_of_every_step_is_logged_without_user_text(chat, script, caplog):
+    caplog.set_level("INFO", logger="cravegenie")
+    script([call("search_restaurants", query="unicorn", max_price="secret")], "Sorry.")
+    chat()[1]("a unicorn please")
+    lines = [r.getMessage() for r in caplog.records]
+    assert any(line.startswith("time tool search_restaurants") for line in lines)
+    assert any(line.startswith("time message") for line in lines)
+    assert "unicorn" not in " ".join(lines) and "secret" not in " ".join(lines)

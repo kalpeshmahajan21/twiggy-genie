@@ -15,8 +15,10 @@ from app.mcp_server import create_mcp_app, mcp
 from app.models import (AddToCart, Cart, ChatHistory, ChatMessage, EvalProfile, Insights, Login, Menu, Order, PlaceOrder,
                         PlaceResult, Preview, PreviewRequest, Profile, ProfileUpdate, SearchFilters, SearchResult, Signup,
                         SpeakText, Suggestions, Token)
+from app.timing import show_in_logs
 
 
+show_in_logs()
 mcp_app = create_mcp_app()
 
 

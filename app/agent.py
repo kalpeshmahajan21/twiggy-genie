@@ -13,9 +13,10 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from app import chat_store, llm, no_ai, suggestions
-from app.chat_rules import bill_text, genie_is_female, placed_text, remove_bill, remove_questions
+from app.chat_rules import bill_text, genie_is_female, is_question, placed_text, remove_bill, remove_questions
 from app.errors import ServiceError
 from app.safety import KNOWN_ALLERGENS
+from app.timing import timed
 
 MAX_TOOL_CALLS = 8
 # What the user sees when a tool is refused. The real reason goes to the model and to the logs.
@@ -31,7 +32,8 @@ REFUSED_LINES = {
 }
 MAX_SEARCHES = 4  # after this the model must explain what it found, not search for ever
 TOOL_TIMEOUT_SECONDS = 30
-MESSAGE_TIMEOUT_SECONDS = 120
+AI_SECONDS = 12  # for one message. After that we answer without the AI
+MESSAGE_TIMEOUT_SECONDS = 60  # only if something else hangs
 
 log = logging.getLogger("cravegenie")
 in_thread = anyio.to_thread.run_sync  # database calls block, so they run in a thread
@@ -72,10 +74,9 @@ EDITS
   restaurant, use replace_cart, which always empties the whole cart first. After any edit, call preview_order again.
 
 BILL AND YES
-- After preview_order our app adds the bill, the total, any budget problem and the question "Place this order?".
-  You only write one or two short sentences before it: why you chose this dish, and up to 2 other options.
-  Never ask a question there, and never repeat the bill.
-- If there is a budget_warning, name a cheaper option. A budget is for the whole order, not one dish.
+- After preview_order our app shows the bill, any budget problem and the question "Place this order?" by itself.
+  Never write a bill or that question. Only if the user also asked something, answer it in one or two sentences.
+- A budget is for the whole order, not one dish.
 - If the user asks something else after a bill, answer it in one or two sentences. Our app shows the bill again.
 - Call place_order only when the newest message is a clear yes to the newest bill. "Yes, but ..." is a change.
 - needs_second_confirmation means nothing is ordered yet. Our app asks the user once more, so stop.
@@ -144,10 +145,9 @@ def shorten(tool, result):
     if tool in ("add_to_cart", "view_cart"):
         return short_cart(result)
     if tool == "preview_order":
-        over = result["budget_warning"]
-        next_step = "Name a cheaper option" if over else "Say why you chose this"
-        return {**short_cart(result), "budget_warning": over, "confirmation_id": result["confirmation_id"],
-                "next_step": next_step + " in one sentence without a question, and stop. Our app shows the bill"}
+        return {**short_cart(result), "budget_warning": result["budget_warning"],
+                "confirmation_id": result["confirmation_id"],
+                "next_step": "Only answer what the user asked, in one or two sentences, and stop. Our app shows the bill"}
     if tool == "place_order":
         return {"status": result["status"], "message": result["message"], "confirmation_id": result["confirmation_id"],
                 "eta": result["order"] and result["order"]["eta_minutes"]}
@@ -218,9 +218,10 @@ async def run_tool(turn, name, args, refused=None):
     if refused:
         ok, result = False, refused
     else:
-        ok, result = await call_tool(turn.mcp, turn.user, turn.budget, turn.tool_names, name, args)
+        with timed(f"tool {name}" if name in turn.tool_names else "tool unknown"):
+            ok, result = await call_tool(turn.mcp, turn.user, turn.budget, turn.tool_names, name, args)
     if not ok:
-        log.warning("%s refused: %s", name, result)
+        log.warning("%s refused: %s", name, result.split("\n")[0])  # the next lines can repeat the user's words
     turn.emit({"type": "tool_end", "name": name, "ok": ok, "note": "" if ok else REFUSED_LINES.get(name, "Trying another way")})
     if ok and name == "add_to_cart":
         turn.emit({"type": "cart", "cart": result})
@@ -273,15 +274,17 @@ async def place_agreed(turn, bill_id):
     return True
 
 
-async def answer(user, message, token, port, emit, usage):
+async def answer(user, message, token, port, emit, usage, deadline):
     """Talk to the model and run its tool calls until it has a final reply.
 
     emit(event) sends an event to the user. usage is a list that collects the tokens of every LLM call.
+    deadline is when we stop waiting for the model. A tool that is running is never cut off, so the cart stays right.
     """
     budget = await in_thread(chat_store.budget_from_chat, user["id"])
     language = await in_thread(chat_store.language_of_chat, user["id"])
     agreed = await in_thread(chat_store.agreed_bill, user["id"])
     side_question = await in_thread(chat_store.asked_beside_bill, user["id"])
+    asks_something = side_question or is_question(message)
 
     async with connect(port, token) as mcp:
         tools = await list_tools(mcp)
@@ -302,19 +305,21 @@ async def answer(user, message, token, port, emit, usage):
             may_call_tools = calls_made < MAX_TOOL_CALLS
             parts, waiting = [], ""  # waiting: the start of a sentence that is not complete yet
             try:
-                async for kind, value in llm.stream(system, history, tools, allow_tools=may_call_tools):
-                    if kind == "text" and not bill and not side_question:  # else we send the text at the end
-                        ready, waiting = complete_sentences(waiting + value)
-                        send_text(emit, ready)
-                    elif kind == "usage":
-                        usage.append(value)
-                    elif kind == "parts":
-                        send_text(emit, waiting)
-                        parts = value
-            except llm.LLMError as error:
-                log.warning("LLM failed: %s", error)
+                async with asyncio.timeout_at(deadline):
+                    async for kind, value in llm.stream(system, history, tools, allow_tools=may_call_tools):
+                        if kind == "text" and not bill and not side_question:  # else we send the text at the end
+                            ready, waiting = complete_sentences(waiting + value)
+                            send_text(emit, ready)
+                        elif kind == "usage":
+                            usage.append(value)
+                        elif kind == "parts":
+                            send_text(emit, waiting)
+                            parts = value
+            except (llm.LLMError, TimeoutError) as error:
+                too_slow = isinstance(error, TimeoutError)
+                log.warning("LLM failed: %s", "no answer in time" if too_slow else error)
                 if not bill:  # a bill can be shown without the model
-                    await answer_without_ai(turn, message, suggested, cart_changed)
+                    await answer_without_ai(turn, message, suggested, cart_changed, "too_slow" if too_slow else "no_ai")
                     return
             calls = [part["functionCall"] for part in parts if "functionCall" in part]
             if not calls or not may_call_tools:
@@ -353,13 +358,16 @@ async def answer(user, message, token, port, emit, usage):
                     bill = bill_text(result["cart"], language, second=True)
                 answers.append(tool_answer(call, ok, result))
 
+            if bill and not asks_something:  # nothing left to say, so do not wait for the model once more
+                await finish(turn, bill, ("model", parts), ("tool", answers))
+                return
             await in_thread(chat_store.save, user["id"], ("model", parts), ("tool", answers))
             history += [{"role": "model", "parts": parts}, {"role": "user", "parts": answers}]
 
 
-async def answer_without_ai(turn, message, suggested, cart_changed):
-    """Every model is out. Say so, and then do what simple rules can do."""
-    turn.emit({"type": "error", "message": no_ai.WORDS[turn.language]["no_ai"]})
+async def answer_without_ai(turn, message, suggested, cart_changed, why):
+    """Every model is out or too slow. Say so, and then do what simple rules can do."""
+    turn.emit({"type": "error", "message": no_ai.WORDS[turn.language][why]})
     food = await in_thread(no_ai.food_words, message, turn.user)
     text = await no_ai.reply(message, food, turn.user["city"], turn.language, suggested["dishes"], partial(run_tool, turn), cart_changed)
     await finish(turn, text)
@@ -374,10 +382,12 @@ running = set()  # keeps a reference, so Python does not drop a running task
 async def run_message(user, token, port, text, emit):
     """Answer one message. Whatever goes wrong, the user gets a clear event and the chat stays usable."""
     usage = []
+    deadline = asyncio.get_running_loop().time() + AI_SECONDS
     try:
-        async with asyncio.timeout(MESSAGE_TIMEOUT_SECONDS):
-            await in_thread(chat_store.save, user["id"], ("user", [{"text": text}]))
-            await answer(user, text, token, port, emit, usage)
+        with timed("message"):
+            async with asyncio.timeout(MESSAGE_TIMEOUT_SECONDS):
+                await in_thread(chat_store.save, user["id"], ("user", [{"text": text}]))
+                await answer(user, text, token, port, emit, usage, deadline)
     except Exception as error:
         log.error("Chat failed: %s", type(error).__name__)
         emit({"type": "error", "message": "Something went wrong. Your cart is safe. Please try again."})

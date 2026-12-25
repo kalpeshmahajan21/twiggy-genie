@@ -13,12 +13,13 @@ import httpx2
 from app.chat_rules import is_clear_yes, reply_language
 from app.db import transaction
 from app.errors import ServiceError
+from app.timing import timed
 
 API = "https://api.sarvam.ai"
 HEAR_MODEL = "saaras:v4"
 SPEAK_MODEL = "bulbul:v4-flash"
 VOICE = "ritu_hi_customer_warm"  # a warm female Hindi voice. She speaks English and Hinglish too
-TIMEOUT_SECONDS = 12
+TIMEOUT_SECONDS = 6  # then the browser takes over
 TRANSPORT = None  # tests put a pretend Sarvam here
 
 MAX_SECONDS = 25  # for one recording. Sarvam allows 30
@@ -69,13 +70,14 @@ def count_use(user, seconds=0, letters=0):
         raise ServiceError("voice_limit", "You have reached today's limit for voice. Please type your message.", 429)
 
 
-async def ask_sarvam(path, read_answer, **request):
+async def ask_sarvam(step, path, read_answer, **request):
     """Send one request. Any problem becomes "voice_busy", and the website then uses the browser's own voice."""
     key = os.environ.get("SARVAM_API_KEY", "")
     if key:
         try:
-            async with httpx2.AsyncClient(timeout=TIMEOUT_SECONDS, transport=TRANSPORT) as http:
-                response = await http.post(API + path, headers={"api-subscription-key": key}, **request)
+            with timed(step):
+                async with httpx2.AsyncClient(timeout=TIMEOUT_SECONDS, transport=TRANSPORT) as http:
+                    response = await http.post(API + path, headers={"api-subscription-key": key}, **request)
             if response.status_code == 200:
                 return read_answer(response.json())
             log.warning("Sarvam %s answered %s", path, response.status_code)
@@ -96,7 +98,7 @@ async def hear(user, recording, interrupted=False):
         return NOT_CLEAR
     await asyncio.to_thread(count_use, user, seconds=seconds)
     text = await ask_sarvam(
-        "/speech-to-text", lambda answer: answer["transcript"].strip(),
+        "hearing", "/speech-to-text", lambda answer: answer["transcript"].strip(),
         files={"file": ("speech.wav", recording, "audio/wav")},
         # codemix: Hindi words in Devanagari, English words in English letters. unknown: find the language itself
         data={"model": HEAR_MODEL, "mode": "codemix", "language_code": "unknown"})
@@ -110,5 +112,5 @@ async def speak(user, text):
     await asyncio.to_thread(count_use, user, letters=len(text))
     language = "en-IN" if reply_language([text]) == "English" else "hi-IN"  # decides how numbers are spoken
     return await ask_sarvam(
-        "/text-to-speech", lambda answer: base64.b64decode(answer["audios"][0]),
+        "speaking", "/text-to-speech", lambda answer: base64.b64decode(answer["audios"][0]),
         json={"model": SPEAK_MODEL, "speaker": VOICE, "language_code": language, "text": text})

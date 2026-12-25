@@ -17,6 +17,8 @@ WORDS = {
     "English": {
         "no_ai": "The AI is not available right now: every model is busy or has reached its limit. "
                  "Your cart is safe, and I can still search, show your bill, place your order and track it.",
+        "too_slow": "This is taking too long, so I stopped waiting for the AI. Your cart is safe, and here is what I can "
+                    "do without it.",
         "found": "I found these. To order one, write it like this: {example}",
         "no_match": "No restaurant in {city} has {food}, at any price.",
         "nothing": "I found nothing that is safe for you, open and in your budget.",
@@ -30,6 +32,8 @@ WORDS = {
     "Hinglish": {
         "no_ai": "AI abhi available nahi hai: saare models busy hain ya unki limit khatam ho gayi hai. "
                  "Aapka cart safe hai. Main ab bhi search, bill, order aur tracking kar sakti hoon.",
+        "too_slow": "AI ko bahut zyada time lag raha hai, isliye maine uska intezaar band kar diya. Aapka cart safe hai. "
+                    "AI ke bina main itna kar sakti hoon:",
         "found": "Yeh mila. Order karne ke liye aise likhiye: {example}",
         "no_match": "{city} mein kisi bhi restaurant ke paas {food} nahi hai, kisi bhi daam par.",
         "nothing": "Aapke liye safe, khula aur budget ke andar kuch nahi mila.",
@@ -44,6 +48,8 @@ WORDS = {
     "Hindi in Devanagari script": {
         "no_ai": "AI अभी उपलब्ध नहीं है: सभी मॉडल व्यस्त हैं या उनकी सीमा पूरी हो गई है। "
                  "आपका कार्ट सुरक्षित है। मैं अब भी खोज, बिल, ऑर्डर और ट्रैकिंग कर सकती हूँ।",
+        "too_slow": "AI को बहुत ज़्यादा समय लग रहा है, इसलिए मैंने उसका इंतज़ार बंद कर दिया। आपका कार्ट सुरक्षित है। "
+                    "AI के बिना मैं इतना कर सकती हूँ:",
         "found": "यह मिला। ऑर्डर करने के लिए ऐसे लिखिए: {example}",
         "no_match": "{city} में किसी भी रेस्टोरेंट के पास {food} नहीं है, किसी भी दाम पर।",
         "nothing": "आपके लिए सुरक्षित, खुला और बजट के अंदर कुछ नहीं मिला।",

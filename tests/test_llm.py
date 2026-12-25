@@ -1,6 +1,8 @@
 """llm.py against pretend providers. No real call is made."""
 import asyncio
 import json
+import re
+import time
 from datetime import datetime, timezone
 
 import httpx2
@@ -46,13 +48,16 @@ def provider(monkeypatch):
         def reply(request):
             body = json.loads(request.content)
             asked.append((body.get("model") or request.url.path.split("/")[-1].split(":")[0], body))
-            return answers.pop(0)
+            answer = answers.pop(0)
+            return answer() if callable(answer) else answer
         for key in ("GEMINI_API_KEY", "SARVAM_API_KEY"):
             monkeypatch.setenv(key, "fake" if key in keys else "")
         monkeypatch.setattr(llm, "MODELS", list(models))
         monkeypatch.setattr(llm, "TRANSPORT", httpx2.MockTransport(reply))
         monkeypatch.setattr(llm, "RETRY_WAIT_SECONDS", 0)
+        monkeypatch.setattr(llm, "SILENCE_SECONDS", 0.1)
         monkeypatch.setattr(llm, "resting", {})
+        monkeypatch.setattr(llm, "slow", {})
         return asked
     return setup
 
@@ -92,7 +97,7 @@ def test_busy_waits_once_then_uses_the_backup(provider, status):
     assert names(asked) == [GEMINI_1, GEMINI_1, GEMINI_2]
 
 
-@pytest.mark.parametrize("status", [402, 403, 404])
+@pytest.mark.parametrize("status", [400, 401, 402, 403, 404])
 def test_a_model_we_may_not_use_is_not_tried_twice(provider, status):
     asked = provider(httpx2.Response(status), httpx2.Response(status), sarvam_sse({"content": "Hi"}))
     assert ask()[0] == ("text", "Hi")
@@ -151,6 +156,63 @@ def test_the_setting_picks_the_models(setting, models):
     assert llm.read_models(setting) == models
 
 
+# ---------- A model that hangs ----------
+
+async def hangs():
+    """No answer at all."""
+    await asyncio.sleep(30)
+
+
+def stops_after(*parts):
+    """The answer starts, and then nothing more comes."""
+    async def body():
+        yield sse(parts).content
+        await asyncio.sleep(30)
+    return lambda: httpx2.Response(200, content=body())
+
+
+THINKING = {"text": "hm", "thought": True}
+
+
+@pytest.mark.parametrize("silent", [hangs, stops_after(THINKING)])
+def test_a_silent_model_is_left_at_once_without_a_retry(provider, silent):
+    asked = provider(silent, sse(TEXT))
+    start = time.monotonic()
+    assert ask()[0] == ("text", "Hel")
+    assert names(asked) == [GEMINI_1, GEMINI_2]
+    assert time.monotonic() - start < 1
+
+
+def test_the_limit_is_five_seconds():
+    assert llm.SILENCE_SECONDS == 5
+
+
+def test_a_slow_model_is_skipped_for_two_minutes(provider, monkeypatch):
+    asked = provider(hangs, sse(TEXT), sse(TEXT), sse(TEXT))
+    clock = [1000.0]
+    monkeypatch.setattr(llm, "now", lambda: clock[0])
+    ask()
+    clock[0] += 119
+    ask()
+    clock[0] += 2
+    ask()
+    assert names(asked) == [GEMINI_1, GEMINI_2, GEMINI_2, GEMINI_1]
+
+
+def test_a_slow_model_is_still_asked_if_there_is_no_other(provider):
+    asked = provider(hangs, sarvam_sse({"content": "Hi"}), models=[SARVAM])
+    with pytest.raises(llm.LLMError):
+        ask()
+    assert ask()[0] == ("text", "Hi")
+    assert names(asked) == [SARVAM, SARVAM]
+
+
+def test_half_an_answer_is_not_followed_by_a_second_one(provider):
+    provider(stops_after({"text": "Hel"}), sse(TEXT))
+    with pytest.raises(llm.LLMError):
+        ask()
+
+
 # ---------- Bad answers ----------
 
 def test_a_tool_call_written_as_text_is_never_shown(provider):
@@ -164,7 +226,7 @@ def test_empty_answer_is_tried_again(provider):
 
 
 def test_errors_never_contain_the_key(provider):
-    provider(httpx2.Response(400, text="bad key fake"))
+    provider(*[httpx2.Response(400, text="bad key fake")] * 3)
     with pytest.raises(llm.LLMError) as error:
         ask()
     assert "fake" not in str(error.value)
@@ -180,6 +242,22 @@ def test_every_retry_is_logged_without_the_key(provider, caplog):
     provider(httpx2.Response(503), sse(TEXT))
     ask()
     assert f"{GEMINI_1}: busy (503)" in caplog.text and "fake" not in caplog.text
+
+
+@pytest.mark.parametrize("status", [400, 401])
+def test_a_refused_key_is_never_logged(provider, caplog, status):
+    provider(httpx2.Response(status, text="API key fake is not valid"), sse(TEXT))
+    ask()
+    assert str(status) in caplog.text and "fake" not in caplog.text
+
+
+def test_the_time_of_every_model_call_is_logged(provider, caplog):
+    caplog.set_level("INFO", logger="cravegenie")
+    provider(hangs, sse(TEXT))
+    ask(contents=[{"role": "user", "parts": [{"text": "my secret wish"}]}])
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("time ")]
+    assert [line.split(" ")[1:3] for line in lines] == [["model", GEMINI_1], ["model", GEMINI_2]]
+    assert re.search(r"\d\.\d\d s", lines[1]) and "secret" not in caplog.text
 
 
 def test_reports_tokens_including_thinking(provider):

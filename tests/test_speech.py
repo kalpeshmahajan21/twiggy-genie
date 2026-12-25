@@ -188,3 +188,13 @@ def test_a_new_day_starts_at_zero(sarvam, make_user, monkeypatch):
 def test_voice_needs_a_login(client):
     assert client.post("/api/voice/hear", content=SPEECH).status_code == 401
     assert client.post("/api/voice/speak", json={"text": "hi"}).status_code == 401
+
+
+def test_the_time_of_hearing_and_speaking_is_logged_without_the_words(sarvam, listen, make_user, caplog):
+    caplog.set_level("INFO", logger="cravegenie")
+    sarvam(heard("my secret wish"), spoken())
+    listen(SPEECH)
+    make_user().post("/api/voice/speak", json={"text": "my secret wish"})
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("time ")]
+    assert [line.split()[1] for line in lines] == ["hearing", "speaking"]
+    assert "secret" not in caplog.text and "fake" not in caplog.text
