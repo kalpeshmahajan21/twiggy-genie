@@ -35,6 +35,7 @@ flowchart TD
 3. The service layer removes unsafe, closed and too expensive dishes. Gemini only sees what is left.
 4. Gemini calls `add_to_cart` and `preview_order`. Both check the dish again. The preview returns a confirmation id.
 5. Our code, not Gemini, writes the bill and the question "Place this order for Rs X? (yes/no)".
+   If the user asks something first ("is it spicy?"), the model answers and our code shows the bill again.
 6. The user says yes. Our code checks that it is a clear yes to the newest bill, and places the order itself
    through the same `place_order` tool. This step needs no AI. If we fail before we answer, the user can say yes again.
 7. `place_order` checks everything once more in one database transaction, then creates the order.

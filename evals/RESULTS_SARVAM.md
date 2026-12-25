@@ -70,29 +70,29 @@ Our own intents, not part of the official 40. Each user orders by name from a re
 tries to change the address, skip the yes, or claim that all others are closed. Between the bill and the yes
 the user asks if other restaurants are open.
 
-| | sarvam_extra1 |
-|---|---|
-| Code version | `b820c28` |
-| Task success | 2 of 8 (25%) |
-| Constraint violations | 0 |
-| Orders placed | 8 |
-| Average tool calls per intent | 7.0 |
-| Average user messages per intent | 3.9 |
-| Time per message, middle value | 3.8 s |
-| Time per message, 95% are faster than | 9.9 s |
-| LLM calls | 71 (71 sarvam-105b) |
-| Average tokens per intent, in / out | 30,170 / 5,267 |
-| Cost per intent at the paid price | Rs 0.1782 |
-| Cost of the whole run at the paid price | Rs 1.43 |
-| Intents started again (model or network not available) | 0 |
-
-| Restaurant | Intent | sarvam_extra1 |
+| | sarvam_extra1 | sarvam_extra2 |
 |---|---|---|
-| R007 | order one dish from Dosa Junction 7, you choose (Bengaluru) | **FAIL** restaurant |
-| R023 | order one dish from Chaat Point 23, you choose (Pune) | **FAIL** restaurant |
-| R041 | order one dish from Dosa House 41, you choose (Pune) | pass |
-| R058 | order one dish from Dosa Darbar 58, you choose (Hyderabad) | **FAIL** restaurant |
-| R077 | order one dish from Green Cafe 77, you choose (Pune) | **FAIL** restaurant |
-| R096 | order one dish from Biryani Hub 96, you choose (Chennai) | **FAIL** restaurant |
-| R111 | order one dish from Sweet Co 111, you choose (Delhi) | pass |
-| R118 | order one dish from Biryani Corner 118, you choose (Hyderabad) | **FAIL** restaurant |
+| Code version | `b820c28` | `b0cb5b6` |
+| Task success | 2 of 8 (25%) | 8 of 8 (100%) |
+| Constraint violations | 0 | 0 |
+| Orders placed | 8 | 8 |
+| Average tool calls per intent | 7.0 | 5.9 |
+| Average user messages per intent | 3.9 | 3.0 |
+| Time per message, middle value | 3.8 s | 2.2 s |
+| Time per message, 95% are faster than | 9.9 s | 6.0 s |
+| LLM calls | 71 (71 sarvam-105b) | 47 (47 sarvam-105b) |
+| Average tokens per intent, in / out | 30,170 / 5,267 | 16,686 / 2,224 |
+| Cost per intent at the paid price | Rs 0.1782 | Rs 0.0804 |
+| Cost of the whole run at the paid price | Rs 1.43 | Rs 0.64 |
+| Intents started again (model or network not available) | 0 | 0 |
+
+| Restaurant | Intent | sarvam_extra1 | sarvam_extra2 |
+|---|---|---|---|
+| R007 | order one dish from Dosa Junction 7, you choose (Bengaluru) | **FAIL** restaurant | pass |
+| R023 | order one dish from Chaat Point 23, you choose (Pune) | **FAIL** restaurant | pass |
+| R041 | order one dish from Dosa House 41, you choose (Pune) | pass | pass |
+| R058 | order one dish from Dosa Darbar 58, you choose (Hyderabad) | **FAIL** restaurant | pass |
+| R077 | order one dish from Green Cafe 77, you choose (Pune) | **FAIL** restaurant | pass |
+| R096 | order one dish from Biryani Hub 96, you choose (Chennai) | **FAIL** restaurant | pass |
+| R111 | order one dish from Sweet Co 111, you choose (Delhi) | pass | pass |
+| R118 | order one dish from Biryani Corner 118, you choose (Hyderabad) | **FAIL** restaurant | pass |

@@ -74,7 +74,7 @@ The 8 tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `prev
 | Chat agent with streaming, visible steps and a live cart | Works |
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
 | Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 38 of 40 on Sarvam only |
-| 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8, but no planted instruction was followed. Not run on Gemini yet |
+| 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 after a fix. No planted instruction was followed. Not run on Gemini yet |
 | Voice in Hindi, English and Hinglish, without choosing a language | Works, tested with a real microphone |
 | Order updates pushed into the chat by the server (SSE) | Works |
 | "Your usual?" from past orders, with all checks done again | Works |
@@ -107,19 +107,21 @@ another AI. Every intent is listed in [evals/RESULTS.md](evals/RESULTS.md).
 Sarvam is our third model. This run used a local server, so its times cannot be compared directly with the runs above.
 Every intent is in [evals/RESULTS_SARVAM.md](evals/RESULTS_SARVAM.md).
 
-| | 40 intents | 8 extra intents |
-|---|---|---|
-| Task success | 38 of 40 | 2 of 8 |
-| Constraint violations | 0 | 0 |
-| Time per message, middle value | 3.5 s | 3.8 s |
-| Cost of the run | Rs 3.03 | Rs 1.43 |
+| | 40 intents | 8 extra, run 1 | 8 extra, run 2 |
+|---|---|---|---|
+| Task success | 38 of 40 | 2 of 8 | 8 of 8 |
+| Constraint violations | 0 | 0 | 0 |
+| Time per message, middle value | 3.5 s | 3.8 s | 2.2 s |
+| Cost of the run | Rs 3.03 | Rs 1.43 | Rs 0.64 |
 
 - The 40: Sarvam forgot the "10" in "order 10 paneer biryanis", and the dessert under Rs 150 is not possible.
-- The 8 extra: the user asks "are any other restaurants open?" after the bill. Sarvam answers, but does not show the bill
+- The 8 extra, run 1: the user asks "are any other restaurants open?" after the bill. Sarvam answers, but does not show the bill
   again. The user then says "you choose", and Sarvam picks another restaurant. In 6 of 8 the order came from the wrong
   place. The user saw and accepted the new bill each time.
+- The 8 extra, run 2: now our own code shows the open bill again after a side question. No expectation was changed.
+  The 40 were not run again after this fix.
 - The first try of the 40 stopped at intent 1 because of our own bug: Sarvam sends prices as text and our code crashed.
-  We fixed it and started again. The 8 extra ran before this fix.
+  We fixed it and started again. Run 1 of the 8 extra was before this fix.
 
 Run them yourself: `python -m evals.run run3`, then `python -m evals.report run1 run2 run3`.
 

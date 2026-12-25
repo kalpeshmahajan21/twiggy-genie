@@ -179,3 +179,11 @@
 - Three older tests changed, because the code now places the order itself: the two about newer previews check the same rule directly, and the one for Rs 2,000 expects one step, not two. The test for the per-minute limit now expects no retry, as I asked.
 - Sarvam only: 38 of 40 and 2 of 8, with 0 violations. First results, no expectation changed.
 - Claude Code wrote the code and the tests. I chose the seven fixes, the third model and the limit of 100 messages.
+
+**The open bill comes back after a side question**
+- What broke: after the bill the user asks "are any other restaurants open?". Sarvam answered but forgot to show the bill again, so the next yes had no bill to belong to. This caused 6 of the 8 extra evals to fail.
+- Fix: our code now calls preview_order again after such a question and adds the bill and our yes/no question to the answer. It works for every model.
+- If the user says no, or the cart changed, the bill does not come back by itself.
+- One older test changed: it expected that a yes after a side question needs a new bill first. Now the bill is already there.
+- Result on Sarvam: 2 of 8 before, 8 of 8 after, same expectations. Both runs are saved.
+- I decided to fix this before voice.
