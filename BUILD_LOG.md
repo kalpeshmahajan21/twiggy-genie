@@ -158,3 +158,4 @@
 - The browser's voice was not good enough. Gemini now speaks, and the browser's voice is only the backup.
 - Found while testing: for a silent recording both models invented an order, such as "ek veg biryani order kijiye". Now the code measures the loudness first, and silence is never sent.
 - Found while testing: gemini-3.5-flash-lite translated Tamil into Hindi, and 3.1 wrote it correctly. So 3.1 listens and 3.5 is the backup.
+- When I repeated my request, the wrong dish was gone, but the answer only said "not available" and offered Kadai Paneer. Now the code gives the model both facts: the real price of the dish, and the similar dish that fits.

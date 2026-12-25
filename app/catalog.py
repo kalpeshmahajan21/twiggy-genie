@@ -81,15 +81,18 @@ def search_restaurants(user, filters):
     hits = {r["id"]: {**add_travel(user, r), "matching_dishes": []} for r in restaurants}
     removed = dict.fromkeys(["matching", "diet", "allergen", "price", "eta", "spice", "closed", "rating"], 0)
     wanted = named_dish(filters.query, dishes) if filters.query else None
+    similar = []  # good dishes with another name than the user asked for
     too_expensive = []  # prices of dishes that are fine except for the price
     for dish in dishes:
         restaurant = hits[dish["restaurant_id"]]
         if filters.query and not matches_text(filters.query, dish, restaurant):
             continue
-        if wanted and name_words(dish["name"]) != wanted:
-            continue
         dish = add_details(dish, restaurant)
         reasons = why_removed(user, dish, restaurant, filters, max_price)
+        if wanted and name_words(dish["name"]) != wanted:
+            if not reasons:
+                similar.append({"name": dish["name"], "price": dish["price"]})
+            continue
         for reason in ["matching", *reasons]:
             removed[reason] += 1
         if reasons == ["price"]:
@@ -105,7 +108,8 @@ def search_restaurants(user, filters):
     over_limit = None
     if too_expensive and not found:
         over_limit = {"limit": max_price, "cheapest": min(too_expensive)}
-    return {"restaurants": found[:filters.limit], "removed": None if found else removed, "over_limit": over_limit}
+    return {"restaurants": found[:filters.limit], "removed": None if found else removed, "over_limit": over_limit,
+            "similar": None if found else min(similar, key=lambda dish: dish["price"], default=None)}
 
 
 def get_menu(user, restaurant_id):

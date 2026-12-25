@@ -174,3 +174,11 @@ def test_a_named_dish_over_the_limit_is_not_replaced_by_another_dish(make_user):
     result = search_all(make_user(city="Pune", diet="veg"), query="masala dosa", max_price=250)
     assert result["restaurants"] == []
     assert result["over_limit"] == {"limit": 250, "cheapest": 272}
+    assert result["similar"] == {"name": "Mysore Masala Dosa (Special)", "price": 228}  # offered, never added by itself
+    assert search_all(make_user(city="Pune"), query="masala dosa")["similar"] is None  # not needed
+
+
+def test_a_similar_dish_must_pass_every_safety_rule(make_user):
+    # We cannot check a sesame allergy, so nothing is safe to offer, not even a similar dish.
+    result = search_all(make_user(city="Pune", allergens=["sesame"]), query="masala dosa", max_price=250)
+    assert result["similar"] is None

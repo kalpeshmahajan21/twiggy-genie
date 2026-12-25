@@ -119,11 +119,16 @@ def shorten(tool, result):
     if tool == "search_restaurants":
         options = [{**short_dish(dish), "restaurant": place["name"], "restaurant_id": place["id"]}
                    for place in result["restaurants"][:5] for dish in place["matching_dishes"][:2]]
-        over = result["over_limit"]
+        over, similar = result["over_limit"], result["similar"]
+        note = ""
         if over:
-            return {"options": [], "removed": result["removed"],
-                    "note": f"Nothing costs Rs {over['limit']} or less. The restaurants are not closed. "
-                            f"The cheapest safe dish for this search costs Rs {over['cheapest']}. Tell the user this"}
+            note = (f"Nothing costs Rs {over['limit']} or less. The restaurants are not closed. "
+                    f"The cheapest safe dish for this search costs Rs {over['cheapest']}. Tell the user this")
+        if similar:
+            note += (f". Then offer a different dish with a similar name: {similar['name']} for Rs {similar['price']}. "
+                     "Do not search again, and do not add it before the user agrees")
+        if note:
+            return {"options": [], "removed": result["removed"], "note": note.removeprefix(". ")}
         return {"options": options, "removed": result["removed"]}
     if tool == "get_menu":
         dishes = [short_dish(dish) for dish in result["dishes"] if dish["can_order"]]

@@ -444,3 +444,12 @@ def test_a_whole_order_in_spoken_hindi(chat, script):
     assert ("place_order", True) in tool_ends(say("यस"))
     assert user.get("/api/orders/latest").status_code == 200
     assert "speech recognition" in seen[0]["system"]
+
+
+def test_a_dish_over_the_limit_names_its_price_and_the_similar_dish(chat, script):
+    seen = script([call("search_restaurants", query="masala dosa", max_price=250)], "Masala Dosa costs Rs 272.")
+    _, say = chat(city="Pune")
+    say("masala dosa under 250")
+    note = last_result(seen[1]["contents"], "search_restaurants")["note"]
+    assert "Rs 272" in note
+    assert "Mysore Masala Dosa (Special) for Rs 228" in note
