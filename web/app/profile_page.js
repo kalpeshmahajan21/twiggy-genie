@@ -1,10 +1,10 @@
 "use client";
-import { balanceLine } from "./wallet";
 
 import { useEffect, useState } from "react";
 import { call } from "./api";
 import { readProfile } from "./profile";
 import ProfileFields from "./profile_fields";
+import { balanceLine } from "./wallet";
 
 export default function ProfilePage({ onClose, onLogOut }) {
   const [profile, setProfile] = useState(null);
@@ -26,13 +26,21 @@ export default function ProfilePage({ onClose, onLogOut }) {
     save(readProfile(new FormData(event.target)), "Saved. Your next order will use this.");
   }
 
-  async function save(changes, done) {
+  function save(changes, done) {
+    return change(() => call("/api/me", "PATCH", changes), done);
+  }
+
+  function addDemoMoney() {
+    return change(() => call("/api/wallet/fill", "POST"), "Demo money added.");
+  }
+
+  async function change(send, done) {
     setMessage("");
     setError("");
     setSaving(true);
     try {
-      const saved = await call("/api/me", "PATCH", changes);
-      setProfile((old) => ({ ...old, comfort_food: saved.comfort_food })); // shows exactly what we kept
+      const { comfort_food, wallet_limit, wallet_balance } = await send();
+      setProfile((old) => ({ ...old, comfort_food, wallet_limit, wallet_balance })); // shows exactly what we kept
       setMessage(done);
     } catch (problem) {
       showProblem(problem);
@@ -55,6 +63,16 @@ export default function ProfilePage({ onClose, onLogOut }) {
           {profile.comfort_food && (
             <button type="button" className="link" disabled={saving} onClick={() => save({ comfort_food: null }, "Comfort food deleted.")}>
               Delete comfort food
+            </button>
+          )}
+          <label>
+            Demo wallet limit in Rs (empty means off)
+            <input key={profile.wallet_limit} name="wallet_limit" type="number" min="1" max="100000" defaultValue={profile.wallet_limit ?? ""} />
+          </label>
+          <p>{balanceLine(profile)}</p>
+          {profile.wallet_limit && (
+            <button type="button" className="link" disabled={saving} onClick={addDemoMoney}>
+              Add demo money
             </button>
           )}
           <button disabled={saving}>Save</button>

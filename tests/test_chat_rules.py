@@ -104,6 +104,10 @@ def test_bill_says_everything_and_ends_with_one_question(language, question):
     assert asks_for_yes(text, 686) and not asks_for_yes(text, 343) and not asks_for_yes("Want it?", 686)
 
 
+def test_mangwao_is_hinglish():
+    assert reply_language(["ek dal makhani mangwao"]) == "Hinglish"
+
+
 def test_bill_without_a_budget_problem_does_not_mention_one():
     assert "budget" not in bill_text({**BILL, "budget": 700}, "English")
     assert "budget" not in bill_text({**BILL, "budget": None}, "English")

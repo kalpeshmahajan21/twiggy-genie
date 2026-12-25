@@ -79,7 +79,7 @@ HINGLISH_WORDS = {
     "hai", "hain", "haan", "haanji", "hanji", "nahi", "nahin", "kya", "kuch", "koi", "mujhe", "mera", "bhai", "yaar",
     "chahiye", "karo", "kardo", "karna", "kar", "ke", "ki", "ka", "ko", "se", "aur", "lekin", "andar", "kam", "tak",
     "khana", "khane", "accha", "acha", "theek", "thik", "tum", "aap", "mein", "wala", "wali", "bilkul", "abhi", "bhi",
-    "hoon", "hun", "chahta", "chahti", "jeena", "raha", "rahi", "aaj", "jab", "bahut", "kharab", "udaas", "dukhi", "mann", "pasand",
+    "hoon", "hun", "ek", "mangwao", "mangao", "chahta", "chahti", "jeena", "raha", "rahi", "aaj", "jab", "bahut", "kharab", "udaas", "dukhi", "mann", "pasand",
 }
 
 
@@ -131,21 +131,21 @@ DEAL_WORDS = {
         "better": "A better deal: {restaurant} has the same for Rs {other:,}, {time}{rating}. I will only switch if you ask.",
         "size": "I found no other offer for you in this size. In another size, {restaurant} has {name} for Rs {other:,}.",
         "faster": "{minutes} faster", "slower": "{minutes} slower", "equal": "just as fast",
-        "one": "1 minute", "many": "{count} minutes", "rating": ", rated {rating}",
+        "one": "1 minute", "many": "{count} minutes", "rating": ", rated {rating} (here {here})",
     },
     "Hinglish": {
         "best": "Best deal: yahan Rs {total:,}. Agla option Rs {other:,} ka hai, {time}{rating}.",
         "better": "Isse achha deal: {restaurant} mein yahi Rs {other:,} mein hai, {time}{rating}. Aap kahenge tabhi badlungi.",
         "size": "Is size mein aapke liye koi aur offer nahi mila. Doosre size mein: {restaurant} mein {name} Rs {other:,} ka hai.",
         "faster": "{minutes} jaldi", "slower": "{minutes} der se", "equal": "utne hi time mein",
-        "one": "1 minute", "many": "{count} minute", "rating": ", rating {rating}",
+        "one": "1 minute", "many": "{count} minute", "rating": ", rating {rating} (yahan {here})",
     },
     "Hindi in Devanagari script": {
         "best": "सबसे अच्छी डील: यहाँ Rs {total:,}. अगला विकल्प Rs {other:,} का है, {time}{rating}।",
         "better": "इससे अच्छी डील: {restaurant} में यही Rs {other:,} में है, {time}{rating}। आप कहेंगे तभी बदलूँगी।",
         "size": "इस साइज़ में आपके लिए कोई और ऑफ़र नहीं मिला। दूसरे साइज़ में: {restaurant} में {name} Rs {other:,} का है।",
         "faster": "{minutes} जल्दी", "slower": "{minutes} देर से", "equal": "उतने ही समय में",
-        "one": "1 मिनट", "many": "{count} मिनट", "rating": ", रेटिंग {rating}",
+        "one": "1 मिनट", "many": "{count} मिनट", "rating": ", रेटिंग {rating} (यहाँ {here})",
     },
 }
 
@@ -156,7 +156,9 @@ def deal_line(deal, language):
     later = other["minutes_later"]
     minutes = words["one"] if abs(later) == 1 else words["many"].format(count=abs(later))
     time = words["faster" if later < 0 else "slower" if later else "equal"].format(minutes=minutes)
-    rating = words["rating"].format(rating=other["rating"]) if other["rating"] > deal["rating"] else ""
+    # The rating is worth a word if the other one is better, or if it decided between two equal prices.
+    worth_saying = other["rating"] > deal["rating"] or (other["total"] == deal["total"] and other["rating"] != deal["rating"])
+    rating = words["rating"].format(rating=other["rating"], here=deal["rating"]) if worth_saying else ""
     line = "size" if not deal["same_size"] else "best" if deal["is_best"] else "better"
     return words[line].format(total=deal["total"], other=other["total"], restaurant=other["restaurant"], name=other["name"],
                               time=time, rating=rating)

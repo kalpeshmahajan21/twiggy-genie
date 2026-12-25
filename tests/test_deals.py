@@ -145,6 +145,12 @@ def test_the_best_deal_line():
 
 
 @pytest.mark.parametrize("language", ["English", HINGLISH, HINDI])
+def test_equal_prices_say_that_the_rating_decided(language):
+    text = text_of(language, other={"total": 184, "minutes_later": -20})  # rated 4.1, and this one 4.3
+    assert "4.1" in text and "4.3" in text
+
+
+@pytest.mark.parametrize("language", ["English", HINGLISH, HINDI])
 def test_the_deal_lines_in_three_languages(language):
     best = text_of(language)
     better = text_of(language, is_best=False, other={"total": 151})
