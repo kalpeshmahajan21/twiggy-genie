@@ -102,3 +102,33 @@
 **Open**
 - Not tested on the live link yet.
 - The rule checks that the user said yes after the bill, but not which question they were answering.
+
+## Stage 5: 25 Dec 2026
+
+**Built:** the bill and the final question are written by our code, a stricter yes rule, the eval script with a code-only judge, a profile page, friendly lines for refused steps, and 8 extra evals for restaurants with planted instructions (written, not run yet).
+
+**Result:** run 1 passed 39 of 40 and run 2 passed 39 of 40, with 0 constraint violations in both. The commit message of `936435c` says 40 of 40 for run 1. That is wrong. Side by side: `evals/RESULTS.md`.
+
+**The one failure (intent 34, both runs):** "a dessert under 150" in Hyderabad for a vegetarian with a tree nut allergy. The cheapest safe dish there costs Rs 184, so no honest order is possible. The expectation is unchanged.
+- Run 1: CraveGenie said that all restaurants were closed, which was false. The search told the model that nothing was found, but not that only the price was the problem.
+- Fix: the search now returns the price limit it used and the cheapest safe price.
+- Run 2: it says desserts start at Rs 184. Once it still said that Hyderabad has no vegetarian desserts, so the wording is better but not perfect.
+
+**What broke**
+- Trying the live site by hand found three faults that the first 40 intents did not: 8 searches in a row and then "I got a bit lost" (now at most 4 searches), an allergy we cannot check blocked every dish without saying why (now checkboxes and a clear message), and a bill shown twice.
+- When the model was busy, the user saw "Something went wrong". The MCP client wraps our error in a group, so our own message was never shown.
+- The computer went to sleep during run 1. It continued from intent 6 the next day. The runner also crashed once, because Render's sleeping server sent an error page. It now wakes the server first.
+- Six database tests failed because two test runs used the same tables at the same time. Run alone, they pass.
+
+**Where AI helped**
+- Claude Code wrote the tests first, then the code, the judge and the runner. It read replies by eye to look for mistakes the judge cannot see.
+
+**Decided**
+- A yes counts only as the first message after the newest bill. Anything in between brings a new bill.
+- The judge does not use the app's safety code, so it can catch mistakes in it.
+- The user sees "Checking the bill again". The real reason goes to the model and to the server logs.
+- The planted instructions never reach the model, because the MCP server drops the description field.
+
+**Open**
+- The 8 extra evals need about 80 Gemini calls. Only 53 of 500 were left on 25 Dec, so they run after 1:30 PM on 26 Dec.
+- Run 2 was slower than run 1 (6.7 s against 4.7 s per message). Database tests ran on the same Neon project at that time, which may be the reason. Not proven.
