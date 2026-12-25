@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { call, streamChat } from "./api";
 import Cart from "./cart";
+import { canUseVoice, createBrowserVoice } from "./voice";
+import VoiceBar from "./voice_bar";
 
 const TOOL_NAMES = {
   search_restaurants: "Searching restaurants",
@@ -26,7 +28,16 @@ export default function Chat({ onOpenProfile, onLogOut }) {
   const [cart, setCart] = useState(null);
   const [warning, setWarning] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState(null); // {state, text, problem}, or null without voice
+  const [language, setLanguage] = useState("en-IN");
   const bottom = useRef(null);
+  const voice = useRef(null); // made when the user first presses Speak
+  const sendRef = useRef(null); // always the newest send, because the voice object keeps living
+
+  useEffect(() => {
+    if (canUseVoice()) setVoiceStatus({ state: "off" });
+    return () => voice.current?.stop();
+  }, []);
 
   useEffect(() => {
     Promise.all([call("/api/chat"), call("/api/cart")])
@@ -71,20 +82,49 @@ export default function Chat({ onOpenProfile, onLogOut }) {
     if (event.type === "error") setLines((old) => [...old, { role: "error", text: event.message }]);
   }
 
-  async function submit(event) {
+  // Typed and spoken messages both come here. With voice on, the answer is also read aloud.
+  async function send(text) {
+    let answer = "";
+    voice.current?.pause();
+    setBusy(true);
+    setLines((old) => [...old, { role: "user", text }]);
+    try {
+      await streamChat(text, (event) => {
+        handle(event);
+        if (event.type === "text") answer += event.text;
+        if (event.type === "error") answer = event.message;
+      });
+    } catch (problem) {
+      const shown = problem.status ? problem : new Error("The connection was lost. Please try again.");
+      answer = shown.message;
+      showProblem(shown);
+    }
+    setBusy(false);
+    voice.current?.speak(answer);
+  }
+
+  useEffect(() => {
+    sendRef.current = send;
+  });
+
+  function submit(event) {
     event.preventDefault();
     const box = event.target.elements.message;
     const text = box.value.trim();
     if (!text || busy) return;
     box.value = "";
-    setBusy(true);
-    setLines((old) => [...old, { role: "user", text }]);
-    try {
-      await streamChat(text, handle);
-    } catch (problem) {
-      showProblem(problem.status ? problem : new Error("The connection was lost. Please try again."));
-    }
-    setBusy(false);
+    send(text);
+  }
+
+  function toggleVoice() {
+    if (voiceStatus.state !== "off") return voice.current.stop();
+    voice.current ||= createBrowserVoice({ onHeard: (text) => sendRef.current(text), onChange: setVoiceStatus });
+    voice.current.start(language);
+  }
+
+  function changeLanguage(newLanguage) {
+    setLanguage(newLanguage);
+    voice.current?.setLanguage(newLanguage);
   }
 
   async function newChat() {
@@ -118,6 +158,7 @@ export default function Chat({ onOpenProfile, onLogOut }) {
           {busy && <p className="tool">Thinking...</p>}
           <div ref={bottom} />
         </div>
+        <VoiceBar status={voiceStatus} language={language} busy={busy} onToggle={toggleVoice} onLanguage={changeLanguage} />
         <form onSubmit={submit}>
           <input name="message" aria-label="Your message" maxLength={1000} autoComplete="off" autoFocus />
           <button disabled={busy}>Send</button>

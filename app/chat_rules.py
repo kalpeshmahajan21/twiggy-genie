@@ -2,20 +2,24 @@
 import re
 import unicodedata
 
+from app.hindi_numbers import number_words_to_digits
+
 # A message is a yes only if EVERY word is in these lists and at least one part is a real yes.
 # Any other word ("but", "coke", "no") means it is not a clear yes, so we ask again.
 YES_WORDS = {
     "yes", "yep", "yeah", "yup", "ok", "okay", "sure", "confirm", "confirmed", "proceed", "👍",
     "haan", "haa", "han", "haanji", "hanji", "bilkul", "pakka", "zaroor", "kardo",
     "हाँ", "हां", "बिल्कुल", "पक्का", "ज़रूर", "जरूर",
+    "यस", "येस", "ओके", "कन्फर्म", "कंफर्म",  # speech recognition writes English words like this
 }
 YES_PHRASES = {
     "go ahead", "do it", "place it", "place order", "place the order", "place my order", "order it",
-    "kar do", "theek hai", "thik hai", "ठीक है", "कर दो",
+    "kar do", "theek hai", "thik hai", "ठीक है", "कर दो", "कर दीजिए", "कर दीजिये",
 }
 POLITE_WORDS = {
     "please", "now", "thanks", "thank", "you", "great", "perfect", "good", "fine", "that's", "i", "absolutely",
     "definitely", "ji", "bhai", "yaar", "abhi", "order", "जी", "ऑर्डर", "अभी",
+    "प्लीज", "प्लीज़", "प्लेस", "द", "करो", "भाई", "यार", "थैंक्स",
 }
 ALLOWED_WORDS = YES_WORDS | POLITE_WORDS | {word for phrase in YES_PHRASES for word in phrase.split()}
 
@@ -31,17 +35,17 @@ def is_clear_yes(text):
     return any(f" {unicodedata.normalize('NFC', yes)} " in sentence for yes in YES_WORDS | YES_PHRASES)
 
 
-NUMBER = r"(?:₹|rs\.?|inr)?\s*(\d{2,6})\s*(?:₹|rs\b\.?|rupees?|rupaye|rupay|रुपये|रुपए)?"
+NUMBER = r"(?:₹|rs\.?|inr)?\s*(\d{2,6})\s*(?:₹|rs\b\.?|rupees?|rupaye|rupay|रुपये|रुपए|रूपये|रुपया)?"
 BUDGET_BEFORE = r"(?:under|below|within|less than|cheaper than|not more than|at most|max|maximum|up ?to|" \
-                r"budget(?: is| of| hai| to)?)\s*" + NUMBER
-BUDGET_AFTER = NUMBER + r"\s*(?:ke andar|se kam|tak|ka budget|max|budget|के अंदर|से कम|तक|का बजट)"
+                r"budget(?: is| of| hai| to)?|बजट(?: है)?|अंडर)\s*" + NUMBER
+BUDGET_AFTER = NUMBER + r"\s*(?:ke andar|se kam|tak|ka budget|max|budget|के अंदर|के अन्दर|से कम|से नीचे|तक|का बजट)"
 # "under 30 minutes" is a time, and "under 300 each" is not a total.
 NOT_A_TOTAL = r"\s*(?:min|hour|hr|km|मिनट|each|per\b|apiece|/)"
 
 
 def stated_budget(text):
     """Return the total budget in this message, or None. "under 300" and "300 ke andar" both give 300."""
-    text = re.sub(r"(?<=\d),(?=\d)", "", text.lower())
+    text = number_words_to_digits(re.sub(r"(?<=\d),(?=\d)", "", text.lower()))
     for pattern in (BUDGET_BEFORE, BUDGET_AFTER):
         for match in re.finditer(pattern, text):
             if not re.match(NOT_A_TOTAL, text[match.end():]):

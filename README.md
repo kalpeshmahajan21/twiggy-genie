@@ -27,6 +27,12 @@ Each new deploy resets their profile. For a private test, press "Create an accou
 | `veg@demo.cravegenie.test` | `cravegenie-demo` | Vegetarian, peanut allergy, Bengaluru, budget Rs 400 |
 | `nonveg@demo.cravegenie.test` | `cravegenie-demo` | Non-vegetarian, no allergies, Hyderabad, budget Rs 600 |
 
+## Voice
+
+Open the website in Chrome or Edge, choose English or हिंदी, press "Speak" and allow the microphone. CraveGenie reads its
+answer aloud and then listens again. It does not listen while it speaks. Typing always works. The browser turns speech
+into text, and Chrome sends the sound to Google for that.
+
 ## Get a test token
 
 Each call creates a fresh user with this profile. The token works for the API and for MCP.
@@ -65,7 +71,7 @@ The 8 tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `prev
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
 | Evals: all 40 intents, judged by code | Works, 39 of 40 |
 | 8 extra evals for restaurants with planted instructions | Written, not run yet |
-| Voice in Hindi and English | In progress |
+| Voice in Hindi and English, in Chrome and Edge | Works with a simulated microphone. Real microphone test in progress |
 | Order updates pushed into the chat | Planned |
 | "Your usual?" and suggestions by time of day | Planned |
 | Why Engine: totals of why dishes were left out | Planned |

@@ -7,7 +7,7 @@ and the MCP server both call it, and the chat agent can only act through the MCP
 
 ```mermaid
 flowchart TD
-    user([User]) --> web["Website<br/>Next.js on Vercel"]
+    user([User]) -->|"typing or voice"| web["Website<br/>Next.js on Vercel"]
     client([Other MCP client]) -->|bearer token| mcp
 
     subgraph render["One FastAPI service on Render"]
@@ -37,6 +37,14 @@ flowchart TD
 5. Our code, not Gemini, writes the bill and the question "Place this order for Rs X? (yes/no)".
 6. The user says yes. Our code checks that it is a clear yes and the first message after the newest bill.
 7. `place_order` checks everything once more in one database transaction, then creates the order.
+
+## Voice
+
+Voice is a thin layer in the browser (`web/app/voice.js`): speech becomes text, the same chat answers, and the answer is
+read aloud. The server does not know if a message was spoken, so a spoken order passes exactly the same rules.
+
+It is always in one state: off, listening, thinking or speaking. What the microphone hears counts only while listening.
+If the browser is not sure what it heard, the text is shown but not sent.
 
 ## Data model
 
@@ -83,6 +91,7 @@ erDiagram
 | Order status is calculated from the time since the order | Correct even after the server slept, and no background worker | It is a simulation, not a real kitchen |
 | Plain SQL, no ORM | Easy to read and explain | We write every query ourselves |
 | Our code writes the bill and decides what a yes is | A model mistake cannot place an order | The wording is fixed, and some unusual ways to say yes are asked again |
+| Speech features of the browser | Free, no key, and no sound passes through our server | Only Chrome and Edge work well, and the Hindi voice depends on the device |
 | A small, cheap model with a backup | Fast, and it fits the free plan | It sometimes searches more than needed, so we stop it after 4 searches |
 | Search reads all dishes of a city and filters in Python | We can count why each dish was left out | Fine for 3,000 dishes, not for millions |
 
@@ -90,6 +99,8 @@ erDiagram
 
 - **Yes in other MCP clients:** we cannot see what the user typed there. The confirmation id forces a preview, but the
   client must ask its user. Only our own chat can check the yes itself.
+- **Voice:** some browsers do not report how sure they are about what they heard. Then only the yes rule protects the
+  order: every word must be a yes word. Several people talking at once can still confuse it.
 - **Free plans:** the server sleeps when unused. Gemini allows 15 calls a minute and 500 a day, about 90 conversations.
 - **One server process:** the rule "one chat message at a time per user" is kept in memory. Two processes would need it
   in the database.

@@ -90,3 +90,49 @@ def test_second_bill_says_why_we_ask_again():
 ])
 def test_remove_questions(text, left):
     assert remove_questions(text) == left
+
+
+# ---------- Speech: Hindi speech recognition writes everything in Devanagari ----------
+
+@pytest.mark.parametrize("text", [
+    "हां", "हाँ", "हां हां", "यस", "येस", "यस प्लीज", "ओके", "ओके ओके", "ओके जी", "कन्फर्म", "कंफर्म", "कन्फर्म करो",
+    "ठीक है भाई", "हां कर दो", "हां कर दीजिए", "हां जी ऑर्डर कर दीजिए", "ऑर्डर प्लेस कर दो", "यस प्लेस द ऑर्डर",
+    "हां बिल्कुल", "Haan", "Yes.", "yes yes",
+])
+def test_spoken_yes(text):
+    assert is_clear_yes(text)
+
+
+@pytest.mark.parametrize("text", [
+    "हा", "हा हा", "हम्म", "नो", "नहीं", "ना", "मत करो", "हां लेकिन दो", "हां पर एक और", "ओके कैंसिल", "यस नो", "ओके रुको",
+    "हां नहीं", "कर", "प्लीज", "जी", "भाई", "यस्टरडे", "ऑर्डर", "क्या", "यस क्या", "हां क्या", "ठीक", "यस एक कोक भी",
+    "ओके गूगल", "yes sir no", "uh yes maybe",
+])
+def test_spoken_but_not_a_clear_yes(text):
+    assert not is_clear_yes(text)
+
+
+@pytest.mark.parametrize("text, budget", [
+    ("तीन सौ के अंदर कुछ तीखा", 300), ("तीन सौ रुपये के अंदर डोसा", 300), ("तीन सौ रुपए से कम", 300), ("तीन सौ तक", 300),
+    ("तीन सौ पचास के अंदर", 350), ("पांच सौ से कम", 500), ("पाँच सौ का बजट है", 500), ("मेरा बजट चार सौ है", 400),
+    ("बजट है दो सौ रुपये", 200), ("सौ रुपये के अंदर", 100), ("एक सौ बीस के अंदर", 120), ("डेढ़ सौ के अंदर", 150),
+    ("ढाई सौ तक", 250), ("साढ़े तीन सौ के अंदर", 350), ("सवा दो सौ तक", 225), ("सवा सौ तक", 125), ("पौने दो सौ तक", 175),
+    ("एक हज़ार के अंदर", 1000), ("एक हजार से कम", 1000), ("दो हज़ार पाँच सौ तक", 2500), ("डेढ़ हजार तक", 1500),
+    ("3 सौ के अंदर", 300), ("300 के अन्दर", 300), ("अंडर तीन सौ", 300), ("अंडर 300", 300), ("पचास रुपये के अंदर", 50),
+    ("teen sau ke andar kuch spicy", 300), ("dhai sau tak", 250), ("paanch sau se kam", 500), ("ek hazaar ke andar", 1000),
+])
+def test_spoken_budget(text, budget):
+    assert stated_budget(text) == budget
+
+
+@pytest.mark.parametrize("text", [
+    "तीस मिनट के अंदर", "आधे घंटे में", "दो डोसा ऑर्डर कर दो", "तीन पनीर बिरयानी", "दो तीन सौ तक", "दो सौ तीन सौ तक",
+    "दो सौ निन्यानवे के अंदर", "do it", "please do two", "कुछ अच्छा खिला दो",
+])
+def test_spoken_words_that_are_not_one_clear_budget(text):
+    assert stated_budget(text) is None
+
+
+def test_english_budget_is_not_mixed_with_the_hindi_word_do():
+    assert stated_budget("under 300 do it") == 300
+    assert stated_budget("budget 400, do teen dosa") == 400

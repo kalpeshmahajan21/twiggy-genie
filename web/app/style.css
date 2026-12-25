@@ -19,8 +19,9 @@ h1 { font-size: 20px; margin: 0; }
 .lines .user { margin-left: 20%; padding: 8px 12px; background: #eee; }
 .lines .tool { color: #555; font-size: 14px; }
 .error { color: #b00020; }
-.page main form { display: flex; gap: 8px; padding: 16px; border-top: 1px solid #ccc; }
+.page main form { display: flex; gap: 8px; padding: 8px 16px 16px; }
 .page main form input { flex: 1; min-width: 0; }
+.voice { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; padding: 8px 16px 0; border-top: 1px solid #ccc; }
 aside { border-left: 1px solid #ccc; padding: 16px; overflow-y: auto; }
 aside h2 { font-size: 16px; margin: 0; }
 aside ul { padding: 0; list-style: none; }

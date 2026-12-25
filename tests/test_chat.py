@@ -429,3 +429,18 @@ def test_every_tool_has_a_friendly_line():
     assert set(agent.REFUSED_LINES) == {
         "search_restaurants", "get_menu", "add_to_cart", "view_cart",
         "preview_order", "place_order", "track_order", "cancel_order"}
+
+
+def test_a_whole_order_in_spoken_hindi(chat, script):
+    seen = script([call("search_restaurants", query="dosa")], [call("add_to_cart", dish_id=DISH)], [call("preview_order")],
+                  "अच्छा डोसा है।", place_newest, [call("preview_order")], "यह बिल है।", place_newest,
+                  "ऑर्डर हो गया।")
+    user, say = chat()
+    events = say("तीन सौ के अंदर डोसा ऑर्डर करो")
+    assert of_type(events, "preview")[0]["preview"]["budget"] == 300
+    assert reply(events).endswith("(हाँ/नहीं)")
+    assert ("place_order", False) in tool_ends(say("हम्म"))  # not clear, so only a new bill
+    assert user.get("/api/orders/latest").status_code == 404
+    assert ("place_order", True) in tool_ends(say("यस"))
+    assert user.get("/api/orders/latest").status_code == 200
+    assert "speech recognition" in seen[0]["system"]

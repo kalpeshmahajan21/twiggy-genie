@@ -132,3 +132,22 @@
 **Open**
 - The 8 extra evals need about 80 Gemini calls. Only 53 of 500 were left on 25 Dec, so they run after 1:30 PM on 26 Dec.
 - Run 2 was slower than run 1 (6.7 s against 4.7 s per message). Database tests ran on the same Neon project at that time, which may be the reason. Not proven.
+
+## Stage 6: 25 Dec 2026
+
+**Built:** README, ARCHITECTURE, two public demo logins, and voice in Hindi and English.
+
+**What broke**
+- Hindi speech recognition writes everything in Devanagari, even English words. "यस" and "ओके" were not a yes, and "तीन सौ के अंदर" was not a budget. Both are now read by code in `chat_rules.py` and `hindi_numbers.py`.
+- "दो तीन सौ" means 200 or 300. A simple reader would add it up to 500. The code now accepts only one clear number.
+
+**Where AI helped**
+- Claude Code wrote both documents, the tests and the voice code. It tried the page with a fake microphone and a fake LLM. It cannot speak into a real microphone, so I test that myself.
+
+**Decided**
+- Voice is only a layer in one file, `web/app/voice.js`. A spoken yes passes the same check as a typed yes.
+- Speech with low confidence is shown on screen but never sent to the chat, so it can never place an order.
+- The microphone counts only while listening, so Genie cannot answer its own question.
+
+**Open**
+- Some browsers do not say how sure they are. Then we rely on the yes rule: every word must be a yes word.
