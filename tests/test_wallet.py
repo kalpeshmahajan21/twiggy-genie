@@ -398,10 +398,17 @@ def test_the_chat_of_an_eval_user_never_mentions_a_wallet(chat, script):
     assert "wallet" not in seen[0]["system"].split("THIS USER")[1].lower()
 
 
-def test_cancel_in_the_chat_tells_the_model_about_the_money(demo_chat, script):
+@pytest.mark.parametrize("message, start", [
+    ("cancel my order", "Your order is cancelled. Rs 343 of demo money is back in your demo wallet. You now have Rs 2,000."),
+    ("mera order cancel kar do", "Aapka order cancel ho gaya."), ("मेरा ऑर्डर कैंसल कर दो", "आपका ऑर्डर कैंसल हो गया।"),
+])
+def test_cancel_in_the_chat_says_the_real_balance(demo_chat, script, message, start):
+    """On the live site the model once told an old balance after a cancel. Now our code writes this answer."""
     user, say = demo_chat
-    id = order_id(user)
-    seen = script([call("cancel_order", order_id=id)], "Cancelled.")
-    say("cancel my order")
-    assert "343" in str(seen[1]["contents"][-1]) and "demo money" in str(seen[1]["contents"][-1])
-    assert balance(user) == 2000
+    script([call("cancel_order", order_id=order_id(user))], "You have Rs 1,657.")
+    text = reply(say(message))
+    assert text.startswith(start) and "Rs 2,000" in text and "1,657" not in text and balance(user) == 2000
+
+
+def test_cancel_answers_the_new_balance(demo):
+    assert demo.cancel(order_id(demo)).json()["wallet_left"] == 2000

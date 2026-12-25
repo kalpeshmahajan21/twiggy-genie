@@ -281,6 +281,7 @@ class Order(BaseModel):
     map: DeliveryMap | None = Field(description="null for a cancelled order")
     payment: Payment | None = Field(description="null for a user without a demo wallet")
     refunded: int = Field(description="Demo money that went back to the wallet when this order was cancelled")
+    wallet_left: int | None = Field(default=None, description="Only in the answer to cancel_order: the demo money after the refund")
 
 
 class PlaceResult(BaseModel):

@@ -241,5 +241,6 @@
 - I decided: the way of paying is stored with the confirmation id. Else a yes to a cash bill could take demo money.
 - What broke: "Only this restaurant has this size" was not true if others had it but were closed or over the budget. A test showed this, and the sentence now says what we really know.
 - What broke: with two equal prices the line did not say why one was the best deal. Now it shows both ratings.
+- What broke on the live site: after a cancel the money was back, but the model told an old balance. Now our code writes that answer.
 - What broke in the evals: Sarvam asked "shall I add it?" and added the dish in the same step, so the user saw two questions. Our code now holds a question back until it knows that no tool call follows.
 - Evals on Sarvam, once: 38 of 40 with 1 violation, and 8 of 8. The run is saved as it was, from before the last fix.

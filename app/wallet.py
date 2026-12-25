@@ -41,8 +41,9 @@ def pay(conn, user, total):
 
 
 def give_back(conn, order):
-    """Return the money of a cancelled order. cancel_order holds the order, so this runs once per order."""
-    conn.execute("UPDATE users SET wallet_balance = wallet_balance + %s WHERE id = %s", (order["total"], order["user_id"]))
+    """Return the money of a cancelled order. cancel_order holds the order, so this runs once per order. Returns the new balance."""
+    return conn.execute("UPDATE users SET wallet_balance = wallet_balance + %s WHERE id = %s RETURNING wallet_balance",
+                        (order["total"], order["user_id"])).fetchone()["wallet_balance"]
 
 
 def fill(user):

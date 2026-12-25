@@ -13,7 +13,7 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from app import catalog, chat_store, llm, mood, no_ai, suggestions, wallet
-from app.chat_rules import (WALLET_WORDS, bill_text, deal_line, genie_is_female, is_question, only_about_payment, payment_wish,
+from app.chat_rules import (WALLET_WORDS, bill_text, deal_line, genie_is_female, is_question, money_back_text, only_about_payment, payment_wish,
                             placed_text, remove_bill, remove_health_claims, remove_questions)
 from app.errors import ServiceError
 from app.quantity import ASK, Wish
@@ -171,7 +171,7 @@ def shorten(tool, result):
                 "eta": result["order"] and result["order"]["eta_minutes"]}
     order = {key: result[key] for key in ("id", "status", "restaurant_name", "total", "minutes_left")}
     if result["refunded"]:
-        order["note"] = f"Rs {result['refunded']} of demo money went back to the demo wallet. Tell the user this"
+        order["note"] = f"Rs {result['refunded']} of demo money went back to the demo wallet"
     return order
 
 
@@ -467,7 +467,7 @@ async def answer(user, message, token, port, emit, usage, deadline):
                     await in_thread(chat_store.save, user["id"], ("model", [{"text": text}]))  # it was sent while it came
                 return
 
-            answers = []
+            answers, money_back = [], ""
             for call in calls:
                 name = call["name"]
                 searches += name == "search_restaurants"
@@ -484,8 +484,13 @@ async def answer(user, message, token, port, emit, usage, deadline):
                     bill = bill_text(result, language)
                 if ok and name == "place_order" and result["status"] == "needs_second_confirmation":
                     bill = bill_text(result["cart"], language, second=True)
+                if ok and name == "cancel_order" and result["refunded"]:
+                    money_back = money_back_text(result, language)
                 answers.append(tool_answer(call, ok, result))
 
+            if money_back and len(calls) == 1:  # the model could tell an old balance
+                await finish(turn, money_back, ("model", parts), ("tool", answers))
+                return
             if bill and not asks_something:  # nothing left to say, so do not wait for the model once more
                 await finish(turn, bill, ("model", parts), ("tool", answers))
                 return

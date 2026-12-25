@@ -200,7 +200,7 @@ It holds demo money only. `wallet_limit` is NULL when the wallet is off, and "ad
 4. The balance cannot go below zero: the UPDATE has `wallet_balance >= total` in its WHERE, and the table has a CHECK as well.
 5. `cancel_order` locks the order. The first call marks it as cancelled and gives the money back. The next one sees that and stops.
 
-"Cash on delivery" and "add demo money" are answered by our code. If the message also changes the cart, the model gets it.
+"Cash on delivery", "add demo money" and the answer after a refund are written by our code, so the balance is always right. If the message also changes the cart, the model gets it.
 Users of `/api/eval/token` have `is_eval`, so they can never have a wallet.
 
 ## Safety rules and where they live

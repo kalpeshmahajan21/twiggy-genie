@@ -240,16 +240,19 @@ PLACED_WORDS = {
 PAID_WORDS = {
     "English": {
         "wallet": "Your order is placed. Rs {total:,} paid from your demo wallet. Rs {left:,} left.",
+        "back": "Your order is cancelled. Rs {total:,} of demo money is back in your demo wallet. You now have Rs {left:,}.",
         "cash": "Your order is placed. You pay Rs {total:,} with cash on delivery (simulated).",
         "time": " It arrives in about {eta} minutes.",
     },
     "Hinglish": {
         "wallet": "Aapka order ho gaya. Rs {total:,} aapke demo wallet se pay hue. Rs {left:,} bache hain.",
+        "back": "Aapka order cancel ho gaya. Rs {total:,} demo money aapke demo wallet mein wapas aa gaye. Ab Rs {left:,} hain.",
         "cash": "Aapka order ho gaya. Aap Rs {total:,} cash on delivery (simulated) denge.",
         "time": " Lagbhag {eta} minute mein pahunchega.",
     },
     "Hindi in Devanagari script": {
         "wallet": "आपका ऑर्डर हो गया। Rs {total:,} आपके डेमो वॉलेट से दिए गए। Rs {left:,} बचे हैं।",
+        "back": "आपका ऑर्डर कैंसल हो गया। Rs {total:,} डेमो मनी आपके डेमो वॉलेट में वापस आ गई। अब Rs {left:,} हैं।",
         "cash": "आपका ऑर्डर हो गया। आप Rs {total:,} कैश ऑन डिलीवरी (सिर्फ़ डेमो) देंगे।",
         "time": " लगभग {eta} मिनट में पहुँचेगा।",
     },
@@ -262,6 +265,10 @@ def placed_text(order, language, left=None):
         words = PAID_WORDS[language]
         return (words[order["payment"]] + words["time"]).format(total=order["total"], left=left, eta=order["eta_minutes"])
     return PLACED_WORDS[language].format(total=order["total"], eta=order["eta_minutes"])
+
+
+def money_back_text(order, language):
+    return PAID_WORDS[language]["back"].format(total=order["refunded"], left=order["wallet_left"])
 
 
 # ---------- How the user wants to pay ----------

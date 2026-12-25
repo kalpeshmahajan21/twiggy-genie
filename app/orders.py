@@ -234,6 +234,5 @@ def cancel_order(user, order_id):
             raise ServiceError("too_late_to_cancel", f"Order {order_id} is {order['status']}. "
                                                      "It can only be cancelled while PLACED or ACCEPTED")
         conn.execute("UPDATE orders SET cancelled_at = now() WHERE id = %s", (order_id,))
-        if order["payment"] == "wallet":
-            wallet.give_back(conn, order)
-        return read_order(conn, user, order_id)
+        left = wallet.give_back(conn, order) if order["payment"] == "wallet" else None
+        return {**read_order(conn, user, order_id), "wallet_left": left}
