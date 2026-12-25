@@ -383,3 +383,25 @@ def test_done_event_has_the_token_count(chat, monkeypatch):
         yield "parts", [{"text": "hi"}]
     monkeypatch.setattr(llm, "stream", fake)
     assert chat()[1]("hi")[-1] == {"type": "done", "usage": [{"model": "m", "input_tokens": 10, "output_tokens": 2}]}
+
+
+def test_search_stops_after_4_tries_so_the_model_explains(chat, script):
+    seen = script(*[[call("search_restaurants", query="unicorn")]] * 5, "Sorry, nobody sells unicorn.")
+    events = chat()[1]("order a unicorn")
+    assert [ok for _, ok in tool_ends(events)] == [True] * 4 + [False]
+    assert "tell the user" in last_result(seen[-1]["contents"], "search_restaurants")["error"].lower()
+
+
+def test_an_allergy_we_cannot_check_is_explained(chat, script):
+    seen = script("hi", "hi")
+    chat(allergens=["very spicy", "peanut"])[1]("hi")
+    assert "cannot check these allergies: very_spicy" in seen[0]["system"]
+    chat(allergens=["peanut"])[1]("hi")
+    assert "cannot check" not in seen[1]["system"]
+
+
+def test_a_bill_copied_by_the_model_is_shown_only_once(chat, script):
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")],
+           "Crispy and rated 4.1.\nYour bill from Chaat Hub 1:\n1 x Mysore Masala Dosa: Rs 343\nPlace this order for Rs 343? (yes/no)")
+    text = reply(chat()[1]("order a dosa"))
+    assert text.startswith("Crispy and rated 4.1.") and text.count("Your bill from") == text.count("(yes/no)") == 1

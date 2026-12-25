@@ -4,6 +4,11 @@ import { useState } from "react";
 import { call, saveToken } from "./api";
 
 const CITIES = ["Bengaluru", "Chennai", "Delhi", "Hyderabad", "Mumbai", "Pune"];
+// The only allergens we have data for. Anything else would block every dish.
+const ALLERGENS = {
+  dairy: "Dairy", egg: "Egg", fish: "Fish", gluten: "Gluten",
+  peanut: "Peanut", shellfish: "Shellfish", soy: "Soy", tree_nut: "Tree nuts",
+};
 const DIETS = { veg: "Vegetarian", jain: "Jain", eggetarian: "Eggetarian", nonveg: "Non-vegetarian" };
 
 export default function Login({ onLogIn }) {
@@ -13,9 +18,10 @@ export default function Login({ onLogIn }) {
 
   async function submit(event) {
     event.preventDefault();
-    const form = Object.fromEntries(new FormData(event.target));
+    const data = new FormData(event.target);
+    const form = Object.fromEntries(data);
     if (isNew) {
-      form.allergens = form.allergens.split(",").map((word) => word.trim()).filter(Boolean);
+      form.allergens = data.getAll("allergens");
       form.budget = form.budget ? Number(form.budget) : null;
     }
     setError("");
@@ -54,7 +60,15 @@ export default function Login({ onLogIn }) {
                 {Object.entries(DIETS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
-            <label>Allergies, separated by commas <input name="allergens" placeholder="peanut, dairy" /></label>
+            <fieldset>
+              <legend>Allergies</legend>
+              {Object.entries(ALLERGENS).map(([value, label]) => (
+                <label key={value} className="check">
+                  <input type="checkbox" name="allergens" value={value} /> {label}
+                </label>
+              ))}
+              <p>We can only check these eight. If you have another allergy, please do not order here.</p>
+            </fieldset>
             <label>Usual budget in Rs (optional) <input name="budget" type="number" min="1" /></label>
           </>
         )}

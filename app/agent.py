@@ -12,8 +12,10 @@ from mcp.client.streamable_http import streamable_http_client
 from app import chat_store, llm
 from app.chat_rules import bill_text, remove_questions
 from app.errors import ServiceError
+from app.safety import KNOWN_ALLERGENS
 
 MAX_TOOL_CALLS = 8
+MAX_SEARCHES = 4  # after this the model must explain what it found, not search for ever
 TOOL_TIMEOUT_SECONDS = 30
 MESSAGE_TIMEOUT_SECONDS = 120
 BUSY_MESSAGE = "The AI is busy right now. Your cart is safe. Please try again in a minute."
@@ -77,6 +79,10 @@ def system_prompt(user, cart_is_empty, budget, language):
         "The cart is empty" if cart_is_empty else "The cart is not empty",
         f"Reply language: {language}. Use it even if your earlier replies used another language or script",
     ]
+    unknown = [allergen for allergen in user["allergens"] if allergen not in KNOWN_ALLERGENS]
+    if unknown:
+        facts.append(f"We cannot check these allergies: {', '.join(unknown)}. So every dish is blocked. Do not search. "
+                     f"Tell the user this, and that we can only check {', '.join(sorted(KNOWN_ALLERGENS))}")
     return PROMPT + "\n\nTHIS USER\n- " + "\n- ".join(facts)
 
 
@@ -161,7 +167,7 @@ async def answer(user, token, port, emit, usage):
     budget = await in_thread(chat_store.budget_from_chat, user["id"])
     language = await in_thread(chat_store.language_of_chat, user["id"])
     history = await in_thread(chat_store.load_history, user["id"])
-    calls_made = 0
+    calls_made = searches = 0
     bill = ""  # set by a preview. From then on our code, not the model, asks the final question
 
     async with connect(port, token) as mcp:
@@ -190,6 +196,8 @@ async def answer(user, token, port, emit, usage):
             if not calls or not may_call_tools:
                 text = chat_store.message_text(parts)
                 if bill:
+                    title = bill.split("\n")[0]
+                    text = text.split(title)[0]  # the model sometimes copies an earlier bill
                     text = f"{remove_questions(text)}\n\n{bill}".strip()
                     emit({"type": "text", "text": text})
                 elif not text:
@@ -202,7 +210,10 @@ async def answer(user, token, port, emit, usage):
             for call in calls:
                 name, args = call["name"], call.get("args") or {}
                 emit({"type": "tool_start", "name": name, "args": args})
-                if calls_made < MAX_TOOL_CALLS:
+                searches += name == "search_restaurants"
+                if name == "search_restaurants" and searches > MAX_SEARCHES:
+                    ok, result = False, "No more searches. Tell the user what is not possible and offer the best you found"
+                elif calls_made < MAX_TOOL_CALLS:
                     ok, result = await call_tool(mcp, user, budget, tool_names, name, args)
                 else:
                     ok, result = False, "Too many tool calls. Answer the user with what you have"

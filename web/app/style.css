@@ -7,6 +7,7 @@ h1 { font-size: 20px; margin: 0; }
 .login { max-width: 360px; margin: 40px auto; padding: 0 16px; }
 .login form, .login label { display: grid; gap: 4px; }
 .login form { gap: 12px; margin: 16px 0; }
+.login .check { display: inline-flex; align-items: center; gap: 6px; margin-right: 16px; }
 .link { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
 
 .page { display: grid; grid-template: auto 1fr / 1fr 300px; height: 100dvh; }
