@@ -2,15 +2,18 @@
 import asyncio
 import json
 import logging
+from collections.abc import Callable
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from functools import partial
 
 import anyio.to_thread
 import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import chat_store, llm, suggestions
-from app.chat_rules import bill_text, remove_questions
+from app import chat_store, llm, no_ai, suggestions
+from app.chat_rules import bill_text, placed_text, remove_questions
 from app.errors import ServiceError
 from app.safety import KNOWN_ALLERGENS
 
@@ -29,7 +32,6 @@ REFUSED_LINES = {
 MAX_SEARCHES = 4  # after this the model must explain what it found, not search for ever
 TOOL_TIMEOUT_SECONDS = 30
 MESSAGE_TIMEOUT_SECONDS = 120
-BUSY_MESSAGE = "The AI is busy right now. Your cart is safe. Please try again in a minute."
 
 log = logging.getLogger("cravegenie")
 in_thread = anyio.to_thread.run_sync  # database calls block, so they run in a thread
@@ -186,24 +188,92 @@ async def call_tool(mcp, user, budget, tool_names, name, args):
 
 # ---------- One message ----------
 
-async def answer(user, token, port, emit, usage):
+@dataclass
+class Turn:
+    """Everything that stays the same while we answer one message."""
+    mcp: Client
+    user: dict
+    budget: int | None  # what the user said in the chat
+    language: str
+    tool_names: set
+    emit: Callable  # sends an event to the user
+
+
+async def run_tool(turn, name, args, refused=None):
+    """Run one tool and show it to the user: the step, the new cart, the new bill. Returns (ok, result).
+
+    refused is a reason not to run it at all."""
+    turn.emit({"type": "tool_start", "name": name, "args": args})
+    if refused:
+        ok, result = False, refused
+    else:
+        ok, result = await call_tool(turn.mcp, turn.user, turn.budget, turn.tool_names, name, args)
+    if not ok:
+        log.warning("%s refused: %s", name, result)
+    turn.emit({"type": "tool_end", "name": name, "ok": ok, "note": "" if ok else REFUSED_LINES.get(name, "Trying another way")})
+    if ok and name == "add_to_cart":
+        turn.emit({"type": "cart", "cart": result})
+    if ok and name == "preview_order":
+        turn.emit({"type": "preview", "preview": result})
+    if ok and name == "place_order":
+        result = {**result, "cart": (await turn.mcp.call_tool("view_cart", {})).structured_content}
+        turn.emit({"type": "cart", "cart": result["cart"]})
+    return ok, result
+
+
+def tool_answer(call, ok, result):
+    """The answer to a tool call, in the form that the model reads."""
+    response = shorten(call["name"], result) if ok else {"error": result}
+    return {"functionResponse": {"id": call.get("id"), "name": call["name"], "response": response}}
+
+
+async def finish(turn, text, *earlier):
+    """Send the final text and save it, together with the tool calls that came before it."""
+    turn.emit({"type": "text", "text": text})
+    await in_thread(chat_store.save, turn.user["id"], *earlier, ("model", [{"text": text}]))
+
+
+async def place_agreed(turn, bill_id):
+    """The user said a clear yes to this bill, so our code places the order. The model is not asked.
+
+    True if the user got an answer. False if the order was refused: then the model explains it and shows a new bill."""
+    call = {"name": "place_order", "args": {"confirmation_id": bill_id}}
+    ok, result = await run_tool(turn, call["name"], call["args"])
+    saved = [("model", [{"functionCall": call}]), ("tool", [tool_answer(call, ok, result)])]
+    if not ok:
+        await in_thread(chat_store.save, turn.user["id"], *saved)
+        return False
+    if result["status"] == "needs_second_confirmation":
+        text = bill_text(result["cart"], turn.language, second=True)
+    else:
+        text = placed_text(result["order"], turn.language)
+    await finish(turn, text, *saved)
+    return True
+
+
+async def answer(user, message, token, port, emit, usage):
     """Talk to the model and run its tool calls until it has a final reply.
 
     emit(event) sends an event to the user. usage is a list that collects the tokens of every LLM call.
     """
     budget = await in_thread(chat_store.budget_from_chat, user["id"])
     language = await in_thread(chat_store.language_of_chat, user["id"])
-    history = await in_thread(chat_store.load_history, user["id"])
-    suggested = await in_thread(suggestions.suggest, user)
-    calls_made = searches = 0
-    bill = ""  # set by a preview. From then on our code, not the model, asks the final question
+    agreed = await in_thread(chat_store.agreed_bill, user["id"])
 
     async with connect(port, token) as mcp:
         tools = await list_tools(mcp)
-        tool_names = {tool["name"] for tool in tools}
+        turn = Turn(mcp, user, budget, language, {tool["name"] for tool in tools}, emit)
+        if agreed and await place_agreed(turn, agreed):
+            return
+
+        history = await in_thread(chat_store.load_history, user["id"])
+        suggested = await in_thread(suggestions.suggest, user)
         cart = (await mcp.call_tool("view_cart", {})).structured_content
         system = system_prompt(user, cart_is_empty=not cart["items"], budget=budget, language=language,
                                suggested=suggested)
+        calls_made = searches = 0
+        cart_changed = False
+        bill = ""  # set by a preview. From then on our code, not the model, asks the final question
 
         while True:
             may_call_tools = calls_made < MAX_TOOL_CALLS
@@ -219,7 +289,7 @@ async def answer(user, token, port, emit, usage):
             except llm.LLMError as error:
                 log.warning("LLM failed: %s", error)
                 if not bill:  # a bill can be shown without the model
-                    emit({"type": "error", "message": BUSY_MESSAGE})
+                    await answer_without_ai(turn, message, suggested, cart_changed)
                     return
             calls = [part["functionCall"] for part in parts if "functionCall" in part]
             if not calls or not may_call_tools:
@@ -227,46 +297,42 @@ async def answer(user, token, port, emit, usage):
                 if bill:
                     title = bill.split("\n")[0]
                     text = text.split(title)[0]  # the model sometimes copies an earlier bill
-                    text = f"{remove_questions(text)}\n\n{bill}".strip()
-                    emit({"type": "text", "text": text})
+                    await finish(turn, f"{remove_questions(text)}\n\n{bill}".strip())
                 elif not text:
-                    text = "Sorry, I got a bit lost. Could you say that again?"
-                    emit({"type": "text", "text": text})
-                await in_thread(chat_store.save, user["id"], ("model", [{"text": text}]))
+                    await finish(turn, "Sorry, I got a bit lost. Could you say that again?")
+                else:
+                    await in_thread(chat_store.save, user["id"], ("model", [{"text": text}]))  # it was sent while it came
                 return
 
             answers = []
             for call in calls:
-                name, args = call["name"], call.get("args") or {}
-                emit({"type": "tool_start", "name": name, "args": args})
+                name = call["name"]
                 searches += name == "search_restaurants"
-                if name == "search_restaurants" and searches > MAX_SEARCHES:
-                    ok, result = False, "No more searches. Tell the user what is not possible and offer the best you found"
-                elif calls_made < MAX_TOOL_CALLS:
-                    ok, result = await call_tool(mcp, user, budget, tool_names, name, args)
-                else:
-                    ok, result = False, "Too many tool calls. Answer the user with what you have"
+                refused = None
+                if calls_made >= MAX_TOOL_CALLS:
+                    refused = "Too many tool calls. Answer the user with what you have"
+                elif name == "search_restaurants" and searches > MAX_SEARCHES:
+                    refused = "No more searches. Tell the user what is not possible and offer the best you found"
+                ok, result = await run_tool(turn, name, call.get("args") or {}, refused)
                 calls_made += 1
-                note = "" if ok else REFUSED_LINES.get(name, "Trying another way")
-                if not ok:
-                    log.warning("%s refused: %s", name, result)
-                emit({"type": "tool_end", "name": name, "ok": ok, "note": note})
                 if ok and name == "add_to_cart":
-                    emit({"type": "cart", "cart": result})
-                    bill = ""  # the cart changed, so an earlier bill is no longer right
+                    cart_changed, bill = True, ""  # an earlier bill is no longer right
                 if ok and name == "preview_order":
-                    emit({"type": "preview", "preview": result})
                     bill = bill_text(result, language)
-                if ok and name == "place_order":
-                    cart = (await mcp.call_tool("view_cart", {})).structured_content
-                    emit({"type": "cart", "cart": cart})
-                    if result["status"] == "needs_second_confirmation":
-                        bill = bill_text(cart, language, second=True)
-                response = shorten(name, result) if ok else {"error": result}
-                answers.append({"functionResponse": {"id": call.get("id"), "name": name, "response": response}})
+                if ok and name == "place_order" and result["status"] == "needs_second_confirmation":
+                    bill = bill_text(result["cart"], language, second=True)
+                answers.append(tool_answer(call, ok, result))
 
             await in_thread(chat_store.save, user["id"], ("model", parts), ("tool", answers))
             history += [{"role": "model", "parts": parts}, {"role": "user", "parts": answers}]
+
+
+async def answer_without_ai(turn, message, suggested, cart_changed):
+    """Every model is out. Say so, and then do what simple rules can do."""
+    turn.emit({"type": "error", "message": no_ai.WORDS[turn.language]["no_ai"]})
+    food = await in_thread(no_ai.food_words, message, turn.user)
+    text = await no_ai.reply(message, food, turn.language, suggested["dishes"], partial(run_tool, turn), cart_changed)
+    await finish(turn, text)
 
 
 # ---------- Streaming ----------
@@ -281,7 +347,7 @@ async def run_message(user, token, port, text, emit):
     try:
         async with asyncio.timeout(MESSAGE_TIMEOUT_SECONDS):
             await in_thread(chat_store.save, user["id"], ("user", [{"text": text}]))
-            await answer(user, token, port, emit, usage)
+            await answer(user, text, token, port, emit, usage)
     except Exception as error:
         log.error("Chat failed: %s", type(error).__name__)
         emit({"type": "error", "message": "Something went wrong. Your cart is safe. Please try again."})

@@ -1,4 +1,6 @@
-"""Turns spoken Hindi numbers into digits: "तीन सौ के अंदर" and "teen sau ke andar" become "300 के अंदर", "300 ke andar"."""
+"""Turns number words into digits: "तीन सौ के अंदर", "teen sau ke andar" and "under five hundred" become "300 के अंदर",
+"300 ke andar" and "under 500"."""
+import re
 import unicodedata
 
 SMALL = {
@@ -8,7 +10,10 @@ SMALL = {
     50: "पचास pachas pachaas", 60: "साठ", 70: "सत्तर sattar", 75: "पचहत्तर", 80: "अस्सी assi", 90: "नब्बे nabbe",
     1.5: "डेढ़ dedh", 2.5: "ढाई dhai",
 }
-SCALES = {100: "सौ sau", 1000: "हज़ार हजार hazaar hazar hajar"}
+ENGLISH = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen " \
+          "nineteen"
+ENGLISH_TENS = "twenty thirty forty fifty sixty seventy eighty ninety"
+SCALES = {100: "सौ sau hundred", 1000: "हज़ार हजार hazaar hazar hajar thousand"}
 PARTS = {0.5: "साढ़े saadhe sadhe", 0.25: "सवा sawa", -0.25: "पौने paune"}  # added to the next number: साढ़े तीन is 3.5
 
 
@@ -17,6 +22,9 @@ def by_word(table):
 
 
 SMALL, SCALES, PARTS = by_word(SMALL), by_word(SCALES), by_word(PARTS)
+UNITS = {word: value for value, word in enumerate(ENGLISH.split()[:9], start=1)}
+TENS = {word: value * 10 for value, word in enumerate(ENGLISH_TENS.split(), start=2)}
+SMALL |= {word: value for value, word in enumerate(ENGLISH.split(), start=1)} | TENS
 
 
 def read_number(words):
@@ -37,7 +45,8 @@ def read_number(words):
                 current = amount * 100
             part = 0
         else:
-            if current is not None and current % 100:
+            after_tens = word in UNITS and current is not None and current % 100 in TENS.values()  # "forty five"
+            if current is not None and current % 100 and not after_tens:
                 return None  # a small number right after another small number
             current = (current or 0) + (SMALL[word] if word in SMALL else int(word))
     number = total + (current or 0)
@@ -45,7 +54,8 @@ def read_number(words):
 
 
 def number_words_to_digits(text):
-    words = unicodedata.normalize("NFC", text).split()
+    text = re.sub(r"\b(hundred|thousand) and\b", r"\1", unicodedata.normalize("NFC", text))
+    words = re.sub(r"\ba (hundred|thousand)\b", r"one \1", text).split()
     out, run = [], []
     for i, word in enumerate([*words, ""]):  # the empty word closes a number at the end
         before_scale = word.isdecimal() and i + 1 < len(words) and words[i + 1] in SCALES  # "3 सौ"

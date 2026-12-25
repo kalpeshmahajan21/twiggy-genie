@@ -143,6 +143,7 @@ async def chat(user: CurrentUser, message: ChatMessage, request: Request):
     """Stream the answer as server-sent events: text, tool_start, tool_end, cart, preview, error, done."""
     token = request.headers["authorization"].split(" ", 1)[1]
     port = request.scope["server"][1]  # the port we are running on, so the agent can call our own /mcp
+    await agent.in_thread(chat_store.count_message, user)
     events = agent.start_message(user, token, port, message.message)
     return StreamingResponse(events, media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 

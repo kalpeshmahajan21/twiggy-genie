@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 import httpx2
 import pytest
 
-from app import agent, llm
+from app import agent, chat_store, llm
 from app.db import transaction
 from tests.conftest import error_code
 from tests.test_orders import count_orders
@@ -16,6 +16,10 @@ DISH = "D0001"  # Mysore Masala Dosa, Rs 343
 
 def call(name, **args):
     return {"functionCall": {"name": name, "args": args, "id": name}}
+
+
+def user_id(user):
+    return user.get("/api/me").json()["id"]
 
 
 def last_result(contents, name):
@@ -202,25 +206,23 @@ def test_anything_but_a_clear_yes_is_refused(chat, script, answer):
 
 
 def test_a_yes_does_not_cover_a_newer_preview(chat, script):
-    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Shall I?",
-           [call("add_to_cart", dish_id=DISH)], [call("preview_order")], place_newest, "ok")
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Shall I?")
     user, say = chat()
     say("order a dosa")
-    assert ("place_order", False) in tool_ends(say("yes"))  # the model changed the cart after the yes
-    assert count_orders(user) == 0
+    chat_store.save(user_id(user), ("user", [{"text": "yes"}]))
+    user.add(DISH)
+    newer = user.preview().json()["confirmation_id"]  # the cart changed after the yes
+    assert "not answered this bill" in chat_store.why_not_place(user_id(user), newer)
+    assert chat_store.agreed_bill(user_id(user)) is None
 
 
 def test_an_old_id_is_refused_after_a_newer_preview(chat, script):
-    def place_oldest(contents):
-        ids = [p["functionResponse"]["response"]["confirmation_id"] for c in contents for p in c["parts"]
-               if p.get("functionResponse", {}).get("name") == "preview_order"]
-        return [call("place_order", confirmation_id=ids[0])]
-    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], [call("preview_order")], "Shall I?",
-           place_oldest, "ok")
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], [call("preview_order")], "Shall I?")
     user, say = chat()
-    say("order a dosa")
-    assert ("place_order", False) in tool_ends(say("yes"))
-    assert count_orders(user) == 0
+    old, new = [e["preview"]["confirmation_id"] for e in of_type(say("order a dosa"), "preview")]
+    chat_store.save(user_id(user), ("user", [{"text": "yes"}]))
+    assert "not the newest" in chat_store.why_not_place(user_id(user), old)
+    assert chat_store.agreed_bill(user_id(user)) == new
 
 
 def test_second_id_above_2000_needs_its_own_yes(chat, script):
@@ -229,7 +231,7 @@ def test_second_id_above_2000_needs_its_own_yes(chat, script):
     user, say = chat()
     say("order 10 dosas")
     events = say("yes")
-    assert tool_ends(events) == [("place_order", True), ("place_order", False)]  # asked again, then blocked
+    assert tool_ends(events) == [("place_order", True)]  # asked again, nothing is placed
     assert count_orders(user) == 0
     say("yes")
     assert count_orders(user) == 1
@@ -484,3 +486,176 @@ def test_the_model_is_told_when_the_usual_is_not_possible(chat, script):
     _, say = chat()
     say("my usual please")
     assert "no usual dish yet" in seen[1]["system"]
+
+
+# ---------- A clear yes does not need the model ----------
+
+@pytest.fixture
+def no_ai(monkeypatch):
+    """Every model is out. Counts how often we asked."""
+    def setup():
+        asked = []
+
+        async def out(*args, **kwargs):
+            asked.append(args)
+            raise llm.LLMError("every model has reached its limit")
+            yield
+        monkeypatch.setattr(llm, "stream", out)
+        return asked
+    return setup
+
+
+def order_a_dosa(chat, script, message="order a dosa", quantity=1):
+    script([call("add_to_cart", dish_id=DISH, quantity=quantity)], [call("preview_order")], "Good one.")
+    user, say = chat()
+    say(message)
+    return user, say
+
+
+def test_a_clear_yes_places_the_order_without_the_model(chat, script, no_ai):
+    user, say = order_a_dosa(chat, script)
+    asked = no_ai()
+    events = say("yes")
+    assert asked == []
+    assert [e["type"] for e in events] == ["tool_start", "tool_end", "cart", "text", "done"]  # the tool step is still shown
+    assert tool_ends(events) == [("place_order", True)] and "343" in reply(events)
+    assert count_orders(user) == 1
+    assert user.get("/api/chat").json()["messages"][-1]["text"] == reply(events)
+
+
+def test_the_reply_after_a_yes_is_in_the_users_language(chat, script):
+    _, say = order_a_dosa(chat, script, "मुझे डोसा चाहिए")
+    assert "ऑर्डर" in reply(say("हाँ मंगवा दो"))
+
+
+def test_two_yeses_above_2000_work_without_the_model(chat, script, no_ai):
+    user, say = order_a_dosa(chat, script, "order 10 dosas", quantity=10)
+    asked = no_ai()
+    text = reply(say("yes"))
+    assert "2,000" in text and text.endswith("Place this order for Rs 3430? (yes/no)")
+    assert count_orders(user) == 0
+    say("yes")
+    assert count_orders(user) == 1 and asked == []
+
+
+def test_a_second_yes_works_after_the_first_one_failed(chat, script, monkeypatch):
+    user, say = order_a_dosa(chat, script)
+    real = agent.call_tool
+
+    async def broken(*args):
+        raise RuntimeError("the connection was lost")
+    monkeypatch.setattr(agent, "call_tool", broken)
+    assert of_type(say("yes"), "error")
+    assert count_orders(user) == 0
+    monkeypatch.setattr(agent, "call_tool", real)
+    say("haan")
+    assert count_orders(user) == 1
+    say("yes")  # one more yes orders nothing new
+    assert count_orders(user) == 1
+
+
+@pytest.mark.parametrize("after_the_bill, allowed", [
+    (["yes"], True), (["yes", "haan"], True), (["yes", "yes", "ok"], True),
+    (["is it spicy?", "yes"], False), (["yes", "but no onions"], False), (["yes", "no", "yes"], False),
+    (["yes", "ASSISTANT", "yes"], False), (["ASSISTANT", "yes"], False),
+])
+def test_which_yes_counts_after_a_bill(chat, script, after_the_bill, allowed):
+    user, _ = order_a_dosa(chat, script)
+    for text in after_the_bill:
+        role = "model" if text == "ASSISTANT" else "user"
+        chat_store.save(user_id(user), (role, [{"text": "Do you want fries too?" if role == "model" else text}]))
+    assert (chat_store.agreed_bill(user_id(user)) is not None) == allowed
+
+
+def test_when_the_order_is_refused_the_model_takes_over(chat, script):
+    user, say = order_a_dosa(chat, script)
+    user.add(DISH)  # the cart changed on another page, so the bill is old
+    seen = script([call("preview_order")], "The bill has changed.")
+    events = say("yes")
+    assert tool_ends(events) == [("place_order", False), ("preview_order", True)]
+    assert "error" in last_result(seen[0]["contents"], "place_order")
+    assert count_orders(user) == 0 and reply(events).endswith("Place this order for Rs 686? (yes/no)")
+
+
+# ---------- Without AI ----------
+
+def test_without_ai_we_say_so_and_still_search(chat, no_ai):
+    no_ai()
+    events = chat(city="Pune", diet="veg")[1]("order something like a masala dosa under 400 please")
+    assert "AI" in of_type(events, "error")[0]["message"]
+    assert tool_ends(events) == [("search_restaurants", True)]
+    assert "Masala Dosa" in reply(events) and " from " in reply(events) and "Rs " in reply(events)
+
+
+@pytest.mark.parametrize("message, word", [("bhai kuch accha khana do", "abhi"), ("मुझे डोसा चाहिए", "अभी"), ("a dosa", "right now")])
+def test_the_ai_message_is_in_the_users_language(chat, no_ai, message, word):
+    no_ai()
+    assert word in of_type(chat()[1](message), "error")[0]["message"]
+
+
+def test_a_whole_order_without_ai(chat, no_ai):
+    asked = no_ai()
+    user, say = chat(city="Pune", diet="veg")
+    line = next(line for line in reply(say("masala dosa")).split("\n") if line.startswith("- "))
+    dish = line.removeprefix("- ").split(":")[0]  # the user copies what we told them to write
+    events = say("2 " + dish)
+    assert tool_ends(events)[-2:] == [("add_to_cart", True), ("preview_order", True)]
+    assert reply(events).endswith("(yes/no)")
+    assert [item["quantity"] for item in user.cart()["items"]] == [2]
+    assert "2 x" in reply(say("show my cart"))
+    before = len(asked)
+    assert ("place_order", False) not in tool_ends(say("bill please"))
+    say("yes")
+    assert count_orders(user) == 1 and len(asked) == before + 1  # only "bill please" asked the model, the yes did not
+    assert "minutes" in reply(say("where is my order"))
+
+
+def test_without_ai_the_allergy_and_budget_checks_stay(chat, no_ai, find_dish):
+    no_ai()
+    peanut = find_dish("'peanut' = ANY(d.allergens) AND d.veg_type = 'veg' AND r.is_open")
+    with transaction() as conn:
+        place = conn.execute("SELECT name, city FROM restaurants WHERE id = %s", (peanut["restaurant_id"],)).fetchone()
+    user, say = chat(allergens=["peanut"], city=place["city"])
+    events = say(f"{peanut['name']} from {place['name']}")
+    assert ("add_to_cart", True) not in tool_ends(events) and user.cart()["items"] == []
+
+
+def test_a_no_without_ai_orders_nothing(chat, script, no_ai):
+    user, say = order_a_dosa(chat, script)
+    no_ai()
+    assert ("place_order", True) not in tool_ends(say("nahi"))
+    assert count_orders(user) == 0
+
+
+def test_an_ai_failure_after_adding_does_not_add_twice(chat, monkeypatch):
+    steps = [[call("add_to_cart", dish_id=DISH)]]
+
+    async def fails_later(*args, **kwargs):
+        if not steps:
+            raise llm.LLMError("busy")
+        yield "parts", steps.pop(0)
+    monkeypatch.setattr(llm, "stream", fails_later)
+    user, say = chat()
+    events = say("a mysore masala dosa")
+    assert user.cart()["items"][0]["quantity"] == 1
+    assert reply(events).endswith("Place this order for Rs 343? (yes/no)")
+
+
+# ---------- 100 messages a day ----------
+
+def test_100_messages_a_day_for_each_user(server, chat, script):
+    script("hi", "hi")
+    user, say = chat()
+    say("hi")
+    with transaction() as conn:
+        conn.execute("UPDATE chat_usage SET messages = 99 WHERE user_id = %s", (user_id(user),))
+    say("the last one")
+    httpx2.delete(server + "/api/chat", headers=user.headers)  # a new chat does not give new messages
+    response = httpx2.post(server + "/api/chat", json={"message": "one more"}, headers=user.headers)
+    assert response.status_code == 429 and error_code(response) == "daily_limit"
+    assert "100" in response.text
+    assert chat()[1]("hi")  # another user is not affected
+    with transaction() as conn:
+        conn.execute("UPDATE chat_usage SET day = day - 1 WHERE user_id = %s", (user_id(user),))
+    script("hi")
+    say("a new day")

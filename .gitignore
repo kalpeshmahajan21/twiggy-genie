@@ -22,4 +22,4 @@ node_modules/
 web/AGENTS.md
 
 # When the evals called the LLM
-evals/results/llm_calls.json
+evals/results/llm_calls*.json

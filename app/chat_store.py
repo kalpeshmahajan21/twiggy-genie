@@ -1,10 +1,12 @@
-"""Saves the conversation, and answers the two questions the chat rules ask about it."""
+"""Saves the conversation, counts the messages of the day, and knows if the user said yes to the bill."""
 from psycopg.types.json import Jsonb
 
 from app.chat_rules import asks_for_yes, is_clear_yes, reply_language, stated_budget
 from app.db import transaction
+from app.errors import ServiceError
 
 HISTORY_ROWS = 24  # how much of the conversation the model sees
+MESSAGES_PER_DAY = 100
 NEW_BILL = "Call preview_order now to show a new bill, and stop"
 
 
@@ -71,24 +73,51 @@ def language_of_chat(user_id):
 def why_not_place(user_id, confirmation_id):
     """Return why this order may not be placed yet, or None if the user has clearly said yes to exactly this bill."""
     with transaction() as conn:
-        bill = conn.execute("SELECT id, total, created_at FROM confirmations WHERE user_id = %s "
-                            "ORDER BY created_at DESC LIMIT 1", (user_id,)).fetchone()
+        bill = newest_bill(conn, user_id)
         if bill is None:
             return "There is no bill yet. Call preview_order first"
         answers = conn.execute("SELECT id, parts FROM chat_messages WHERE user_id = %s AND role = 'user' "
                                "AND created_at > %s ORDER BY id", (user_id, bill["created_at"])).fetchall()
         if not answers:
             return "The user has not answered this bill yet. Stop here"
-        reply = conn.execute("SELECT parts FROM chat_messages WHERE user_id = %s AND role = 'model' AND id < %s "
-                             "ORDER BY id DESC LIMIT 1", (user_id, answers[0]["id"])).fetchone()
+        first = answers[0]["id"]
+        question = conn.execute("SELECT parts FROM chat_messages WHERE user_id = %s AND role = 'model' AND id < %s "
+                                "ORDER BY id DESC LIMIT 1", (user_id, first)).fetchone()
+        replies = conn.execute("SELECT count(*) AS count FROM chat_messages WHERE user_id = %s AND role <> 'user' "
+                               "AND id > %s", (user_id, first)).fetchone()["count"]
 
     if confirmation_id != bill["id"]:
         return "That is not the newest confirmation id. " + NEW_BILL
-    if len(answers) > 1:
-        return "The user said something else after the bill, so this yes may be about that. " + NEW_BILL
-    if reply is None or not asks_for_yes(message_text(reply["parts"]), bill["total"]):
+    if replies:
+        return "We already answered after this bill, so this yes may be about something else. " + NEW_BILL
+    if question is None or not asks_for_yes(message_text(question["parts"]), bill["total"]):
         return "The user has not seen this bill in the chat. " + NEW_BILL
-    if not is_clear_yes(message_text(answers[0]["parts"])):
+    # Usually there is one answer. There are more if we failed after the first yes and the user said yes again.
+    if not all(is_clear_yes(message_text(answer["parts"])) for answer in answers):
         return ("The user's message is not a clear yes. If they asked for a change, make it and call preview_order. "
                 "If they asked a question, answer it")
     return None
+
+
+def newest_bill(conn, user_id):
+    return conn.execute("SELECT id, total, created_at FROM confirmations WHERE user_id = %s "
+                        "ORDER BY created_at DESC LIMIT 1", (user_id,)).fetchone()
+
+
+def agreed_bill(user_id):
+    """The id of the newest bill if the user has clearly said yes to it, or None."""
+    with transaction() as conn:
+        bill = newest_bill(conn, user_id)
+    return bill["id"] if bill and why_not_place(user_id, bill["id"]) is None else None
+
+
+def count_message(user):
+    """Count one chat message of today in India. Refuse it if the user already sent 100."""
+    with transaction() as conn:
+        counted = conn.execute(
+            "INSERT INTO chat_usage (user_id, day, messages) VALUES (%s, (now() AT TIME ZONE 'Asia/Kolkata')::date, 1) "
+            "ON CONFLICT (user_id, day) DO UPDATE SET messages = chat_usage.messages + 1 WHERE chat_usage.messages < %s "
+            "RETURNING messages", (user["id"], MESSAGES_PER_DAY)).fetchone()
+    if counted is None:
+        raise ServiceError("daily_limit", f"You have sent {MESSAGES_PER_DAY} messages today, which is the limit. Your cart "
+                                          "is safe. Please come back after midnight, India time", 429)

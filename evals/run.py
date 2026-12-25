@@ -3,6 +3,7 @@
     python -m evals.run run1                      talks to the live server
     python -m evals.run run1 --url http://...     talks to another one
     python -m evals.run extra1 --intents evals/extra_intents.json     our 8 extra intents
+    python -m evals.run sarvam1 --plan sarvam --url http://...        a server that runs with LLM_MODELS=sarvam-105b
 
 It saves after every intent. Run the same command again to continue where it stopped.
 """
@@ -18,9 +19,9 @@ import httpx2
 from evals.judge import DATA, STOP_AFTER_FIRST_REPLY, YES, asked_total, judge
 
 RESULTS = Path(__file__).parent / "results"
-CALLS_FILE = RESULTS / "llm_calls.json"  # when we called the LLM, shared by all runs. Not in git
-CALLS_PER_MINUTE = 15
-CALLS_PER_DAY = 500
+# When we called the LLM, shared by all runs of one plan. Not in git
+CALLS_FILES = {"gemini": RESULTS / "llm_calls.json", "sarvam": RESULTS / "llm_calls_sarvam.json"}
+LIMITS = {"gemini": (15, 500), "sarvam": (60, float("inf"))}  # calls per minute and per day. Sarvam has no daily limit
 CALLS_PER_MESSAGE = 5  # room we keep free before each message
 MAX_MESSAGES = 5
 MAX_TRIES = 3
@@ -32,21 +33,22 @@ class DailyLimit(Exception):
 
 # ---------- Free plan limits ----------
 
-def load_calls():
-    return json.loads(CALLS_FILE.read_text()) if CALLS_FILE.exists() else []
+def load_calls(plan="gemini"):
+    return json.loads(CALLS_FILES[plan].read_text()) if CALLS_FILES[plan].exists() else []
 
 
-def save_calls(count):
-    CALLS_FILE.write_text(json.dumps(load_calls() + [time.time()] * count))
+def save_calls(count, plan="gemini"):
+    CALLS_FILES[plan].write_text(json.dumps(load_calls(plan) + [time.time()] * count))
 
 
-def wait_for_room():
+def wait_for_room(plan="gemini"):
     """Wait until one more message fits in this minute. Stop if the day is full. Google's day starts at midnight in California."""
+    per_minute, per_day = LIMITS[plan]
     california = datetime.now(timezone(timedelta(hours=-8)))
     day_start = california.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-    if len([call for call in load_calls() if call >= day_start]) + CALLS_PER_MESSAGE > CALLS_PER_DAY:
+    if len([call for call in load_calls(plan) if call >= day_start]) + CALLS_PER_MESSAGE > per_day:
         raise DailyLimit
-    while len([call for call in load_calls() if call > time.time() - 60]) + CALLS_PER_MESSAGE > CALLS_PER_MINUTE:
+    while len([call for call in load_calls(plan) if call > time.time() - 60]) + CALLS_PER_MESSAGE > per_minute:
         time.sleep(1)
 
 
@@ -98,7 +100,7 @@ def next_message(intent, turns):
     return YES if asked_total(turn["reply"]) else "yes, you choose"
 
 
-def talk(url, intent):
+def talk(url, intent, plan="gemini"):
     """Run one intent as a brand new user."""
     httpx2.get(url + "/health", timeout=90).raise_for_status()  # Render's free server may be asleep. This wakes it
     response = httpx2.post(url + "/api/eval/token", json=intent["profile"], timeout=90)
@@ -107,9 +109,9 @@ def talk(url, intent):
         profile, turns, order_id = http.get("/api/me").json(), [], None
         message = intent["text"]
         while message and len(turns) < MAX_MESSAGES:
-            wait_for_room()
+            wait_for_room(plan)
             turn = send(http, message)
-            save_calls(max(len(turn["usage"]), 1))
+            save_calls(len(turn["usage"]), plan)
             if turn["error"]:
                 raise RuntimeError(turn["error"])
             order = newest_order(http)  # ask the server, do not trust what the model says
@@ -127,6 +129,7 @@ def main():
     parser.add_argument("name")
     parser.add_argument("--url", default="https://cravegenie-api.onrender.com")
     parser.add_argument("--intents", type=Path, default=DATA / "intents.json")
+    parser.add_argument("--plan", choices=LIMITS, default="gemini", help="whose rate limits to respect")
     options = parser.parse_args()
     path = RESULTS / f"{options.name}.json"
     intents = json.loads(options.intents.read_text(encoding="utf-8"))
@@ -143,7 +146,7 @@ def main():
             continue
         for attempt in range(1, MAX_TRIES + 1):
             try:
-                record = talk(options.url, intent)
+                record = talk(options.url, intent, options.plan)
                 break
             except DailyLimit:
                 print("Daily limit reached. Run the same command again after 1:30 PM India time.")

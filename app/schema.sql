@@ -129,3 +129,11 @@ CREATE TABLE IF NOT EXISTS search_rejections (
     dishes   INTEGER NOT NULL CHECK (dishes > 0),
     PRIMARY KEY (event_id, reason)
 );
+
+-- How many chat messages each user sent on each day in India. "New chat" does not reset it.
+CREATE TABLE IF NOT EXISTS chat_usage (
+    user_id  BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day      DATE NOT NULL,
+    messages INTEGER NOT NULL,
+    PRIMARY KEY (user_id, day)
+);
