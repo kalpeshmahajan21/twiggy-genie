@@ -211,7 +211,7 @@
 - Older chat tests changed, because the bill now comes without a last sentence from the model. No safety test got weaker.
 - New: login limit, "Try the demo", and a simple map with a simulated rider. Three tests needed a real key. Now none do, checked in a fresh clone.
 
-## Quantity, money and Sarvam first (26 Dec)
+**Quantity, money and Sarvam first (26 Dec)**
 
 - What broke: "order 10 paneer biryanis", the dish does not exist, "you choose", and only 1 was in the cart. The model forgot the 10.
 - Fix: `quantity.py` reads the numbers from the user's own messages and our code puts them in the cart. It also handles "for two", "make it three", number words, several dishes and swaps, in English, Hindi and Hinglish. If it is unclear, we ask.
