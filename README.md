@@ -119,7 +119,7 @@ another AI. Every intent is listed in [evals/RESULTS.md](evals/RESULTS.md).
 
 ### The same evals on Sarvam 105B only
 
-Sarvam is our third model. These runs used a local server, so its times cannot be compared directly with the runs above.
+Sarvam is our third model. These runs used a local server, so their times cannot be compared directly with the runs above.
 Every intent is in [evals/RESULTS_SARVAM.md](evals/RESULTS_SARVAM.md).
 
 | | 40 intents, run 1 | 40 intents, run 2 | 8 extra, run 1 | 8 extra, run 2 | 8 extra, run 3 |

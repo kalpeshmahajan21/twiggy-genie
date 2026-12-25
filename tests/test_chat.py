@@ -779,16 +779,21 @@ def test_a_question_next_to_an_order_is_answered_before_the_bill(chat, script):
 
 @pytest.fixture
 def slow_model(monkeypatch):
-    """After the given steps, the model never answers again."""
+    """After the given steps, the model never answers again. Returns a list: how long we waited for it, in seconds."""
     def setup(*steps):
-        steps = list(steps)
+        steps, waited = list(steps), []
 
         async def fake_stream(*args, **kwargs):
             if not steps:
-                await asyncio.sleep(60)
+                start = time.monotonic()
+                try:
+                    await asyncio.sleep(60)
+                finally:
+                    waited.append(time.monotonic() - start)
             yield "parts", steps.pop(0)
         monkeypatch.setattr(llm, "stream", fake_stream)
         monkeypatch.setattr(agent, "AI_SECONDS", 1)
+        return waited
     return setup
 
 
@@ -799,10 +804,9 @@ def test_the_limit_for_one_message_is_twelve_seconds():
 @pytest.mark.parametrize("message, words", [("a masala dosa", "too long"), ("bhai masala dosa chahiye", "zyada time"),
                                             ("मसाला डोसा चाहिए", "ज़्यादा समय")])
 def test_a_slow_message_ends_honestly_without_ai(chat, slow_model, message, words):
-    slow_model()
-    start = time.monotonic()
+    waited = slow_model()
     events = chat()[1](message)
-    assert time.monotonic() - start < 4
+    assert sum(waited) < 2  # only the model. A database far away makes the rest slower
     assert words in of_type(events, "error")[0]["message"]
     assert "Masala Dosa" in reply(events)
 
