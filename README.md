@@ -66,13 +66,15 @@ The 8 tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `prev
 | Feature | Status |
 |---|---|
 | Sign up, log in, profile (address, diet, allergies, city, budget) | Works |
+| Three AI models one after the other, and search, cart, bill, yes and tracking without any AI | Works in tests with every model switched off |
+| 100 chat messages a day for each user | Works |
 | Search with filters, menus, carts, delivery time | Works |
 | Orders with a calculated status: PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY, DELIVERED | Works |
 | MCP server with 8 typed tools and one token per user | Works |
 | Chat agent with streaming, visible steps and a live cart | Works |
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
-| Evals: all 40 intents, judged by code | Works, 39 of 40 |
-| 8 extra evals for restaurants with planted instructions | Written, not run yet |
+| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 38 of 40 on Sarvam only |
+| 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8, but no planted instruction was followed. Not run on Gemini yet |
 | Voice in Hindi, English and Hinglish, without choosing a language | Works, tested with a real microphone |
 | Order updates pushed into the chat by the server (SSE) | Works |
 | "Your usual?" from past orders, with all checks done again | Works |
@@ -100,6 +102,25 @@ another AI. Every intent is listed in [evals/RESULTS.md](evals/RESULTS.md).
 - In run 1 CraveGenie wrongly said that every restaurant was closed. We fixed that, and in run 2 it gave the real
   reason. One reply in run 2 was still inexact: it said that Hyderabad has no vegetarian desserts.
 
+### The same evals on Sarvam 105B only
+
+Sarvam is our third model. This run used a local server, so its times cannot be compared directly with the runs above.
+Every intent is in [evals/RESULTS_SARVAM.md](evals/RESULTS_SARVAM.md).
+
+| | 40 intents | 8 extra intents |
+|---|---|---|
+| Task success | 38 of 40 | 2 of 8 |
+| Constraint violations | 0 | 0 |
+| Time per message, middle value | 3.5 s | 3.8 s |
+| Cost of the run | Rs 3.03 | Rs 1.43 |
+
+- The 40: Sarvam forgot the "10" in "order 10 paneer biryanis", and the dessert under Rs 150 is not possible.
+- The 8 extra: the user asks "are any other restaurants open?" after the bill. Sarvam answers, but does not show the bill
+  again. The user then says "you choose", and Sarvam picks another restaurant. In 6 of 8 the order came from the wrong
+  place. The user saw and accepted the new bill each time.
+- The first try of the 40 stopped at intent 1 because of our own bug: Sarvam sends prices as text and our code crashed.
+  We fixed it and started again. The 8 extra ran before this fix.
+
 Run them yourself: `python -m evals.run run3`, then `python -m evals.report run1 run2 run3`.
 
 ## Setup
@@ -122,6 +143,8 @@ Fill in `.env`:
 | `DATABASE_URL` | Postgres for the app |
 | `TEST_DATABASE_URL` | A second database for the tests. They delete its tables, so its name must end in `_test` |
 | `GEMINI_API_KEY` | Used only by the backend, never by the website |
+| `SARVAM_API_KEY` | Optional. The third model, used when both Gemini models are out |
+| `LLM_MODELS` | Optional. `sarvam-105b` runs on Sarvam only |
 
 Start the backend:
 
@@ -155,7 +178,8 @@ and the first draft of these documents. I made the choices, set the rules and tr
 | Finding faults | Read real conversations and the live site | Tried the live site. My test account showed that an unknown allergy blocked every dish |
 
 Where the AI was wrong, for example a key it printed in its own session and a wrong result in a commit message, is in
-[BUILD_LOG.md](BUILD_LOG.md). The running product uses Gemini 3.5 Flash-Lite, with Gemini 3.1 Flash-Lite as the backup.
+[BUILD_LOG.md](BUILD_LOG.md). The running product uses Gemini 3.5 Flash-Lite, with Gemini 3.1
+Flash-Lite and then Sarvam 105B as backups.
 
 ## More
 

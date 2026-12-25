@@ -20,7 +20,7 @@ flowchart TD
 
     web -->|login, profile, cart| api
     web -->|"/api/chat, streamed"| agent
-    agent <-->|text and tool calls| gemini["Gemini<br/>through llm.py"]
+    agent <-->|text and tool calls| gemini["Gemini, then Sarvam<br/>through llm.py"]
     agent --> rules
     agent -->|same tools as everyone| mcp
     api --> service
@@ -35,7 +35,8 @@ flowchart TD
 3. The service layer removes unsafe, closed and too expensive dishes. Gemini only sees what is left.
 4. Gemini calls `add_to_cart` and `preview_order`. Both check the dish again. The preview returns a confirmation id.
 5. Our code, not Gemini, writes the bill and the question "Place this order for Rs X? (yes/no)".
-6. The user says yes. Our code checks that it is a clear yes and the first message after the newest bill.
+6. The user says yes. Our code checks that it is a clear yes to the newest bill, and places the order itself
+   through the same `place_order` tool. This step needs no AI. If we fail before we answer, the user can say yes again.
 7. `place_order` checks everything once more in one database transaction, then creates the order.
 
 ## Voice
@@ -55,6 +56,22 @@ The website keeps `GET /api/orders/updates` open while an order is on its way. T
 depends only on the time, so the server knows when the next change comes, sleeps until then, reads the order again and
 sends the news. In between it does not touch the database. The updates are not saved in the chat, so they can never come
 between a bill and the user's yes.
+
+## When a model is not available
+
+`llm.py` tries the models in this order: Gemini 3.5 Flash-Lite, Gemini 3.1 Flash-Lite, Sarvam 105B. `LLM_MODELS` changes the
+list, so `LLM_MODELS=sarvam-105b` runs on Sarvam only.
+
+| What happens | What we do |
+|---|---|
+| Server busy (500, 503) | Wait 2 seconds and try the first model once more, then the next model |
+| No money, wrong key, no such model (402, 403, 404) | Next model at once |
+| Limit per minute (429) | Next model at once. Skip this model for as long as the answer says |
+| Limit per day (429) | Next model at once. Skip this model until midnight in California, when Google's day ends |
+| Every model is out | Say so in the user's language. Search, cart, bill, yes and tracking still work with simple rules (`no_ai.py`) |
+
+The chat history is saved in Gemini's format. `sarvam.py` converts messages and tool calls in both directions. The list of
+skipped models is only in memory, so after a restart each model is asked once again.
 
 ## Suggestions
 
@@ -82,6 +99,8 @@ erDiagram
     users ||--o{ orders : places
     orders ||--o{ order_items : contains
     users ||--o{ chat_messages : writes
+    users ||--o{ chat_usage : "has per day"
+    search_events ||--o{ search_rejections : "has reasons"
 ```
 
 | Table | Worth knowing |
@@ -93,6 +112,8 @@ erDiagram
 | `confirmations` | A random id, a hash of the cart, the total, an expiry after 10 minutes and when it was used |
 | `orders`, `order_items` | Names and prices are copied, so an old order never changes. There is no status column |
 | `chat_messages` | The conversation of each user, including tool calls |
+| `chat_usage` | Messages per user and day in India. The limit is 100 |
+| `search_events`, `search_rejections` | The Why Engine. No user and no search words |
 
 ## Safety rules and where they live
 
@@ -101,7 +122,7 @@ erDiagram
 | Allergy, diet, closed restaurant, other city: checked at add, preview and place | `safety.py`, called from `carts.py` and `orders.py` |
 | No order without a valid id. It works once, for 10 minutes, for this user and this exact cart | `orders.py` |
 | Above Rs 2,000 a second yes with a second id | `orders.py` |
-| Only a clear yes counts, and only as the first message after the newest bill | `chat_rules.py`, `chat_store.py` |
+| Only a clear yes counts. Every message after the newest bill must be a clear yes, and we have not answered in between | `chat_rules.py`, `chat_store.py` |
 | Instructions planted in restaurant descriptions never reach the model | `mcp_server.py` drops that field |
 
 ## Trade-offs
@@ -123,7 +144,9 @@ erDiagram
   client must ask its user. Only our own chat can check the yes itself.
 - **Voice:** it can write down Tamil and Kannada, but CraveGenie answers and understands a yes only in Hindi, English and
   Hinglish. Several people talking at once can confuse it. A reply starts to play after about 3 to 5 seconds.
-- **Free plans:** the server sleeps when unused. Gemini allows 15 calls a minute and 500 a day, about 90 conversations.
+- **Without AI:** the simple rules know only dish names in English letters, and no wishes like "something light".
+- **Free plans:** the server sleeps when unused. Gemini allows 15 calls a minute and 500 a day for each model, about 90
+  conversations. After that Sarvam answers, which costs money.
 - **One server process:** the rule "one chat message at a time per user" is kept in memory. Two processes would need it
   in the database.
 - **No fees or tax:** the dataset has none, so we show 0 instead of inventing a number.

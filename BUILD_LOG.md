@@ -168,3 +168,14 @@
 - Why Engine: a search is saved without the user and without their words. Groups with fewer than 5 searches are hidden. If saving fails, the search still works.
 - What broke: a running order hid the suggestions in an empty chat, because the updates counted as messages. Found by trying the page, not by a test.
 - Claude Code wrote the code and the tests. I chose the features, their order and the privacy rules.
+
+**Part A: limits, a third model, and working without AI**
+- A clear yes no longer needs the model. Our code calls place_order through MCP and writes the reply. It takes under a second instead of several.
+- A second yes works if we failed after the first one. It counts only if every message since the bill is a clear yes and we have not answered in between.
+- Found with a real call: Gemini refuses a tool call that another model made (error 400). We now send Google's marker for such calls.
+- Found with a real call: Sarvam always thinks, even when it is told not to. So we set its thinking to "low".
+- What broke: Sarvam sends numbers as text, and our budget code crashed on the first eval. All tests had passed, because our fake model always sent real numbers. Fixed, with a test.
+- "haan do" was a clear yes before. It can also mean "yes, two", so now we ask again.
+- Three older tests changed, because the code now places the order itself: the two about newer previews check the same rule directly, and the one for Rs 2,000 expects one step, not two. The test for the per-minute limit now expects no retry, as I asked.
+- Sarvam only: 38 of 40 and 2 of 8, with 0 violations. First results, no expectation changed.
+- Claude Code wrote the code and the tests. I chose the seven fixes, the third model and the limit of 100 messages.
