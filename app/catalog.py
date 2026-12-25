@@ -59,6 +59,43 @@ def named_dish(query, dishes):
     return max((name for name in names if name <= name_words(query)), key=len, default=None)
 
 
+# Dishes of the same kind. The dataset does not say which dishes are alike, so I wrote this list by hand.
+SAME_KIND = [
+    {"biryani", "pulao", "rice", "khichdi"},
+    {"dosa", "idli", "uttapam", "upma", "vada"},
+    {"noodle", "chowmein", "manchurian", "schezwan"},
+    {"curry", "makhani", "korma", "josh", "kadai"},
+    {"paratha", "roti", "naan", "kulcha"},
+    {"roll", "wrap", "burger", "sandwich", "pav"},
+    {"salad", "bowl", "sprout"},
+    {"dessert", "cake", "brownie", "jamun", "rasmalai", "custard", "kheer"},
+]
+SAYS_LITTLE = {"masala", "veg", "butter"}  # a Paneer Butter Masala is not like a Masala Dosa
+
+
+def closeness(asked, name):
+    """How close a dish is to the words the user asked for: 1 for each word they share, and 1 for the same kind."""
+    words = name_words(name)
+    return len((asked & words) - SAYS_LITTLE) + any(asked & kind and words & kind for kind in SAME_KIND)
+
+
+def close_dishes(user, filters, max_price):
+    """For a dish that this city does not have: up to 2 close dishes that pass every rule, the closest first."""
+    asked = name_words(f"{filters.query or ''} {filters.cuisine or ''}")
+    restaurants, dishes = read_city(user)
+    found = []
+    for dish in dishes:
+        restaurant = restaurants[dish["restaurant_id"]]
+        dish = {**add_details(dish, restaurant), "restaurant": restaurant["name"]}
+        if closeness(asked, dish["name"]) and not why_removed(user, dish, restaurant, filters, max_price):
+            found.append(dish)
+    found.sort(key=lambda d: (-closeness(asked, d["name"]), -d["rating"], d["eta_minutes"], d["id"]))
+    different = {}  # the best dish of each name, so we never offer the same dish twice
+    for dish in found:
+        different.setdefault(dish["name"].split(" (")[0], dish)
+    return list(different.values())[:2]
+
+
 def why_removed(user, dish, restaurant, filters, max_price):
     """Return every rule that removes this dish from the results. An empty list means it is a match."""
     rules = {
@@ -122,8 +159,10 @@ def search_restaurants(user, filters):
     over_limit = None
     if too_expensive and not found:
         over_limit = {"limit": max_price, "cheapest": min(too_expensive)}
+    missing = not removed["matching"] and not similar  # the city does not have this at all
     return {"restaurants": found[:filters.limit], "removed": None if found else removed, "over_limit": over_limit,
-            "no_match": None if removed["matching"] or similar else no_match(user, filters),
+            "no_match": no_match(user, filters) if missing else None,
+            "close_dishes": close_dishes(user, filters, max_price) if missing else [],
             "similar": None if found else min(similar, key=lambda dish: dish["price"], default=None)}
 
 

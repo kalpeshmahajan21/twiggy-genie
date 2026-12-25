@@ -139,10 +139,17 @@ class SimilarDish(BaseModel):
     price: int
 
 
+class CloseDish(Dish):
+    restaurant_id: str
+    restaurant: str = Field(description="Name of the restaurant")
+
+
 class SearchResult(BaseModel):
     restaurants: list[SearchHit]
     removed: Removed | None = Field(description="Only set when nothing was found: why dishes were left out")
     no_match: str | None = Field(description="Only set when no name in this city matches. No filter was the reason")
+    close_dishes: list[CloseDish] = Field(description="Only with no_match: up to 2 close dishes that this user can order. "
+                                                      "Offer them, and add one only after the user agrees")
     over_limit: OverLimit | None = Field(description="Only set when nothing was found and some dishes only cost too much")
     similar: SimilarDish | None = Field(description="Only set when nothing was found: a different dish with a similar name")
 

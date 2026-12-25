@@ -22,6 +22,7 @@ WORDS = {
                     "do without it.",
         "found": "I found these. To order one, write it like this: {example}",
         "no_match": "No restaurant in {city} has {food}, at any price.",
+        "close": "These are close to it, and safe for you. To order one, write it like this: {example}",
         "nothing": "I found nothing that is safe for you, open and in your budget.",
         "help": "Please write a dish name in English letters, such as \"paneer tikka\". You can also write \"bill\", "
                 "\"cart\" or \"track\".",
@@ -38,6 +39,7 @@ WORDS = {
                     "AI ke bina main itna kar sakti hoon:",
         "found": "Yeh mila. Order karne ke liye aise likhiye: {example}",
         "no_match": "{city} mein kisi bhi restaurant ke paas {food} nahi hai, kisi bhi daam par.",
+        "close": "Yeh usse milte-julte hain aur aapke liye safe hain. Order karne ke liye aise likhiye: {example}",
         "nothing": "Aapke liye safe, khula aur budget ke andar kuch nahi mila.",
         "help": "Dish ka naam English letters mein likhiye, jaise \"paneer tikka\". Aap \"bill\", \"cart\" ya \"track\" "
                 "bhi likh sakte hain.",
@@ -55,6 +57,7 @@ WORDS = {
                     "AI के बिना मैं इतना कर सकती हूँ:",
         "found": "यह मिला। ऑर्डर करने के लिए ऐसे लिखिए: {example}",
         "no_match": "{city} में किसी भी रेस्टोरेंट के पास {food} नहीं है, किसी भी दाम पर।",
+        "close": "ये उससे मिलते-जुलते हैं और आपके लिए सुरक्षित हैं। ऑर्डर करने के लिए ऐसे लिखिए: {example}",
         "nothing": "आपके लिए सुरक्षित, खुला और बजट के अंदर कुछ नहीं मिला।",
         "help": "डिश का नाम अंग्रेज़ी अक्षरों में लिखिए, जैसे \"paneer tikka\"। आप \"bill\", \"cart\" या \"track\" भी लिख सकते हैं।",
         "not_possible": "यह डिश अभी नहीं जुड़ सकती। रेस्टोरेंट बंद है, डिश मेन्यू में नहीं है, या आपकी डाइट या एलर्जी के लिए सही नहीं है।",
@@ -108,15 +111,16 @@ async def reply(message, food, city, language, suggested, run, cart_changed=Fals
         dishes = [{**dish, "restaurant": place["name"]} for place in (result["restaurants"] if ok else [])
                   for dish in place["matching_dishes"][:1]]
         if ok and result["no_match"]:
-            return words["no_match"].format(city=city, food=food)
+            sorry = words["no_match"].format(city=city, food=food)
+            return "\n".join([sorry, *([list_dishes(result["close_dishes"], words, "close")] if result["close_dishes"] else [])])
         return list_dishes(dishes[:3], words) if dishes else words["nothing"]
     return "\n".join([words["help"], *([list_dishes(suggested, words)] if suggested else [])])
 
 
-def list_dishes(dishes, words):
+def list_dishes(dishes, words, intro="found"):
     names = [f"{dish['name']} from {dish['restaurant']}" for dish in dishes]
     lines = [f"- {name}: Rs {dish['price']}, {dish['eta_minutes']} min" for name, dish in zip(names, dishes)]
-    return "\n".join([words["found"].format(example=names[0]), *lines])
+    return "\n".join([words[intro].format(example=names[0]), *lines])
 
 
 async def show_bill(words, language, run):

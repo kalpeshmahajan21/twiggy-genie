@@ -65,7 +65,8 @@ SEARCH
 - Our data is in English letters, so search with English words: "डोसा" is "dosa".
 - The message can come from speech recognition. If a food word looks wrong, use the food it sounds like.
 - Spicy: min_spice 3. Not spicy or light: max_spice 1. Dessert: cuisine Desserts.
-- If nothing is found, read "note" and "removed" to see why. Never blame the price if the note says it is not the reason. Try ONE wider search, for example another cuisine or no query.
+- If nothing is found, read "note" and "removed" to see why. Never blame the price if the note says it is not the reason. If the note gives close dishes,
+  offer only those and stop. Otherwise try ONE wider search, for example another cuisine or no query.
   Then say honestly why the first wish was not possible, and offer what you found. Do not add an alternative to the
   cart until the user agrees.
 
@@ -128,6 +129,13 @@ def shorten(tool, result):
                    for place in result["restaurants"][:5] for dish in place["matching_dishes"][:2]]
         over, similar = result["over_limit"], result["similar"]
         note = ""
+        if result["close_dishes"]:
+            options = [{**short_dish(dish), "restaurant": dish["restaurant"], "restaurant_id": dish["restaurant_id"]}
+                       for dish in result["close_dishes"]]
+            return {"options": options, "note": (
+                f"{result['no_match']}. Say this first, in the reply language: the city does not have it at all, so never "
+                "say 'right now' or 'today'. Then offer only these close dishes, which are safe for this user. Do not search again, and "
+                "do not add one before the user agrees")}
         if result["no_match"]:
             note = f"{result['no_match']}. Tell the user this honestly in your own words. Then you may offer something else"
         if over:
