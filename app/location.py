@@ -95,5 +95,5 @@ def fact(user, message):
         return ("The user shared their location. Search results are the nearest ones, and km is the distance. Say the km when you offer a dish. "
                 "Call a restaurant top rated, never famous")
     if asks_nearby(message) and not user["is_eval"]:
-        return "We do not know where the user is, only the city. Say that they can press Use my location to see what is near"
+        return "We do not know where the user is, only the city, so never call a place near, nearby or nearest. Offer top rated ones, and say that they can press Use my location to see what is near"
     return None

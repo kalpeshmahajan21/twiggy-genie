@@ -225,7 +225,7 @@ def test_without_a_location_the_model_answers_as_today(demo_chat, script):
     _, say = demo_chat
     seen = script("I am the model")
     assert reply(say("what's good nearby?")) == "I am the model"
-    assert "Use my location" in seen[0]["system"]
+    assert "Use my location" in seen[0]["system"] and "never call a place near" in seen[0]["system"]
 
 
 def test_the_suggested_dishes_are_nearest_first_with_their_distance(demo, monkeypatch):
