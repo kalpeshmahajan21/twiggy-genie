@@ -89,6 +89,7 @@ def test_streams_text_tools_and_cart(chat, script):
     assert [e["type"] for e in events] == ["tool_start", "tool_end", "cart", "text", "done"]
     assert of_type(events, "cart")[0]["cart"] == user.cart()
     assert {t["name"] for t in seen[0]["tools"]} == {
+        "show_care_message",  # only inside our chat, see mood.py. The MCP server still has 8 tools
         "search_restaurants", "get_menu", "add_to_cart", "view_cart",
         "preview_order", "place_order", "track_order", "cancel_order"}
 

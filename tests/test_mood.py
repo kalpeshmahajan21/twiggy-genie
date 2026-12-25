@@ -57,7 +57,7 @@ def test_hunger_and_orders_are_not_distress(text):
     assert mood.hears(text) is None
 
 
-@pytest.mark.parametrize("message, language", zip(DISTRESS, ["English", "Hinglish", "Hindi in Devanagari script"]))
+@pytest.mark.parametrize("message, language", list(zip(DISTRESS, ["English", "Hinglish", "Hindi in Devanagari script"])))
 def test_the_care_reply_comes_from_our_code(chat, script, message, language):
     seen = script("Have a brownie!")
     user, say = chat(city="Pune")
@@ -124,7 +124,7 @@ def test_other_moods_are_not_bad(text):
     assert mood.hears(text) is None
 
 
-@pytest.mark.parametrize("message, language", zip(LOW, LANGUAGES))
+@pytest.mark.parametrize("message, language", list(zip(LOW, LANGUAGES)))
 def test_one_warm_sentence_and_at_most_two_dishes(chat, script, message, language):
     seen = script("The model must not answer")
     user, say = chat(city="Pune", diet="nonveg")
@@ -157,7 +157,7 @@ def test_if_nothing_is_safe_we_say_so(chat):
     assert offered(text) == [] and mood.WORDS["English"]["nothing"] in text
 
 
-@pytest.mark.parametrize("first, second", zip(LOW, ["pehla wala", "the first one", "पहला वाला"]))
+@pytest.mark.parametrize("first, second", list(zip(LOW, ["pehla wala", "the first one", "पहला वाला"])))
 def test_the_user_chooses_and_then_the_dish_is_added(chat, script, first, second):
     def add_first(contents):
         options = [p["functionResponse"]["response"]["options"] for c in contents for p in c["parts"] if "functionResponse" in p][-1]
@@ -194,7 +194,7 @@ def test_saved_food_first_then_the_usual_dish(make_user, find_dish):
     assert names() == ["Gulab Jamun", "Idli Sambar"]
 
 
-@pytest.mark.parametrize("message, language", zip(LOW, LANGUAGES))
+@pytest.mark.parametrize("message, language", list(zip(LOW, LANGUAGES)))
 def test_a_saved_food_that_is_not_possible(chat, message, language):
     user, say = chat(city="Hyderabad", diet="veg")  # no desserts there
     assert save_food(user, "paneer biryani").status_code == 200
@@ -297,7 +297,7 @@ def test_with_an_illness_the_model_may_not_promise_a_cure(chat, script):
 
 # ---------- No means no ----------
 
-@pytest.mark.parametrize("first, no, language", zip(LOW, ["nahi chahiye", "no thanks", "नहीं"], LANGUAGES))
+@pytest.mark.parametrize("first, no, language", list(zip(LOW, ["nahi chahiye", "no thanks", "नहीं"], LANGUAGES)))
 def test_after_a_no_we_stop_offering(chat, script, first, no, language):
     seen = script("The model must not answer")
     user, say = chat(city="Pune")

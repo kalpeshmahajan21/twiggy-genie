@@ -82,7 +82,7 @@ def test_the_model_gets_only_the_close_dishes(chat, script):
     assert "Pune" in result["note"] and "Do not search again" in result["note"]
 
 
-@pytest.mark.parametrize("first, second", zip([order for order, _ in ORDERS], ["yes, the first one", "haan, pehla wala", "हाँ, पहला वाला"]))
+@pytest.mark.parametrize("first, second", list(zip([order for order, _ in ORDERS], ["yes, the first one", "haan, pehla wala", "हाँ, पहला वाला"])))
 def test_the_close_dish_gets_the_quantity(chat, script, make_user, first, second):
     dish = close(make_user(city="Pune", diet="veg"), query="biryani")[0]
     script([call("search_restaurants", query="biryani")], "Sorry.", [call("add_to_cart", dish_id=dish["id"], quantity=1)], [call("preview_order")])

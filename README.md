@@ -47,6 +47,19 @@ backend. We do not store them. Each user has 10 minutes of listening and 10,000 
 together have Rs 5 of voice a day, which is about 15 spoken answers. If Sarvam fails or a limit is reached, the browser's own voice and speech recognition take over. That recognition is weaker, needs Chrome
 or Edge, and sends the sound to the maker of the browser. The browser's own voice cannot be interrupted by talking.
 
+## Mood
+
+Say "I had a bad day", "aaj mera mood off hai" or "मूड खराब है". CraveGenie answers with one kind sentence and at most two
+dishes: first the food you saved, then your usual dish, then comfort dishes that exist in your city. Each one passes the diet,
+allergy, budget and opening checks. Nothing goes in the cart until you choose, and after a "no" it stops offering for 12 hours.
+
+- **Save a food:** "When my mood is off, I like brownies." You can see, change and delete it in Profile.
+- **What we keep:** the profile keeps only the name of the food. The chat keeps your messages, as before, until you clear it.
+- **Illness:** a kind word, no medical advice, and never a claim that food helps.
+- **Serious distress:** no food. A fixed text from our code asks the user to talk to someone they trust, and gives 112 and the
+  free helpline Tele-MANAS (14416). A list of phrases finds most such messages, and the model can call for the same text. No
+  list is complete, and CraveGenie is not a crisis service.
+
 ## Get a test token
 
 Each call creates a fresh user with this profile. The token works for the API and for MCP.
@@ -129,6 +142,7 @@ assistant, so there the assistant itself must wait for the yes.
 | Order updates pushed into the chat by the server (SSE) | Works |
 | "Your usual?" from past orders, with all checks done again | Works |
 | Suggestions by time of day in India | Works |
+| Mood: a kind sentence, up to two safe dishes, and a saved comfort food | Works in English, Hindi and Hinglish, also without AI |
 | [Why Engine](https://cravegenie.vercel.app/why): totals of why dishes were left out of searches | Works, with simulated data |
 | Payments and delivery | Not real. No money moves and no food is sent |
 
@@ -222,6 +236,8 @@ npm run dev
 
 Tests: `pytest` in the main folder and `npm test` in `web`. They use a fake LLM and pretend keys, so they need only
 `TEST_DATABASE_URL`, no API key.
+
+**Next step:** compare final bills across food apps, through official connections only. This is an idea and is not built.
 
 ## AI usage log
 

@@ -50,7 +50,7 @@ export default function ProfilePage({ onClose, onLogOut }) {
             {/* the key makes the field show the new value after saving */}
             <input key={profile.comfort_food} name="comfort_food" defaultValue={profile.comfort_food ?? ""} maxLength={100} />
           </label>
-          <p>When your mood is off, CraveGenie offers this first. We save only the food, never your mood.</p>
+          <p>When your mood is off, CraveGenie offers this first. Your profile keeps only the food, never your mood.</p>
           {profile.comfort_food && (
             <button type="button" className="link" disabled={saving} onClick={() => save({ comfort_food: null }, "Comfort food deleted.")}>
               Delete comfort food

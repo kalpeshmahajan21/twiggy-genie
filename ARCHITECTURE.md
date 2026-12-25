@@ -116,6 +116,19 @@ word with the wish ("paneer") or is of the same kind ("biryani" and "rice"). The
 so the kinds are a short list written by hand. Every offer passes the same rules as a normal search. The price rule checks one
 dish, not the price times the quantity. The bill shows if the whole order is over the budget.
 
+## Mood, illness and distress
+
+`mood.py` looks at every message before the model does. It checks for distress first, then illness, then a bad mood.
+
+- **Distress:** our code sends a fixed text and no food. For sentences that our list does not know, the model can call
+  `show_care_message`. This is not an MCP tool. It only makes our code send the same text.
+- **Bad mood:** our code writes the sentence and picks the dishes. It saves them in the chat like a search result, so the model
+  knows which dish "the first one" is.
+- **A message that also names a dish** goes to the model, with one extra line: be kind, and give no medical advice.
+- **Health claims:** `remove_health_claims` drops a sentence of the model that says a food helps against an illness.
+- **Comfort food:** `food_in` keeps only words from our dish names and a short list of other foods. So a mood or an illness cannot
+  get into the profile.
+
 ## Suggestions
 
 `GET /api/suggestions` returns the usual dish (ordered at least twice) and three dishes for the time of day in India. The
@@ -200,6 +213,8 @@ erDiagram
   model decides. The bill always shows the number before the user says yes. Other MCP clients send their own quantity.
 - **One server process:** the rule "one chat message at a time per user" is kept in memory. Two processes would need it
   in the database.
+- **Mood and distress:** lists of phrases are never complete, and a joke can get the care text. We prefer one care text too many.
+  A very unusual sentence depends on the model, and without a model only the list is left.
 - **No fees or tax:** the dataset has none, so we show 0 instead of inventing a number.
 - **Delivery time is an estimate:** cooking time plus straight-line distance at 25 km/h. A user's location is the
   centre of their city, not the typed address.

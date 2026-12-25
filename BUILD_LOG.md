@@ -226,3 +226,11 @@
 - What broke: in the first try with Sarvam, an English message got a Hinglish answer, and "right now" sounded as if biryani could come back. The tool's note now asks for the reply language and says "not at all".
 - Proof for MCP: a separate Claude Code searched, filled the cart, showed the bill, waited for my yes, ordered and tracked on the live server.
 - Seen there: it searched two more times although the close dishes were already in the first result. The order was still right.
+
+**Mood, the last feature (26 Dec)**
+
+- I decided: our code, not the model, answers a bad mood and serious distress. So it also works when every model is out.
+- What broke: my first list of distress phrases missed 15 of 24 extra sentences that Claude tried. Each one became a test, and the list grew. The model can also ask for the same fixed text.
+- What broke: "main mar jaana chahta hoon" got an English answer, because our list of Hinglish words was too short.
+- Checked: 112 and Tele-MANAS 14416 are on the websites of the Indian government.
+- The profile drops every word that is not a food: "gulab jamun because I am sad" is saved as "gulab jamun".
