@@ -231,8 +231,19 @@ class Usual(BaseModel):
     reasons: list[str]
 
 
+class SuggestedDish(BaseModel):
+    dish_id: str
+    name: str
+    restaurant: str
+    price: int
+    rating: float
+    eta_minutes: int
+
+
 class Suggestions(BaseModel):
     usual: Usual | None = Field(description="The dish this user ordered most, at least twice")
+    meal: str = Field(description="breakfast, lunch, snacks, dinner or late night, by the clock in India")
+    dishes: list[SuggestedDish] = Field(description="Up to 3 dishes for this meal that this user can order now")
 
 
 class SpeakText(BaseModel):

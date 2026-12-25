@@ -1,7 +1,15 @@
-"""The usual dish. It must be checked again every time, because the profile, the menu or the opening can change."""
+"""The usual dish and the time of day. The usual dish must be checked again every time, because the profile, the menu or the opening can change."""
+from datetime import datetime, timezone
+
 import pytest
 
+from app import suggestions, users
 from app.db import transaction
+from app.suggestions import INDIA, MEAL_DISHES, meal_at, meal_fact
+
+
+def account(user):
+    return users.user_from_token(user.headers["Authorization"].split(" ")[1])
 
 
 def run_sql(sql, *values):
@@ -93,3 +101,71 @@ def test_a_closed_restaurant_and_a_new_price(make_user, order, dish):
 
 def test_needs_a_login(client):
     assert client.get("/api/suggestions").status_code == 401
+
+
+# ---------- Time of day ----------
+
+def at(hour, minute=0):
+    """A moment when the clock in India shows this time."""
+    return datetime(2026, 12, 26, hour, minute, tzinfo=INDIA)
+
+
+@pytest.mark.parametrize("hour, minute, meal", [
+    (6, 0, "breakfast"), (10, 59, "breakfast"), (11, 0, "lunch"), (15, 59, "lunch"), (16, 0, "snacks"),
+    (19, 0, "dinner"), (22, 59, "dinner"), (23, 0, "late night"), (0, 30, "late night"), (5, 59, "late night"),
+])
+def test_the_meal_follows_the_clock_in_india(hour, minute, meal):
+    assert meal_at(at(hour, minute)) == meal
+
+
+def test_the_server_clock_may_be_in_another_time_zone():
+    assert meal_at(datetime(2026, 12, 26, 2, 30, tzinfo=timezone.utc)) == "breakfast"  # 08:00 in India
+
+
+def test_every_dish_in_our_list_is_in_the_dataset(database):
+    with transaction() as conn:
+        names = {row["name"].split(" (")[0] for row in conn.execute("SELECT DISTINCT name FROM dishes")}
+    for meal, dishes in MEAL_DISHES.items():
+        assert set(dishes) <= names, meal
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    return lambda hour: monkeypatch.setattr(suggestions, "now", lambda: at(hour))
+
+
+@pytest.mark.parametrize("hour", [8, 13, 17, 20, 23])
+def test_suggests_three_different_dishes_for_the_meal(make_user, clock, hour):
+    clock(hour)
+    user = make_user(budget=400)
+    found = user.get("/api/suggestions").json()
+    names = [dish["name"].split(" (")[0] for dish in found["dishes"]]
+    assert found["meal"] == meal_at(at(hour))
+    assert len(names) == len(set(names)) == 3
+    assert set(names) <= set(MEAL_DISHES[found["meal"]])
+    assert all(dish["price"] <= 400 for dish in found["dishes"])
+
+
+def test_suggestions_follow_diet_allergies_and_opening(make_user, clock):
+    clock(20)
+    user = make_user(diet="veg", allergens=["dairy"], city="Mumbai")
+    dishes = user.get("/api/suggestions").json()["dishes"]
+    with transaction() as conn:
+        rows = conn.execute("SELECT d.*, r.is_open, r.city FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id "
+                            "WHERE d.id = ANY(%s)", ([dish["dish_id"] for dish in dishes],)).fetchall()
+    assert rows
+    for row in rows:
+        assert row["veg_type"] == "veg" and row["is_open"] and row["city"] == "Mumbai"
+        assert row["allergens"] is not None and "dairy" not in row["allergens"]
+
+
+def test_nothing_safe_means_no_suggestions(make_user):
+    assert make_user(allergens=["sesame"]).get("/api/suggestions").json()["dishes"] == []
+
+
+def test_the_model_knows_the_meal_and_only_our_own_dish_names(clock, make_user):
+    clock(8)
+    facts = meal_fact(suggestions.suggest(account(make_user())))
+    assert "breakfast" in facts
+    assert any(name in facts for name in MEAL_DISHES["breakfast"])
+    assert "(" not in facts  # no size, no restaurant: only names from our own list

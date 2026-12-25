@@ -94,6 +94,7 @@ def system_prompt(user, cart_is_empty, budget, language, suggested):
         "The cart is empty" if cart_is_empty else "The cart is not empty",
         f"Reply language: {language}. Use it even if your earlier replies used another language or script",
         suggestions.usual_fact(suggested["usual"]),
+        suggestions.meal_fact(suggested),
     ]
     unknown = [allergen for allergen in user["allergens"] if allergen not in KNOWN_ALLERGENS]
     if unknown:

@@ -66,19 +66,24 @@ def why_removed(user, dish, restaurant, filters, max_price):
     return [rule for rule, removes_it in rules.items() if removes_it]
 
 
+def read_city(user, cuisine=None):
+    """All restaurants of the user's city, open or not, as {id: restaurant}, and all their dishes."""
+    with transaction() as conn:
+        restaurants = conn.execute(
+            "SELECT * FROM restaurants WHERE city = %s AND (%s::text IS NULL OR lower(cuisine) = lower(%s))",
+            (user["city"], cuisine, cuisine)).fetchall()
+        dishes = conn.execute("SELECT * FROM dishes WHERE restaurant_id = ANY(%s)",
+                              ([r["id"] for r in restaurants],)).fetchall()
+    return {r["id"]: add_travel(user, r) for r in restaurants}, dishes
+
+
 def search_restaurants(user, filters):
     """Open restaurants in the user's city, best rated first, each with its best safe dishes.
 
     If nothing is left, "removed" counts how many matching dishes each rule took out."""
     max_price = filters.max_price or user["budget"]  # the request beats the profile
-    with transaction() as conn:
-        restaurants = conn.execute(
-            "SELECT * FROM restaurants WHERE city = %s AND (%s::text IS NULL OR lower(cuisine) = lower(%s))",
-            (user["city"], filters.cuisine, filters.cuisine)).fetchall()
-        dishes = conn.execute("SELECT * FROM dishes WHERE restaurant_id = ANY(%s)",
-                              ([r["id"] for r in restaurants],)).fetchall()
-
-    hits = {r["id"]: {**add_travel(user, r), "matching_dishes": []} for r in restaurants}
+    restaurants, dishes = read_city(user, filters.cuisine)
+    hits = {id: {**restaurant, "matching_dishes": []} for id, restaurant in restaurants.items()}
     removed = dict.fromkeys(["matching", "diet", "allergen", "price", "eta", "spice", "closed", "rating"], 0)
     wanted = named_dish(filters.query, dishes) if filters.query else None
     similar = []  # good dishes with another name than the user asked for
