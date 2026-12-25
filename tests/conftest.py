@@ -15,6 +15,8 @@ problem = refusal_reason(TEST_URL, os.environ.get("DATABASE_URL"))
 if problem:
     pytest.exit(problem, returncode=1)
 os.environ["DATABASE_URL"] = TEST_URL  # from here on the app uses the test database
+# Pretend keys: the tests pass on a computer without any key, and a real key is never used by mistake.
+os.environ["GEMINI_API_KEY"] = os.environ["SARVAM_API_KEY"] = "fake"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
