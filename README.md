@@ -1,0 +1,154 @@
+# CraveGenie, the AI ordering assistant for Twiggy
+
+Say what you want to eat, in English, Hindi or Hinglish. CraveGenie finds dishes that fit your diet, allergies, budget
+and time, shows the full bill, and orders only after a clear yes.
+
+Built solo for India AI Open, Round 2, AI Engineer (Build).
+
+## Live links
+
+| What | Link |
+|---|---|
+| Website | https://cravegenie.vercel.app |
+| API | https://cravegenie-api.onrender.com/health |
+| API docs | https://cravegenie-api.onrender.com/docs |
+| MCP server | `https://cravegenie-api.onrender.com/mcp` (Streamable HTTP, bearer token) |
+
+The backend runs on a free plan and sleeps when nobody uses it. The first request can then take about 25 seconds or
+more. Open the health link first and wait for `{"status":"ok"}`.
+
+## Test logins
+
+These two users are public on purpose, so do not enter a real address. Everyone who logs in shares their cart and chat.
+Each new deploy resets their profile. For a private test, press "Create an account" and use any made-up email.
+
+| Email | Password | Profile |
+|---|---|---|
+| `veg@demo.cravegenie.test` | `cravegenie-demo` | Vegetarian, peanut allergy, Bengaluru, budget Rs 400 |
+| `nonveg@demo.cravegenie.test` | `cravegenie-demo` | Non-vegetarian, no allergies, Hyderabad, budget Rs 600 |
+
+## Get a test token
+
+Each call creates a fresh user with this profile. The token works for the API and for MCP.
+
+```bash
+curl -X POST https://cravegenie-api.onrender.com/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
+```
+
+- `diet`: `veg`, `jain`, `eggetarian` or `nonveg`
+- `allergens`: `dairy`, `egg`, `fish`, `gluten`, `peanut`, `shellfish`, `soy`, `tree_nut`. We cannot check any other
+  allergen, so it blocks every dish.
+- `city`: Bengaluru, Chennai, Delhi, Hyderabad, Mumbai or Pune
+- `budget`: optional, in rupees
+
+List the tools with MCP Inspector:
+
+```bash
+npx @modelcontextprotocol/inspector@2.20.0 --cli https://cravegenie-api.onrender.com/mcp \
+  --transport http --method tools/list --header "Authorization: Bearer YOUR_TOKEN"
+```
+
+The 8 tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`,
+`track_order`, `cancel_order`. `place_order` needs the confirmation id that `preview_order` returns.
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| Sign up, log in, profile (address, diet, allergies, city, budget) | Works |
+| Search with filters, menus, carts, delivery time | Works |
+| Orders with a calculated status: PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY, DELIVERED | Works |
+| MCP server with 8 typed tools and one token per user | Works |
+| Chat agent with streaming, visible steps and a live cart | Works |
+| Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
+| Evals: all 40 intents, judged by code | Works, 39 of 40 |
+| 8 extra evals for restaurants with planted instructions | Written, not run yet |
+| Voice in Hindi and English | In progress |
+| Order updates pushed into the chat | Planned |
+| "Your usual?" and suggestions by time of day | Planned |
+| Why Engine: totals of why dishes were left out | Planned |
+| Payments and delivery | Not real. No money moves and no food is sent |
+
+## Eval results
+
+All 40 intents ran end to end through the live chat with the real model. The judge is code (`evals/judge.py`), not
+another AI. Every intent is listed in [evals/RESULTS.md](evals/RESULTS.md).
+
+| | Run 1 | Run 2 |
+|---|---|---|
+| Task success | 39 of 40 | 39 of 40 |
+| Constraint violations | 0 | 0 |
+| Average tool calls per intent | 3.6 | 3.7 |
+| Time per message, middle value | 4.7 s | 6.7 s |
+| Time per message, 95% are faster than | 12.0 s | 16.5 s |
+| Cost per intent at the paid price | $0.0045 | $0.0047 |
+
+- We ran on Gemini's free plan and paid nothing. The cost is what the same tokens cost on the paid plan.
+- The same intent failed in both runs: "a dessert under 150" in Hyderabad. The cheapest safe dish there costs Rs 184,
+  so no honest order is possible. We did not change what the intent expects.
+- In run 1 CraveGenie wrongly said that every restaurant was closed. We fixed that, and in run 2 it gave the real
+  reason. One reply in run 2 was still inexact: it said that Hyderabad has no vegetarian desserts.
+
+Run them yourself: `python -m evals.run run3`, then `python -m evals.report run1 run2 run3`.
+
+## Setup
+
+You need Python 3.12, Node 24, two Postgres databases and a Gemini API key.
+
+```bash
+git clone https://github.com/kalpeshmahajan21/twiggy-genie.git
+cd twiggy-genie
+python -m venv .venv
+.venv\Scripts\activate             # Mac or Linux: source .venv/bin/activate
+pip install -r requirements-dev.txt
+copy .env.example .env             # Mac or Linux: cp .env.example .env
+```
+
+Fill in `.env`:
+
+| Name | What it is |
+|---|---|
+| `DATABASE_URL` | Postgres for the app |
+| `TEST_DATABASE_URL` | A second database for the tests. They delete its tables, so its name must end in `_test` |
+| `GEMINI_API_KEY` | Used only by the backend, never by the website |
+
+Start the backend:
+
+```bash
+python -m app.seed                 # creates the tables and loads the dataset
+uvicorn app.main:app --port 8000
+```
+
+Start the website in a second terminal, then open http://localhost:3000:
+
+```bash
+cd web
+npm install
+copy .env.example .env.local       # Mac or Linux: cp .env.example .env.local
+npm run dev
+```
+
+Tests: `pytest` in the main folder and `npm test` in `web`. They use a fake LLM, so they need no Gemini calls.
+
+## AI usage log
+
+I built this with Claude Code (Claude Opus). Claude helped with planning, code and tests, and it wrote most of the code
+and the first draft of these documents. I made the choices, set the rules and tried the product myself.
+
+| Part | What Claude did | What I did |
+|---|---|---|
+| Planning | Helped write the build spec and split it into stages | Chose the scope, the rules and the order of work |
+| Code | Wrote the backend, MCP server, agent and website | Approved each stage before the next one started |
+| Tests | Wrote the tests before the code, and removed safety rules in copies to prove the tests notice | Asked for this way of working, and for specific cases such as a yes after another message |
+| Evals | Wrote the runner and the code judge | Decided that code judges, that run 1 stays unchanged and that expectations never change |
+| Finding faults | Read real conversations and the live site | Tried the live site. My test account showed that an unknown allergy blocked every dish |
+
+Where the AI was wrong, for example a key it printed in its own session and a wrong result in a commit message, is in
+[BUILD_LOG.md](BUILD_LOG.md). The running product uses Gemini 3.5 Flash-Lite, with Gemini 3.1 Flash-Lite as the backup.
+
+## More
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): diagram, data model, trade-offs and known limits
+- [BUILD_LOG.md](BUILD_LOG.md): what broke, how it was fixed and what was decided

@@ -1,9 +1,11 @@
 import uuid
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
 from app.db import transaction
+from app.seed import DEMO_PASSWORD, DEMO_USERS, seed
 from tests.conftest import error_code
 
 
@@ -127,3 +129,20 @@ def test_private_routes_need_a_valid_token(client):
     for path in ("/api/me", "/api/restaurants", "/api/restaurants/R001/menu", "/api/cart"):
         assert client.get(path).status_code == 401
         assert client.get(path, headers={"Authorization": "Bearer made-up"}).status_code == 401
+
+
+# ---------- Demo logins from the README ----------
+
+def test_demo_logins_work_and_a_new_deploy_resets_them(client):
+    for demo in DEMO_USERS:
+        login = {"email": demo["email"], "password": DEMO_PASSWORD}
+        headers = bearer(client.post("/api/auth/login", json=login))
+        assert client.patch("/api/me", json={"diet": "jain", "city": "Pune", "allergens": []}, headers=headers).status_code == 200
+        seed()
+        profile = client.get("/api/me", headers=headers).json()
+        assert {key: profile[key] for key in demo} == demo
+
+
+def test_readme_shows_the_demo_logins():
+    readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
+    assert DEMO_PASSWORD in readme and all(demo["email"] in readme for demo in DEMO_USERS)
