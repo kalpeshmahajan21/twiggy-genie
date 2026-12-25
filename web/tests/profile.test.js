@@ -32,3 +32,9 @@ test("offers the eight allergies we can check", () => {
 test("a saved allergy we cannot check stays visible, so saving never drops it silently", () => {
   assert.equal(allergenChoices(["peanut", "very_spicy"]).very_spicy, "very spicy (we cannot check this, so every dish is blocked)");
 });
+
+test("the comfort food is only in the profile form, and an empty field deletes it", () => {
+  assert.equal(readProfile(form([...BASICS, ["comfort_food", " Gulab Jamun "]])).comfort_food, "Gulab Jamun");
+  assert.equal(readProfile(form([...BASICS, ["comfort_food", "  "]])).comfort_food, null);
+  assert.ok(!("comfort_food" in readProfile(form(BASICS)))); // sign-up does not ask for it
+});

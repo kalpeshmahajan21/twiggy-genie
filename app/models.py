@@ -38,12 +38,13 @@ class Login(BaseModel):
 
 
 class ProfileUpdate(BaseModel):
-    """Only the fields that are sent get changed. Budget may be null, which clears it."""
+    """Only the fields that are sent get changed. Budget and comfort_food may be null, which clears them."""
     diet: Diet | None = None
     allergens: list[str] | None = None
     city: str | None = None
     address: str | None = Field(default=None, min_length=1, max_length=300)
     budget: Rupees | None = None
+    comfort_food: str | None = Field(default=None, max_length=100, description="Only the name of a food. null deletes it")
 
     @field_validator("diet", "allergens", "city", "address")
     @classmethod
@@ -67,6 +68,7 @@ class Profile(BaseModel):
     lat: float
     lng: float
     budget: int | None
+    comfort_food: str | None
 
 
 # ---------- Restaurants and dishes ----------

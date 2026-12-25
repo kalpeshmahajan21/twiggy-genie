@@ -68,7 +68,7 @@ SAME_KIND = [
     {"paratha", "roti", "naan", "kulcha"},
     {"roll", "wrap", "burger", "sandwich", "pav"},
     {"salad", "bowl", "sprout"},
-    {"dessert", "cake", "brownie", "jamun", "rasmalai", "custard", "kheer"},
+    {"dessert", "cake", "brownie", "jamun", "rasmalai", "custard", "kheer", "halwa", "pastry", "cream", "kulfi", "rasgulla"},
 ]
 SAYS_LITTLE = {"masala", "veg", "butter"}  # a Paneer Butter Masala is not like a Masala Dosa
 

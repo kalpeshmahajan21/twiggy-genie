@@ -12,8 +12,9 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import catalog, chat_store, llm, no_ai, suggestions
-from app.chat_rules import bill_text, genie_is_female, is_question, placed_text, remove_bill, remove_questions
+from app import catalog, chat_store, llm, mood, no_ai, suggestions
+from app.chat_rules import (bill_text, genie_is_female, is_question, placed_text, remove_bill, remove_health_claims,
+                            remove_questions)
 from app.errors import ServiceError
 from app.quantity import ASK, Wish
 from app.safety import KNOWN_ALLERGENS
@@ -299,13 +300,29 @@ def complete_sentences(text):
 
 def send_text(emit, text):
     if text:
-        emit({"type": "text", "text": genie_is_female(text)})
+        emit({"type": "text", "text": genie_is_female(remove_health_claims(text))})
 
 
 async def finish(turn, text, *earlier):
     """Send the final text and save it, together with the tool calls that came before it."""
-    turn.emit({"type": "text", "text": text})
-    await in_thread(chat_store.save, turn.user["id"], *earlier, ("model", [{"text": text}]))
+    await send_and_save(turn.emit, turn.user, text, *earlier)
+
+
+async def send_and_save(emit, user, text, *earlier):
+    emit({"type": "text", "text": text})
+    await in_thread(chat_store.save, user["id"], *earlier, ("model", [{"text": text}]))
+
+
+async def answer_mood(user, emit, text, dishes):
+    """Send the answer of mood.py. The dishes are saved like a search, so the model knows them when the user picks one."""
+    saved = []
+    if dishes:
+        call = {"name": "search_restaurants", "args": {"query": dishes[0]["name"]}}
+        options = [{**short_dish(dish), "restaurant": dish["restaurant"], "restaurant_id": dish["restaurant_id"]} for dish in dishes]
+        note = "We offered these because the user feels low. Add one only after the user chose it. If a yes is unclear, ask which one"
+        saved = [("model", [{"functionCall": call}]),
+                 ("tool", [{"functionResponse": {"id": None, "name": call["name"], "response": {"options": options, "note": note}}}])]
+    await send_and_save(emit, user, text, *saved)
 
 
 async def place_agreed(turn, bill_id):
@@ -334,6 +351,10 @@ async def answer(user, message, token, port, emit, usage, deadline):
     """
     budget = await in_thread(chat_store.budget_from_chat, user["id"])
     language = await in_thread(chat_store.language_of_chat, user["id"])
+    about_mood = await in_thread(mood.reply, user, message, language, budget)
+    if about_mood:  # also without any model
+        await answer_mood(user, emit, *about_mood)
+        return
     agreed = await in_thread(chat_store.agreed_bill, user["id"])
     side_question = await in_thread(chat_store.asked_beside_bill, user["id"])
     asks_something = side_question or is_question(message)
@@ -351,6 +372,10 @@ async def answer(user, message, token, port, emit, usage, deadline):
         turn.cart_items = cart["items"]
         system = system_prompt(user, cart_is_empty=not cart["items"], budget=budget, language=language,
                                suggested=suggested)
+        mood_fact = await in_thread(mood.fact, user, message)
+        if mood_fact:
+            system += f"\n- {mood_fact}"
+            suggested = {**suggested, "dishes": []}  # without a model, nothing is pushed either
         calls_made = searches = 0
         cart_changed = False
         bill = ""  # set by a preview. From then on our code, not the model, asks the final question
@@ -360,7 +385,7 @@ async def answer(user, message, token, port, emit, usage, deadline):
             parts, waiting = [], ""  # waiting: the start of a sentence that is not complete yet
             try:
                 async with asyncio.timeout_at(deadline):
-                    async for kind, value in llm.stream(system, history, tools, allow_tools=may_call_tools):
+                    async for kind, value in llm.stream(system, history, [*tools, mood.CARE_TOOL_FOR_MODEL], allow_tools=may_call_tools):
                         if kind == "text" and not bill and not side_question:  # else we send the text at the end
                             ready, waiting = complete_sentences(waiting + value)
                             send_text(emit, ready)
@@ -376,8 +401,11 @@ async def answer(user, message, token, port, emit, usage, deadline):
                     await answer_without_ai(turn, message, suggested, cart_changed, "too_slow" if too_slow else "no_ai")
                     return
             calls = [part["functionCall"] for part in parts if "functionCall" in part]
+            if any(call["name"] == mood.CARE_TOOL for call in calls):
+                await finish(turn, mood.WORDS[language]["care"])
+                return
             if not calls or not may_call_tools:
-                text = genie_is_female(chat_store.message_text(parts))
+                text = genie_is_female(remove_health_claims(chat_store.message_text(parts))).strip()
                 if side_question and not bill and not cart_changed:
                     # The model only answered. Show the bill again, so the user can still say yes to it.
                     ok, result = await run_tool(turn, "preview_order", {})

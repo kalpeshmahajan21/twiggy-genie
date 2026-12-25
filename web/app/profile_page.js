@@ -20,15 +20,19 @@ export default function ProfilePage({ onClose, onLogOut }) {
     else setError(problem.message);
   }
 
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault();
-    const changes = readProfile(new FormData(event.target));
+    save(readProfile(new FormData(event.target)), "Saved. Your next order will use this.");
+  }
+
+  async function save(changes, done) {
     setMessage("");
     setError("");
     setSaving(true);
     try {
-      await call("/api/me", "PATCH", changes);
-      setMessage("Saved. Your next order will use this.");
+      const saved = await call("/api/me", "PATCH", changes);
+      setProfile((old) => ({ ...old, comfort_food: saved.comfort_food })); // shows exactly what we kept
+      setMessage(done);
     } catch (problem) {
       showProblem(problem);
     }
@@ -41,6 +45,17 @@ export default function ProfilePage({ onClose, onLogOut }) {
       {profile && (
         <form onSubmit={submit}>
           <ProfileFields profile={profile} />
+          <label>
+            Comfort food (optional)
+            {/* the key makes the field show the new value after saving */}
+            <input key={profile.comfort_food} name="comfort_food" defaultValue={profile.comfort_food ?? ""} maxLength={100} />
+          </label>
+          <p>When your mood is off, CraveGenie offers this first. We save only the food, never your mood.</p>
+          {profile.comfort_food && (
+            <button type="button" className="link" disabled={saving} onClick={() => save({ comfort_food: null }, "Comfort food deleted.")}>
+              Delete comfort food
+            </button>
+          )}
           <button disabled={saving}>Save</button>
         </form>
       )}

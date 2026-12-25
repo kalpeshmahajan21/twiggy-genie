@@ -17,11 +17,13 @@ export function allergenChoices(saved) {
 
 export function readProfile(data) {
   const budget = data.get("budget");
+  const comfortFood = data.has("comfort_food") ? { comfort_food: data.get("comfort_food").trim() || null } : {};
   return {
     diet: data.get("diet"),
     city: data.get("city"),
     address: data.get("address"),
     allergens: data.getAll("allergens"),
     budget: budget ? Number(budget) : null,
+    ...comfortFood,
   };
 }

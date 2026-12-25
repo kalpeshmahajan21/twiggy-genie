@@ -42,6 +42,9 @@ CREATE TABLE IF NOT EXISTS users (
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- A food for when the mood is off, if the user told us one. Only the food, never the mood.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS comfort_food TEXT;
+
 CREATE TABLE IF NOT EXISTS tokens (
     token_hash TEXT PRIMARY KEY,  -- we store only a hash, never the token
     user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

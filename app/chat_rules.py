@@ -79,6 +79,7 @@ HINGLISH_WORDS = {
     "hai", "hain", "haan", "haanji", "hanji", "nahi", "nahin", "kya", "kuch", "koi", "mujhe", "mera", "bhai", "yaar",
     "chahiye", "karo", "kardo", "karna", "kar", "ke", "ki", "ka", "ko", "se", "aur", "lekin", "andar", "kam", "tak",
     "khana", "khane", "accha", "acha", "theek", "thik", "tum", "aap", "mein", "wala", "wali", "bilkul", "abhi", "bhi",
+    "hoon", "hun", "chahta", "chahti", "jeena", "raha", "rahi", "aaj", "jab", "bahut", "kharab", "udaas", "dukhi", "mann", "pasand",
 }
 
 
@@ -161,6 +162,21 @@ def remove_questions(text):
     """Drop every sentence with a question mark, so the model cannot ask something next to our question."""
     sentences = re.split(r"(?<=[.!?।\n])\s+", text)
     return " ".join(sentence for sentence in sentences if "?" not in sentence).strip()
+
+
+# Food is no medicine. The model knows this rule but can forget it.
+ILLNESS = r"(?:headache|migraine|fever|cold|flu|pain|ache|nausea|illness|stomach)"
+HEALTH_CLAIMS = re.compile("[^.!?।\n]*(?:" + "|".join([
+    r"\bcur(?:e|es|ing)\b", r"\bheal(?:s|ing)?\b", r"\breli(?:ef|eve|eves)\b", r"\bmakes? you feel better", r"\byou'?ll feel better",
+    rf"\b(?:help|helps|good|great)\b[^.!?\n]*\b{ILLNESS}\b",
+    r"(?:dard|bukhaa?r|tabiyat|bimari)\b[^.!?\n]*\b(?:theek|thik|kam|door) ho", r"\baaraa?m mil",
+    r"(?:दर्द|बुखार|तबीयत|तबियत|बीमारी)[^।.!?\n]*(?:ठीक|कम|दूर) हो", r"आराम मिल", r"राहत",
+]) + r")[^.!?।\n]*[.!?।]?", re.IGNORECASE)
+
+
+def remove_health_claims(text):
+    """Drop every sentence that says a food helps against an illness."""
+    return HEALTH_CLAIMS.sub("", text)
 
 
 # Genie's voice is a woman's, so she must say "सकती हूँ" and never "सकता हूँ". The model knows this but can forget it.

@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from psycopg.errors import UniqueViolation
 
+from app import mood
 from app.db import transaction
 from app.errors import ServiceError
 from app.models import EvalProfile
@@ -148,7 +149,10 @@ def update_profile(user, changes):
     with transaction() as conn:
         if changes.city is not None:
             new.update(find_city(conn, changes.city))
+        if changes.comfort_food is not None:
+            new["comfort_food"] = mood.clean_food(changes.comfort_food)
         new["allergens"] = clean_allergens(new["allergens"])
         return conn.execute(
             "UPDATE users SET diet = %(diet)s, allergens = %(allergens)s, city = %(city)s, address = %(address)s, "
-            "lat = %(lat)s, lng = %(lng)s, budget = %(budget)s WHERE id = %(id)s RETURNING *", new).fetchone()
+            "lat = %(lat)s, lng = %(lng)s, budget = %(budget)s, "
+            "comfort_food = %(comfort_food)s WHERE id = %(id)s RETURNING *", new).fetchone()

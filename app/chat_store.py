@@ -48,6 +48,14 @@ def read_chat(user):
     return {"messages": messages}
 
 
+def recent_replies(user_id):
+    """What we wrote in the last 12 hours, the newest first."""
+    with transaction() as conn:
+        rows = conn.execute("SELECT parts FROM chat_messages WHERE user_id = %s AND role = 'model' "
+                            "AND created_at > now() - interval '12 hours' ORDER BY id DESC LIMIT 60", (user_id,)).fetchall()
+    return [text for text in (message_text(row["parts"]) for row in rows) if text]
+
+
 def clear_chat(user):
     with transaction() as conn:
         conn.execute("DELETE FROM chat_messages WHERE user_id = %s", (user["id"],))
