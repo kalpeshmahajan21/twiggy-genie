@@ -655,6 +655,12 @@ def test_the_ai_message_is_in_the_users_language(chat, no_ai, message, word):
     assert word in of_type(chat()[1](message), "error")[0]["message"]
 
 
+def test_hindi_dish_names_work_without_ai(chat, no_ai):
+    no_ai()
+    _, say = chat()
+    assert "Masala Dosa" in reply(say("एक मसाला डोसा चाहिए"))
+
+
 def test_a_whole_order_without_ai(chat, no_ai):
     asked = no_ai()
     user, say = chat(city="Pune", diet="veg")

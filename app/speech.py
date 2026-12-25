@@ -1,8 +1,8 @@
-"""Speech to text and text to speech, in any language. To change the provider, edit this file."""
+"""Speech to text and text to speech with Sarvam. To change the provider, edit this file."""
 import array
+import asyncio
 import base64
 import io
-import json
 import logging
 import math
 import os
@@ -10,39 +10,42 @@ import wave
 
 import httpx2
 
+from app.chat_rules import is_clear_yes, reply_language
+from app.db import transaction
 from app.errors import ServiceError
 
-HEAR_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]  # in our test the first one was better with Tamil
-SPEAK_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"]  # the free plan allows about 3 a minute for each
-VOICE = "Kore"
-API = "https://generativelanguage.googleapis.com/v1beta"
+API = "https://api.sarvam.ai"
+HEAR_MODEL = "saaras:v4"
+SPEAK_MODEL = "bulbul:v4-flash"
+VOICE = "ritu_hi_customer_warm"  # a warm female Hindi voice. She speaks English and Hinglish too
 TIMEOUT_SECONDS = 12
-MAX_BYTES = 1_000_000  # about 30 seconds of sound
-TRANSPORT = None  # tests put a pretend Gemini here
+TRANSPORT = None  # tests put a pretend Sarvam here
 
-HEAR_PROMPT = """Write down exactly what the person says. They are ordering food in India, in any language or a mix of languages.
-- Write Hindi words in Devanagari and English words in English letters. Write other languages in their own script.
-- Never translate. Write numbers as digits.
-- Do not add, guess or complete anything. If there is no speech, or you cannot understand it, set clear to false."""
-HEAR_ANSWER = {"type": "OBJECT", "required": ["text", "clear"],
-               "properties": {"text": {"type": "STRING"}, "clear": {"type": "BOOLEAN"}}}
+MAX_SECONDS = 25  # for one recording. Sarvam allows 30
+MAX_BYTES = 1_000_000  # about 30 seconds of sound
+SECONDS_PER_DAY = 600  # of listening for each user, about Rs 5
+LETTERS_PER_DAY = 10_000  # of speaking for each user, about Rs 20
 NOT_CLEAR = {"text": "", "clear": False}
 
 log = logging.getLogger("cravegenie")
 
 
-def has_speech(recording):
-    """True if something is clearly louder than the background for a moment.
-
-    This check is needed: for a silent recording the model invents an order."""
+def read_sound(recording):
+    """The samples of a WAV recording, and how many there are in a second."""
     try:
         with wave.open(io.BytesIO(recording)) as sound:
             if sound.getnchannels() != 1 or sound.getsampwidth() != 2:
                 raise ValueError("not 16 bit mono")
-            piece = sound.getframerate() // 50  # samples in 20 milliseconds
-            samples = array.array("h", sound.readframes(sound.getnframes()))
+            return array.array("h", sound.readframes(sound.getnframes())), sound.getframerate()
     except (wave.Error, EOFError, ValueError):
         raise ServiceError("bad_recording", "This is not a recording we can read.", 400) from None
+
+
+def has_speech(samples, rate):
+    """True if something is clearly louder than the background for a moment.
+
+    This check is needed: for a silent recording a speech model can invent an order."""
+    piece = rate // 50  # samples in 20 milliseconds
     loudness = sorted(math.sqrt(sum(s * s for s in samples[i:i + piece]) / piece)
                       for i in range(0, len(samples) - piece, piece))
     if not loudness:
@@ -52,59 +55,60 @@ def has_speech(recording):
     return len(loud_pieces) >= 8  # 0.16 seconds. "हाँ" is longer, a click is shorter
 
 
-async def ask_first_free(models, make_request, read_answer):
-    """Ask the models in order until one gives an answer we can read."""
-    headers = {"x-goog-api-key": os.environ.get("GEMINI_API_KEY", "")}
-    async with httpx2.AsyncClient(timeout=TIMEOUT_SECONDS, transport=TRANSPORT) as http:
-        for model in models:
-            path, body = make_request(model)
-            try:
-                response = await http.post(f"{API}/{path}", json=body, headers=headers)
-                if response.status_code == 200:
-                    return read_answer(response.json())
-                log.warning("Speech model %s answered %s", model, response.status_code)
-            except (httpx2.TransportError, ValueError, LookupError, TypeError) as error:
-                log.warning("Speech model %s failed: %s", model, type(error).__name__)
-    return None
+def count_use(user, seconds=0, letters=0):
+    """Count today's use in India. Refuse it if the user would go over the daily limit."""
+    with transaction() as conn:
+        counted = conn.execute(
+            "INSERT INTO voice_usage AS used (user_id, day, seconds, letters) "
+            "VALUES (%s, (now() AT TIME ZONE 'Asia/Kolkata')::date, %s, %s) "
+            "ON CONFLICT (user_id, day) DO UPDATE "
+            "SET seconds = used.seconds + excluded.seconds, letters = used.letters + excluded.letters "
+            "WHERE used.seconds + excluded.seconds <= %s AND used.letters + excluded.letters <= %s RETURNING day",
+            (user["id"], seconds, letters, SECONDS_PER_DAY, LETTERS_PER_DAY)).fetchone()
+    if counted is None:
+        raise ServiceError("voice_limit", "You have reached today's limit for voice. Please type your message.", 429)
 
 
-async def hear(recording):
+async def ask_sarvam(path, read_answer, **request):
+    """Send one request. Any problem becomes "voice_busy", and the website then uses the browser's own voice."""
+    key = os.environ.get("SARVAM_API_KEY", "")
+    if key:
+        try:
+            async with httpx2.AsyncClient(timeout=TIMEOUT_SECONDS, transport=TRANSPORT) as http:
+                response = await http.post(API + path, headers={"api-subscription-key": key}, **request)
+            if response.status_code == 200:
+                return read_answer(response.json())
+            log.warning("Sarvam %s answered %s", path, response.status_code)
+        except (httpx2.TransportError, ValueError, LookupError, TypeError) as error:
+            log.warning("Sarvam %s failed: %s", path, type(error).__name__)
+    raise ServiceError("voice_busy", "The voice is not available right now. Please type your message.", 503)
+
+
+async def hear(user, recording, interrupted=False):
     """What the person said, as {"text", "clear"}. Unclear speech has no text, so it can never be a yes."""
     if len(recording) > MAX_BYTES:
         raise ServiceError("too_long", "This recording is too long.", 413)
-    if not has_speech(recording):
+    samples, rate = read_sound(recording)
+    seconds = math.ceil(len(samples) / rate)
+    if seconds > MAX_SECONDS:
+        raise ServiceError("too_long", "This recording is too long.", 413)
+    if not has_speech(samples, rate):
         return NOT_CLEAR
-
-    def make_request(model):
-        sound = {"mimeType": "audio/wav", "data": base64.b64encode(recording).decode()}
-        return f"models/{model}:generateContent", {
-            "contents": [{"parts": [{"text": HEAR_PROMPT}, {"inlineData": sound}]}],
-            "generationConfig": {"temperature": 0, "responseMimeType": "application/json", "responseSchema": HEAR_ANSWER}}
-
-    def read_answer(answer):
-        heard = json.loads(answer["candidates"][0]["content"]["parts"][-1]["text"])
-        text = heard["text"].strip()
-        return {"text": text, "clear": True} if heard["clear"] is True and text else NOT_CLEAR
-
-    heard = await ask_first_free(HEAR_MODELS, make_request, read_answer)
-    if heard is None:
-        raise ServiceError("voice_busy", "I cannot listen right now. Please type your message.", 503)
-    return heard
+    await asyncio.to_thread(count_use, user, seconds=seconds)
+    text = await ask_sarvam(
+        "/speech-to-text", lambda answer: answer["transcript"].strip(),
+        files={"file": ("speech.wav", recording, "audio/wav")},
+        # codemix: Hindi words in Devanagari, English words in English letters. unknown: find the language itself
+        data={"model": HEAR_MODEL, "mode": "codemix", "language_code": "unknown"})
+    if interrupted and is_clear_yes(text):
+        return NOT_CLEAR  # Genie was saying "yes or no". This yes could be her own voice, so we ask again
+    return {"text": text, "clear": True} if text else NOT_CLEAR
 
 
-async def speak(text):
+async def speak(user, text):
     """The text as a WAV sound."""
-    def make_request(model):
-        return "interactions", {
-            "model": model, "store": False,
-            "input": [{"type": "user_input", "content": [{"type": "text", "text": text}]}],
-            "response_format": {"type": "audio"}, "generation_config": {"speech_config": [{"voice": VOICE}]}}
-
-    def read_answer(answer):
-        sounds = [part for step in answer["steps"] for part in step.get("content", []) if part["type"] == "audio"]
-        return base64.b64decode(sounds[-1]["data"])
-
-    sound = await ask_first_free(SPEAK_MODELS, make_request, read_answer)
-    if sound is None:
-        raise ServiceError("voice_busy", "The voice is busy.", 503)  # the website then uses the browser's voice
-    return sound
+    await asyncio.to_thread(count_use, user, letters=len(text))
+    language = "en-IN" if reply_language([text]) == "English" else "hi-IN"  # decides how numbers are spoken
+    return await ask_sarvam(
+        "/text-to-speech", lambda answer: base64.b64decode(answer["audios"][0]),
+        json={"model": SPEAK_MODEL, "speaker": VOICE, "language_code": language, "text": text})

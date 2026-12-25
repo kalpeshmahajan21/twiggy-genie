@@ -1,25 +1,26 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createEndOfSpeech, createVoice, speakable, toWav } from "../app/voice.js";
+import { createEndOfSpeech, createInterruption, createVoice, speakable, toWav } from "../app/voice.js";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // A fake browser and server: the test decides what is recorded, what is heard and when speaking ends.
-function setup() {
+function setup({ ears } = {}) {
   const log = [];
   const sent = [];
   const states = [];
-  let endRecording, endSpeaking, answerHearing;
+  let endRecording, endSpeaking, answerHearing, startSound, talkOver;
   const voice = createVoice({
     recorder: {
-      record: () => { log.push("record"); return new Promise((resolve, reject) => { endRecording = { resolve, reject }; }); },
+      record: (onTalk) => { log.push(onTalk ? "watch" : "record"); talkOver = onTalk; return new Promise((resolve, reject) => { endRecording = { resolve, reject }; }); },
       close: () => log.push("mic off"),
     },
-    hear: (sound) => { log.push("hear " + sound); return new Promise((resolve, reject) => { answerHearing = { resolve, reject }; }); },
+    hear: (sound, interrupted) => { log.push("hear " + sound + (interrupted ? " interrupted" : "")); return new Promise((resolve, reject) => { answerHearing = { resolve, reject }; }); },
     speaker: {
-      say: (text) => { log.push("say " + text); return new Promise((resolve) => { endSpeaking = resolve; }); },
+      say: (text, onSound) => { log.push("say " + text); startSound = onSound; return new Promise((resolve) => { endSpeaking = resolve; }); },
       stop: () => log.push("quiet"),
     },
+    ears,
     onHeard: (text) => sent.push(text),
     onChange: (status) => states.push(status),
   });
@@ -31,6 +32,8 @@ function setup() {
     async micFails(name) { endRecording.reject(Object.assign(new Error(name), { name })); await settle(); },
     async hears(text, clear = true) { answerHearing.resolve({ text, clear }); await settle(); },
     async hearingFails(message) { answerHearing.reject(new Error(message)); await settle(); },
+    soundStarts: () => startSound(),
+    talksOver: () => talkOver(),
     async spoken() { endSpeaking(); await settle(); },
   };
 }
@@ -125,6 +128,114 @@ test("typing throws the running recording away until the answer is spoken", asyn
   t.voice.speak("Done.");
   await t.spoken();
   assert.equal(t.count("record"), 2);
+});
+
+test("talking over Genie stops it at once, and the words go to the chat", async () => {
+  const t = setup();
+  t.voice.start();
+  t.voice.speak("Here is a long answer.");
+  t.soundStarts();
+  assert.equal(t.count("watch"), 1);
+  assert.equal(t.last().text, "You can talk over me.");
+  assert.equal(t.talksOver(), true);
+  assert.equal(t.count("quiet"), 1);
+  assert.equal(t.last().state, "listening");
+  await t.spoken(); // the stopped answer ends. It must not start a second recording
+  assert.equal(t.count("record"), 1);
+  await t.record("sound");
+  assert.equal(t.log.at(-1), "hear sound interrupted"); // the server must know, because a yes does not count here
+  await t.hears("make it two");
+  assert.deepEqual(t.sent, ["make it two"]);
+});
+
+test("without an interruption Genie finishes and listens as usual", async () => {
+  const t = setup();
+  t.voice.start();
+  t.voice.speak("Hello.");
+  t.soundStarts();
+  await t.record(null); // the watching ends without a word
+  assert.equal(t.last().state, "speaking");
+  await t.spoken();
+  assert.equal(t.last().state, "listening");
+  assert.equal(t.count("hear"), 0);
+});
+
+test("after stop, talking changes nothing", async () => {
+  const t = setup();
+  t.voice.start();
+  t.voice.speak("Hello.");
+  t.soundStarts();
+  t.voice.stop();
+  assert.equal(t.talksOver(), false);
+  assert.equal(t.last().state, "off");
+});
+
+test("the browser's own voice is not watched, because the microphone would hear it", async () => {
+  const t = setup();
+  t.voice.start();
+  t.voice.speak("Hello."); // soundStarts is never called for the browser's voice
+  await t.spoken();
+  assert.equal(t.count("watch"), 0);
+});
+
+test("if the server cannot hear, the browser listens until voice is started again", async () => {
+  const answers = ["masala dosa", ""];
+  const t = setup({ ears: { listen: async () => answers.shift() ?? new Promise(() => {}), stop() {} } });
+  t.voice.start();
+  await t.record("sound");
+  await t.hearingFails("busy");
+  assert.equal(t.last().state, "speaking"); // asks to say it again
+  assert.equal(t.last().backup, true);
+  await t.spoken();
+  await settle();
+  assert.deepEqual(t.sent, ["masala dosa"]);
+  assert.equal(t.count("record"), 1);
+  t.voice.stop();
+  t.voice.start();
+  assert.equal(t.count("record"), 2);
+  assert.equal(t.last().backup, false);
+});
+
+test("if the browser cannot listen either, we say so honestly", async () => {
+  const t = setup({ ears: { listen: async () => { throw new Error("network"); }, stop() {} } });
+  t.voice.start();
+  await t.record("sound");
+  await t.hearingFails("busy");
+  await t.spoken();
+  await settle();
+  assert.equal(t.last().state, "off");
+  assert.match(t.last().problem, /not available.*type/i);
+});
+
+// How many pieces of 50 milliseconds until Genie notices that somebody talks. null if never.
+function talkOverGenie(...sounds) {
+  const isTalking = createInterruption();
+  let pieces = 0;
+  for (const [count, loudness] of sounds) {
+    for (let i = 0; i < count; i += 1) {
+      pieces += 1;
+      if (isTalking(loudness) !== null) return pieces;
+    }
+  }
+  return null;
+}
+
+test("a person is noticed in about a third of a second", () => {
+  const pieces = talkOverGenie([20, 0.004], [20, 0.1]);
+  assert.ok(pieces > 24 && pieces <= 28, String(pieces));
+});
+
+test("a click, a quiet echo and a fan do not interrupt Genie", () => {
+  assert.equal(talkOverGenie([20, 0.004], [2, 0.3], [40, 0.004]), null);
+  assert.equal(talkOverGenie([20, 0.003], [100, 0.02]), null);
+  assert.equal(talkOverGenie([200, 0.08]), null);
+});
+
+test("a short word over Genie is a complete recording", () => {
+  const isOver = createEndOfSpeech(0.004, 3); // the interruption was already heard
+  let time = 0;
+  while (isOver(time < 200 ? 0.1 : 0.004, time) === null) time += 50;
+  assert.ok(time < 1500, String(time));
 });
 
 // Loudness every 50 milliseconds, for example [20 pieces, loudness 0.01].

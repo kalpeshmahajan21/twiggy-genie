@@ -8,6 +8,7 @@ export default function VoiceBar({ status, busy, onToggle }) {
     <div className="voice">
       <button type="button" onClick={onToggle} disabled={busy && !on} aria-pressed={on}>{on ? "Stop voice" : "Speak"}</button>
       <span role="status">{STATES[status.state]} {status.text}</span>
+      {on && status.backup && <span>Using the browser's own speech recognition.</span>}
       {status.problem && <span className="error">{status.problem}</span>}
     </div>
   );

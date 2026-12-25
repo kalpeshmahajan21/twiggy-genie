@@ -29,7 +29,7 @@ export async function call(path, method, body) {
 }
 
 // Speech to text: a WAV recording becomes {text, clear}.
-export const hearSound = (wav) => call("/api/voice/hear", "POST", wav);
+export const hearSound = (wav, interrupted) => call(`/api/voice/hear?interrupted=${interrupted}`, "POST", wav);
 
 // Text to speech: returns the sound file.
 export const speakText = async (text) => (await send("/api/voice/speak", "POST", { text })).arrayBuffer();

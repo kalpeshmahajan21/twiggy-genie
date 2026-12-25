@@ -149,17 +149,19 @@ async def chat(user: CurrentUser, message: ChatMessage, request: Request):
 
 
 @app.post("/api/voice/hear")
-async def hear(user: CurrentUser, request: Request):
-    """Speech to text. The body is a short WAV recording. Nothing is ordered here: the text goes through /api/chat."""
+async def hear(user: CurrentUser, request: Request, interrupted: bool = False):
+    """Speech to text. The body is a short WAV recording. Nothing is ordered here: the text goes through /api/chat.
+
+    interrupted: the user spoke while Genie was speaking. Then a yes does not count."""
     if int(request.headers.get("content-length", 0)) > speech.MAX_BYTES:
         raise ServiceError("too_long", "This recording is too long.", 413)
-    return await speech.hear(await request.body())
+    return await speech.hear(user, await request.body(), interrupted)
 
 
 @app.post("/api/voice/speak", response_class=Response)
 async def speak(user: CurrentUser, words: SpeakText):
     """Text to speech, as a WAV sound."""
-    return Response(await speech.speak(words.text), media_type="audio/wav")
+    return Response(await speech.speak(user, words.text), media_type="audio/wav")
 
 
 @app.get("/api/chat", response_model=ChatHistory)

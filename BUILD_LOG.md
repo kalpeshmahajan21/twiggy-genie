@@ -187,3 +187,12 @@
 - One older test changed: it expected that a yes after a side question needs a new bill first. Now the bill is already there.
 - Result on Sarvam: 2 of 8 before, 8 of 8 after, same expectations. Both runs are saved.
 - I decided to fix this before voice.
+
+**Part B: voice with Sarvam**
+- Speech to text (saaras:v4) and text to speech (bulbul:v4-flash) now go through our backend to Sarvam. Gemini is no longer used for speech.
+- I asked for a warm female Hindi voice. We compared five with real calls, and Claude Code picked "ritu_hi_customer_warm".
+- New: you can talk over Genie, daily limits for each user, and the browser's own recognition as the backup.
+- Risk we found: Genie says "yes or no" aloud, and an echo could count as a yes. So a yes said while she talks never counts.
+- What broke in the first try: the backup Gemini model searched for "मसाला डोसा" in Hindi letters and found nothing, although the prompt says to use English words. Now a small word table in code changes the letters.
+- What also broke: a model wrote its own bill in Hindi, so voice would read two bills. Our code now cuts that one off too.
+- Tested with recorded sentences in the browser. The echo can only be tested with a real loudspeaker and microphone.

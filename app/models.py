@@ -4,6 +4,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.hindi_food import to_english
+
 Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
 
 # Limits shared by the API and the MCP tools.
@@ -79,6 +81,11 @@ class SearchFilters(BaseModel):
     min_spice: Spice | None = None
     max_spice: Spice | None = None
     limit: Limit = 10
+
+    @field_validator("query")
+    @classmethod
+    def use_english_letters(cls, query):
+        return query and to_english(query)
 
 
 class Restaurant(BaseModel):

@@ -1,6 +1,6 @@
 import pytest
 
-from app.chat_rules import bill_text, is_clear_yes, is_question, remove_questions, reply_language, stated_budget, asks_for_yes
+from app.chat_rules import bill_text, is_clear_yes, is_question, remove_bill, remove_questions, reply_language, stated_budget, asks_for_yes
 
 
 @pytest.mark.parametrize("text", [
@@ -70,6 +70,17 @@ def test_reply_language(newest_first, language):
 ])
 def test_is_question(text, expected):
     assert is_question(text) == expected
+
+
+@pytest.mark.parametrize("text, kept", [
+    ("यह अच्छी है। **बिल:**\n- इडली: ₹286\n- **कुल:** ₹286", "यह अच्छी है।"),
+    ("Yeh achhi hai. Aapka bill:\n1 x Idli", "Yeh achhi hai."),
+    ("Tadka Junction 29 से आपका बिल:\n1 x Idli", ""),
+    ("Crispy. Your bill from Chaat Hub 1:\n1 x Dosa", "Crispy."),
+    ("Good choice. The bill is Rs 272.", "Good choice. The bill is Rs 272."),
+])
+def test_remove_bill(text, kept):
+    assert remove_bill(text).strip() == kept
 
 
 HINDI = "Hindi in Devanagari script"

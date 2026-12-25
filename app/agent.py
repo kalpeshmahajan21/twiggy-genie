@@ -308,7 +308,7 @@ async def answer(user, message, token, port, emit, usage):
                     ok, result = await run_tool(turn, "preview_order", {})
                     bill = bill_text(result, language) if ok else ""
                 if bill:
-                    text = remove_bill(text, bill)
+                    text = remove_bill(text)
                     await finish(turn, f"{remove_questions(text)}\n\n{bill}".strip())
                 elif not text:
                     await finish(turn, "Sorry, I got a bit lost. Could you say that again?")

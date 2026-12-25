@@ -151,10 +151,10 @@ def asks_for_yes(text, total):
     return text.endswith(tuple(words["question"].format(total=total) for words in BILL_WORDS.values()))
 
 
-def remove_bill(text, bill):
-    """The model sometimes copies an earlier bill, or writes its own. Our bill comes after its text, so cut the copy off."""
-    title = bill.split("\n")[0]
-    return re.split(re.escape(title) + r"|\bYour bill\b[^.\n]*:", text)[0]
+def remove_bill(text):
+    """The model sometimes copies an earlier bill, or writes its own: "Your bill:", "**बिल:**". Ours comes after its text,
+    so cut everything from that line on."""
+    return re.split(r"[^.!?।,\n]*(?:\bbill\b|बिल)[^.!?।\n]*:", text, flags=re.IGNORECASE)[0]
 
 
 def remove_questions(text):

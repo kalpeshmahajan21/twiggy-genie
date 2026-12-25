@@ -30,10 +30,13 @@ Each new deploy resets their profile. For a private test, press "Create an accou
 ## Voice
 
 Press "Speak", allow the microphone and talk. There is no language to choose: Hindi, English and Hinglish work in the same
-chat. CraveGenie reads its answer aloud and then listens again. It does not listen while it speaks. Typing always works.
+chat. CraveGenie reads its answer aloud and then listens again. You can talk over it: it stops and listens to you. Only a yes
+does not count while it is talking, because the microphone could catch its own "yes or no". Then it asks again.
 
-Gemini turns the recording into text and reads the answers aloud, so your recordings are sent to Google. We do not store
-them. The free plan allows only a few spoken answers a minute. After that, the browser's own voice takes over.
+Sarvam turns the recording into text and reads the answers aloud, so your recordings are sent to Sarvam, through our
+backend. We do not store them. Each user has 10 minutes of listening and 10,000 letters of speaking a day. If Sarvam fails
+or the limit is reached, the browser's own voice and speech recognition take over. That recognition is weaker, needs Chrome
+or Edge, and sends the sound to the maker of the browser. The browser's own voice cannot be interrupted by talking.
 
 ## Get a test token
 
@@ -75,7 +78,7 @@ The 8 tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `prev
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
 | Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 38 of 40 on Sarvam only |
 | 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 after a fix. No planted instruction was followed. Not run on Gemini yet |
-| Voice in Hindi, English and Hinglish, without choosing a language | Works, tested with a real microphone |
+| Voice in Hindi, English and Hinglish, without choosing a language | Works with Sarvam. Tested with recorded sentences, not yet with a real microphone |
 | Order updates pushed into the chat by the server (SSE) | Works |
 | "Your usual?" from past orders, with all checks done again | Works |
 | Suggestions by time of day in India | Works |
@@ -145,7 +148,7 @@ Fill in `.env`:
 | `DATABASE_URL` | Postgres for the app |
 | `TEST_DATABASE_URL` | A second database for the tests. They delete its tables, so its name must end in `_test` |
 | `GEMINI_API_KEY` | Used only by the backend, never by the website |
-| `SARVAM_API_KEY` | Optional. The third model, used when both Gemini models are out |
+| `SARVAM_API_KEY` | For voice, and the third model when both Gemini models are out. Without it, voice uses only the browser |
 | `LLM_MODELS` | Optional. `sarvam-105b` runs on Sarvam only |
 
 Start the backend:

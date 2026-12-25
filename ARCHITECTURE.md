@@ -46,10 +46,18 @@ Voice is a thin layer: a recording becomes text (`POST /api/voice/hear`), the sa
 aloud (`POST /api/voice/speak`). The chat does not know if a message was spoken, so a spoken order passes exactly the same
 rules. The provider is in one file, `app/speech.py`. The website part is `web/app/voice.js`.
 
-It is always in one state: off, listening, thinking or speaking. It records only while listening.
+It is always in one state: off, listening, thinking or speaking.
 
-For a silent recording the speech model invents an order. So the website and the server both measure the loudness first,
-and a recording without speech never reaches the model. Unclear speech has no text, so it can never be a yes.
+- **End of speech:** the website measures the loudness 20 times a second. One second of quiet after speech ends a recording.
+- **Talking over Genie:** while she speaks, the microphone waits for about 0.3 seconds of loud speech. Then she stops, and
+  the half second before that is kept too, so the first word is not lost. The browser removes most of her own voice from
+  the microphone. In case some is left, a yes from such a recording does not count, and she asks again.
+- **Silence:** a speech model can invent an order for a silent recording. So the website and the server both measure the
+  loudness first, and a recording without speech never reaches the model. Unclear speech has no text, so it is never a yes.
+- **Limits:** 25 seconds for a recording, and for each user 10 minutes of listening and 10,000 letters of speaking a day.
+- **If Sarvam fails:** the browser's own voice and speech recognition take over until voice is started again.
+- **Hindi letters:** speech recognition writes "मसाला डोसा", but our data has only English letters. `hindi_food.py` changes
+  the food words before every search.
 
 ## Order updates
 
@@ -101,6 +109,7 @@ erDiagram
     orders ||--o{ order_items : contains
     users ||--o{ chat_messages : writes
     users ||--o{ chat_usage : "has per day"
+    users ||--o{ voice_usage : "has per day"
     search_events ||--o{ search_rejections : "has reasons"
 ```
 
@@ -114,6 +123,7 @@ erDiagram
 | `orders`, `order_items` | Names and prices are copied, so an old order never changes. There is no status column |
 | `chat_messages` | The conversation of each user, including tool calls |
 | `chat_usage` | Messages per user and day in India. The limit is 100 |
+| `voice_usage` | Seconds of listening and letters of speaking per user and day in India |
 | `search_events`, `search_rejections` | The Why Engine. No user and no search words |
 
 ## Safety rules and where they live
@@ -135,7 +145,7 @@ erDiagram
 | Order status is calculated from the time since the order | Correct even after the server slept, and no background worker | It is a simulation, not a real kitchen |
 | Plain SQL, no ORM | Easy to read and explain | We write every query ourselves |
 | Our code writes the bill and decides what a yes is | A model mistake cannot place an order | The wording is fixed, and some unusual ways to say yes are asked again |
-| Gemini for speech, not the browser's speech recognition | The browser needs one fixed language and wrote "दोष" for "डोसा". Gemini needs no language | One more call for each spoken message, and about 2 seconds more |
+| Sarvam for speech, not the browser's speech recognition | The browser needs one fixed language and wrote "दोष" for "डोसा". Sarvam finds the language itself, answers in under a second and has a warm Hindi voice | It costs about Rs 0.49 a minute for listening and Rs 2 for 1,000 spoken letters |
 | A small, cheap model with a backup | Fast, and it fits the free plan | It sometimes searches more than needed, so we stop it after 4 searches |
 | Search reads all dishes of a city and filters in Python | We can count why each dish was left out | Fine for 3,000 dishes, not for millions |
 
@@ -144,8 +154,9 @@ erDiagram
 - **Yes in other MCP clients:** we cannot see what the user typed there. The confirmation id forces a preview, but the
   client must ask its user. Only our own chat can check the yes itself.
 - **Voice:** it can write down Tamil and Kannada, but CraveGenie answers and understands a yes only in Hindi, English and
-  Hinglish. Several people talking at once can confuse it. A reply starts to play after about 3 to 5 seconds.
-- **Without AI:** the simple rules know only dish names in English letters, and no wishes like "something light".
+  Hinglish. Several people talking at once can confuse it. A reply starts to play after about 5 to 10 seconds,
+  because the whole answer is written first and then spoken.
+- **Without AI:** the simple rules know only dish names, and no wishes like "something light".
 - **Free plans:** the server sleeps when unused. Gemini allows 15 calls a minute and 500 a day for each model, about 90
   conversations. After that Sarvam answers, which costs money.
 - **One server process:** the rule "one chat message at a time per user" is kept in memory. Two processes would need it

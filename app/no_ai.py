@@ -5,6 +5,7 @@ import re
 
 from app.catalog import name_words, read_city
 from app.chat_rules import bill_text, is_clear_yes, status_text
+from app.hindi_food import to_english
 
 TRACK_WORDS = {"track", "where", "status", "kahan", "kidhar", "ट्रैक", "कहाँ", "कहां"}
 BILL_WORDS = {"bill", "checkout", "बिल"}
@@ -56,7 +57,7 @@ def food_words(message, user):
     restaurants, dishes = read_city(user)
     known = set().union(*(name_words(dish["name"]) for dish in dishes),
                         *(name_words(place["cuisine"]) for place in restaurants.values()))
-    return " ".join(word for word in re.findall(r"[a-z]+", message.lower()) if word.removesuffix("s") in known)
+    return " ".join(word for word in re.findall(r"[a-z]+", to_english(message).lower()) if word.removesuffix("s") in known)
 
 
 async def reply(message, food, language, suggested, run, cart_changed=False):

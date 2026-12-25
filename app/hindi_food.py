@@ -1,0 +1,39 @@
+"""Turns food words in Hindi letters into the English letters of our dataset: "मसाला डोसा" becomes "masala dosa".
+
+Speech recognition writes Hindi words in Hindi letters. The model should translate them, but it does not always."""
+import re
+import unicodedata
+
+# Every word of our dish, restaurant and cuisine names, with the ways it is written in Hindi.
+FOOD = {
+    "aloo": "आलू", "bhaji": "भाजी", "bhature": "भटूरे भटूरा", "bhel": "भेल", "biryani": "बिरयानी बिरियानी", "bowl": "बाउल बोल",
+    "brownie": "ब्राउनी", "butter": "बटर", "cafe": "कैफे", "chaat": "चाट", "chettinad": "चेट्टीनाड चेटीनाड", "chicken": "चिकन",
+    "chikki": "चिक्की", "chilli": "चिली चिल्ली", "chinese": "चाइनीज चाइनीस", "chocolate": "चॉकलेट चाकलेट", "chole": "छोले",
+    "coastal": "कोस्टल", "combo": "कॉम्बो", "corner": "कॉर्नर", "crab": "क्रैब", "curry": "करी", "custard": "कस्टर्ड",
+    "dabeli": "दाबेली", "dal": "दाल", "darbar": "दरबार", "desi": "देसी", "desserts": "डेजर्ट डिजर्ट डेजर्ट्स", "dosa": "डोसा दोसा",
+    "dragon": "ड्रैगन", "dum": "दम", "egg": "एग अंडा", "express": "एक्सप्रेस", "fish": "फिश मछली", "food": "फूड", "fried": "फ्राइड",
+    "fruit": "फ्रूट", "fry": "फ्राई", "green": "ग्रीन", "grill": "ग्रिल", "grilled": "ग्रिल्ड", "gulab": "गुलाब", "hakka": "हक्का",
+    "healthy": "हेल्दी", "house": "हाउस", "hub": "हब", "hyderabadi": "हैदराबादी", "idli": "इडली", "indian": "इंडियन",
+    "jamun": "जामुन", "jeera": "जीरा", "josh": "जोश", "junction": "जंक्शन", "kadai": "कढ़ाई कड़ाही कड़ाई", "kathi": "काठी",
+    "khichdi": "खिचड़ी", "kitchen": "किचन", "kung": "कुंग", "large": "लार्ज", "lemon": "लेमन", "makhani": "मखनी",
+    "manchurian": "मंचूरियन मन्चूरियन", "masala": "मसाला", "medu": "मेदु मेडू", "millet": "मिलेट", "mutton": "मटन",
+    "mysore": "मैसूर", "noodles": "नूडल्स", "north": "नॉर्थ", "paneer": "पनीर", "pani": "पानी", "pao": "पाओ", "paratha": "पराठा परांठा",
+    "pav": "पाव", "peanut": "पीनट", "point": "पॉइंट", "prawn": "प्रॉन झींगा", "puri": "पूरी", "quinoa": "किनोआ क्विनोआ",
+    "rasmalai": "रसमलाई", "rava": "रवा", "regular": "रेगुलर", "rice": "राइस", "rogan": "रोगन", "roll": "रोल", "royal": "रॉयल",
+    "salad": "सलाद", "sambar": "सांभर सांबर", "schezwan": "शेजवान सेजवान", "seafood": "सीफूड", "south": "साउथ", "special": "स्पेशल",
+    "spice": "स्पाइस", "sprouts": "स्प्राउट्स", "street": "स्ट्रीट", "sweet": "स्वीट", "tadka": "तड़का", "thali": "थाली",
+    "tiffin": "टिफिन", "tikka": "टिक्का", "upma": "उपमा", "urban": "अर्बन", "vada": "वड़ा वडा", "veg": "वेज",
+}
+
+
+def plain(word):
+    """Without the dot below a letter and with one kind of nasal sign, because people write both in different ways."""
+    return unicodedata.normalize("NFD", word).replace("\u093c", "").replace("ँ", "ं")
+
+
+ENGLISH = {plain(word): english for english, words in FOOD.items() for word in words.split()}
+
+
+def to_english(text):
+    """Change the food words we know and keep everything else."""
+    return re.sub(r"[\u0900-\u097f]+", lambda word: ENGLISH.get(plain(word[0]), word[0]), text)

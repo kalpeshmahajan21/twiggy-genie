@@ -137,3 +137,12 @@ CREATE TABLE IF NOT EXISTS chat_usage (
     messages INTEGER NOT NULL,
     PRIMARY KEY (user_id, day)
 );
+
+-- How much voice each user used on each day in India.
+CREATE TABLE IF NOT EXISTS voice_usage (
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day     DATE NOT NULL,
+    seconds INTEGER NOT NULL,
+    letters INTEGER NOT NULL,
+    PRIMARY KEY (user_id, day)
+);
