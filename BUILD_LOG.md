@@ -362,3 +362,5 @@
   still ran. The fix followed a few minutes later. A commit now waits for the test result.
 - Speed: our server is no longer the slow part. With Sarvam, 1.9 s go to the pause that ends a sentence and its final text, 0.9 s to the
   answer, and 2 to 4 s to making the sound. A shorter first piece would save only 0.5 s and leave a gap in her speech, so it stays.
+- Tests on Neon: with 20 groups side by side 1,847 of 1,867 passed and 20 failed, with time-outs, one deadlock, and tests that change the same
+  restaurant at the same time. The same tests, run one after the other, all passed.
