@@ -2,6 +2,7 @@
 import re
 import unicodedata
 
+from app.hindi_food import under_in_english
 from app.hindi_numbers import number_words_to_digits
 
 # A message is a yes only if EVERY word is in these lists and at least one part is a real yes.
@@ -99,7 +100,7 @@ def stated_budget(text):
     """The total budget in this message, ANY_PRICE if the message takes the budget back, or None.
 
     "under 300", "300 ke andar" and "under 0.3k" all give 300. The newest part of the message wins: "not 250, under 300"."""
-    text = re.sub(r"(?<=\d),(?=\d)", "", normal(text).replace("’", "'"))
+    text = re.sub(r"(?<=\d),(?=\d)", "", normal(under_in_english(text)).replace("’", "'"))
     text = re.sub(r"\b(\d{1,2}(?:\.\d+)?) ?k\b", lambda match: str(round(float(match.group(1)) * 1000)), text)
     text = " ".join(number_words_to_digits(text).split())
     budget = None
@@ -122,7 +123,7 @@ def number_in_budget(text):
 
 def without_budget(text):
     """ "2 masala dosa under 50" becomes "2 masala dosa"."""
-    return re.sub(f"{BUDGET_BEFORE}|{BUDGET_AFTER}", " ", normal(text))
+    return re.sub(f"{BUDGET_BEFORE}|{BUDGET_AFTER}", " ", normal(under_in_english(text)))
 
 
 # Common Hindi words in English letters. Words that are also English ("me", "do", "hi", "to") are left out.

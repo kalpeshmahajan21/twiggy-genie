@@ -42,8 +42,14 @@ def plain(word):
 ENGLISH = {plain(word): english for english, words in (FOOD | CHANGES).items() for word in words.split()}
 
 
+def under_in_english(text):
+    """ "यू दो अंदर 250" is how a browser can hear "you do under 250". In Hindi the number comes first: "250 के अंदर"."""
+    return re.sub(r"(यू (?:दो|डू) )?(?:अंदर|अंडर) (?=₹?\d)", lambda match: ("you do " if match[1] else "") + "under ", text)
+
+
 def to_english(text):
     """Change the food words we know and keep everything else."""
+    text = under_in_english(text)
     # Without the signs । and ॥ (0964 and 0965), which end a sentence
     text = re.sub(r"[\u0900-\u0963\u0966-\u097f]+", lambda word: ENGLISH.get(plain(word[0]), word[0]), text)
     return text.replace("make ए ", "make it ")  # this is how "make it" can be heard

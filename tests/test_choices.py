@@ -222,3 +222,16 @@ def test_with_a_budget_we_say_how_many_restaurants_km_and_minutes(pune):
 def test_one_match_with_a_budget_says_the_facts_and_makes_the_bill(pune):
     text = reply(pune[1]("Can you order me a mysore masala dosa under 250?"))
     assert "₹228 from Tadka Junction 29" in text and " km, " in text and " minutes" in text and text.endswith("?") and text.count("?") == 1
+
+
+HEARD = ["हे कैन यू ऑर्डर ए मसाला डोसा का में", "नो आई वांट एक्चुअली मैसूर मैसूर मसाला डोसा", "सो कैन यू दो अंदर 250"]
+
+
+def test_the_live_sentences_as_the_browser_heard_them_need_no_ai(chat, script):
+    """The browser writes English in Hindi letters. "do under 250" became "दो अंदर 250", which can also mean "two inside"."""
+    asked = script("the model answers", "the model answers", "the model answers")
+    user, say = chat(city="Pune")
+    for message in HEARD:
+        reply(say(message))
+    assert len(asked) == 0
+    assert quantities(user) == {"Mysore Masala Dosa": 1} and user.cart()["total"] == 228

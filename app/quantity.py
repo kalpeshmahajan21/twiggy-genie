@@ -298,7 +298,7 @@ def read_piece(text):
 ORDER_WORDS = set("mere meri mujhe liye ke order karo kar do dena i want would like chahiye bhai please ek a an one "
                   "hey hi hello can could will you u me my for get give bring so okay ok the some i'd i'll "  # "Hey, can you order ... for me?"
                   "kya aap tum sakte sakti ho hai क्या आप तुम सकते सकती हो हैं है हेलो ए "
-                  "मेरे मेरी मुझे लिए के ऑर्डर करो कर दो देना चाहिए भाई प्लीज एक".split())
+                  "मेरे मेरी मुझे लिए के का में ऑर्डर करो कर दो देना चाहिए भाई प्लीज एक".split())
 
 
 def dish_name(item, text):
