@@ -75,6 +75,8 @@ test("minutes and steps follow the clock", () => {
   assert.deepEqual(stepStates(steps, now(1)), ["now", "", "", ""]);
   assert.deepEqual(stepStates(steps, now(21)), ["done", "done", "now", ""]);
   assert.deepEqual(stepStates(steps, now(31)), ["done", "done", "done", "done"]);
+  assert.deepEqual(stepStates(steps, now(-2)), ["now", "", "", ""]); // the clock of this phone is behind our server
+  assert.equal(minutesLeft(steps, now(-2)), 30);
 });
 
 test("the mouth follows the loudness and is closed in a pause", () => {

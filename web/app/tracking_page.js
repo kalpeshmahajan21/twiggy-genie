@@ -51,9 +51,10 @@ export default function TrackingPage({ orders }) {
   const [now, setNow] = useState(() => Date.now());
   const [chosen, setChosen] = useState(null);
   useEffect(() => {
+    setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 10000);
     return () => clearInterval(timer);
-  }, []);
+  }, [orders]);
 
   const order = orders.find((one) => one.id === chosen) ?? orders.at(-1);
   if (!order) return <div className="page-text"><h1>Tracking</h1><p>No order is on its way. When you order, the map comes here.</p></div>;

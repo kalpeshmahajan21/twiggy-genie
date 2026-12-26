@@ -12,11 +12,14 @@ export function shareOfWay({ restaurant, home, rider }) {
   return all ? 1 - Math.min(1, kmBetween(rider, home) / all) : 1;
 }
 
-export const minutesLeft = (steps, now) => Math.max(0, Math.ceil((new Date(steps.at(-1).at) - now) / 60000));
+// The clock of a phone can be behind our server. An order that is here is always placed, so now is never before that.
+const notBefore = (steps, now) => Math.max(now, new Date(steps[0].at));
+
+export const minutesLeft = (steps, now) => Math.max(0, Math.ceil((new Date(steps.at(-1).at) - notBefore(steps, now)) / 60000));
 
 // "done", "now" or "" for each of the four steps
 export function stepStates(steps, now) {
-  const begun = steps.filter((step) => new Date(step.at) <= now).length;
+  const begun = steps.filter((step) => new Date(step.at) <= notBefore(steps, now)).length;
   if (begun === steps.length) return steps.map(() => "done");
   return steps.map((_, i) => (i < begun - 1 ? "done" : i === begun - 1 ? "now" : ""));
 }
