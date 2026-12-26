@@ -1,4 +1,4 @@
-import { payChoices, platesLine } from "./bill";
+import { isClosed, payChoices, platesLine } from "./bill";
 import { dealLine, rupees } from "./money";
 import Photo from "./photo";
 import Slip from "./slip";
@@ -53,7 +53,7 @@ function Bill({ title, ...slip }) {
 }
 
 // bill: the newest bill that waits for a yes. cart: what is in the cart without a bill. order: the newest order.
-export default function OrderPage({ bill, cart, order, city, busy, onSend, onTrack }) {
+export default function OrderPage({ bill, cart, order, city, yes, busy, onSend, onTrack }) {
   if (bill) {
     const canOrder = !bill.wallet || bill.wallet.enough;
     const deal = bill.deal && !bill.deal.is_best ? bill.deal.other : null;
@@ -62,10 +62,10 @@ export default function OrderPage({ bill, cart, order, city, busy, onSend, onTra
         <div className="how">
           <Dishes bill={bill} city={city} />
           {bill.budget_warning && <p>{bill.budget_warning.replaceAll("Rs ", "₹")}.</p>}
-          <PayWith wallet={bill.wallet} busy={busy || bill.placed} onSend={onSend} />
-          <button className="main-button" disabled={busy || bill.placed || !canOrder} onClick={() => onSend("Yes")}>{bill.placed ? "Order placed" : `Place order, ${rupees(bill.total)}`}</button>
-          <p className="grey or-say">or just say “हाँ”</p>
-          {deal && <button className="deal grey" disabled={busy || bill.placed} onClick={() => onSend(`${deal.name} from ${deal.restaurant}`, deal.dish_id)}>{dealLine(bill.deal)}</button>}
+          <PayWith wallet={bill.wallet} busy={busy || isClosed(bill)} onSend={onSend} />
+          <button className="main-button" disabled={busy || isClosed(bill) || !canOrder} onClick={() => onSend("Yes")}>{bill.placed ? "Order placed" : `Place order, ${rupees(bill.total)}`}</button>
+          <p className="grey or-say">or just say “{yes}”</p>
+          {deal && <button className="deal grey" disabled={busy || isClosed(bill)} onClick={() => onSend(`${deal.name} from ${deal.restaurant}`, deal.dish_id)}>{dealLine(bill.deal)}</button>}
           {bill.deal?.is_best && <p className="deal grey">{dealLine(bill.deal)}</p>}
         </div>
         <Bill title="Your order" restaurant={bill.restaurant.name} city={city} bill={bill} order={null} />

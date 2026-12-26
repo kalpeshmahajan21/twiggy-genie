@@ -1,7 +1,7 @@
 // The Order page, the news about an order, and the rider on the map.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { billAfterCart, isNews, payChoices, platesLine, waits } from "../app/bill.js";
+import { billAfterAnswer, billAfterCart, isNews, payChoices, platesLine, waits, yesWord } from "../app/bill.js";
 import { awayLine } from "../app/dish_sort.js";
 import { facesLeft } from "../app/tracking.js";
 
@@ -17,9 +17,13 @@ test("after the yes the bill stays until Tracking is ready, but it cannot be ord
 
 test("a changed cart needs a new bill, also right after an order", () => {
   assert.equal(billAfterCart(BILL, { total: 572, items: BILL.items }, false), BILL);
-  assert.equal(billAfterCart(BILL, { total: 900, items: BILL.items }, false), null);
-  assert.equal(billAfterCart(BILL, { total: 900, items: BILL.items }, true), null);
-  assert.equal(billAfterCart(BILL, EMPTY, false), null);
+  for (const [cart, justOrdered] of [[{ total: 900, items: BILL.items }, false], [{ total: 900, items: BILL.items }, true], [EMPTY, false]]) {
+    const old = billAfterCart(BILL, cart, justOrdered);
+    assert.equal(old.total, 572); // the page never becomes empty
+    assert.equal(waits(old), false); // but nobody can order the old bill
+    assert.equal(billAfterAnswer(old), null); // no new bill came
+  }
+  assert.equal(billAfterAnswer(BILL), BILL);
   assert.equal(billAfterCart(null, EMPTY, true), null);
 });
 
@@ -59,4 +63,10 @@ test("the rider looks to the left when he rides to the left", () => {
 test("a result card says minutes and km", () => {
   assert.equal(awayLine({ eta_minutes: 29, km: 3.2 }), "29 min, 3.2 km");
   assert.equal(awayLine({ eta_minutes: 29 }), "29 min");
+});
+
+test("the word for yes is in the language of the chat", () => {
+  assert.equal(yesWord("Total ₹272. Shall I place the order?"), "yes");
+  assert.equal(yesWord("Total ₹272 hai. Order kar doon?"), "haan");
+  assert.equal(yesWord("Total ₹272 है। Order कर दूँ?"), "हाँ");
 });

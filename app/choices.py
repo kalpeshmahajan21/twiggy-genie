@@ -31,19 +31,19 @@ TEXTS = {
         "found": "I found {count}", "in_places": " dishes from {places} restaurants", "in_place": " dishes from {place}",
         "prices": ", from ₹{low} to ₹{high}.", "price": ", for ₹{low}.",
         "best": "best rated", "cheapest": "cheapest", "fastest": "fastest", "and": " and ", "option": " {labels} is {facts}.",
-        "facts": "{name}₹{price} from {restaurant}, {km}{eta} minutes", "km": "{km} km, ", "which": " Which one?",
+        "facts": "{name}₹{price} from {restaurant}, {km}{eta} minutes", "km": "{km} km, ", "which": " Which one?", "offer": ". Would you like this one?",
         "same_price": "{count} of them cost ₹{price}:", "stars": " {rating} stars from {restaurant},"},
     "Hinglish": {
         "found": "Mujhe {count} mile", "in_places": " dishes {places} restaurants se", "in_place": " dishes {place} se",
         "prices": ", ₹{low} se ₹{high} tak.", "price": ", ₹{low} mein.",
         "best": "sabse achhi rating", "cheapest": "sabse sasta", "fastest": "sabse jaldi", "and": " aur ", "option": " {labels}: {facts}.",
-        "facts": "{name}₹{price}, {restaurant} se, {km}{eta} minute", "km": "{km} km, ", "which": " Kaun sa chahiye?",
+        "facts": "{name}₹{price}, {restaurant} se, {km}{eta} minute", "km": "{km} km, ", "which": " Kaun sa chahiye?", "offer": ". Yeh chahiye?",
         "same_price": "{count} ka price ₹{price} hai:", "stars": " {rating} star {restaurant} se,"},
     "Hindi in Devanagari script": {
         "found": "मुझे {count} मिले", "in_places": " dishes {places} restaurants से", "in_place": " dishes {place} से",
         "prices": ", ₹{low} से ₹{high} तक।", "price": ", ₹{low} में।",
         "best": "सबसे अच्छी rating", "cheapest": "सबसे सस्ता", "fastest": "सबसे जल्दी", "and": " और ", "option": " {labels}: {facts}।",
-        "facts": "{name}₹{price}, {restaurant} से, {km}{eta} मिनट", "km": "{km} km, ", "which": " कौन सा चाहिए?",
+        "facts": "{name}₹{price}, {restaurant} से, {km}{eta} मिनट", "km": "{km} km, ", "which": " कौन सा चाहिए?", "offer": "। यह चाहिए?",
         "same_price": "{count} का price ₹{price} है:", "stars": " {rating} star {restaurant} से,"},
 }
 
@@ -79,6 +79,11 @@ def question(dishes, language, budget=False):
         labels = text["and"].join([", ".join(labels[:-1]), labels[-1]]) if len(labels) > 1 else labels[0]
         said += text["option"].format(labels=labels[0].upper() + labels[1:], facts=facts(dish, language, budget, len(names) > 1))
     return said + text["which"]
+
+
+def offer(dish, language):
+    """Our own words for one dish, if the model's words cannot be used."""
+    return facts(dish, language, False, True) + TEXTS[language]["offer"]
 
 
 def same_price_question(dishes, language):

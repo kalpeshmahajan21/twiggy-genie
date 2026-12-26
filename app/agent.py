@@ -14,7 +14,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 from app import catalog, chat_store, choices, dish_list, learned, llm, location, mood, no_ai, not_possible, orders, own_data, shortcuts, suggestions, wallet
 from app.catalog import name_words
-from app.chat_rules import (ANY_PRICE, WALLET_WORDS, asks_about_charges, asks_again, bill_text, genie_is_female, is_clear_yes, is_question, money_back_text,
+from app.chat_rules import (ANY_PRICE, OTHER_SCRIPT, WALLET_WORDS, asks_about_charges, asks_again, bill_text, genie_is_female, in_one_language, is_clear_yes, is_other_script, is_question, money_back_text,
                             only_about_payment, payment_wish, placed_text, remove_bill, remove_charges, remove_health_claims, remove_questions,
                             stated_budget, without_budget)
 from app.errors import ServiceError
@@ -283,6 +283,7 @@ class Turn:
     payment: str | None = None  # "wallet" or "cash" for a user with a demo wallet
     cart_items: list = field(default_factory=list)
     removed: int | None = None  # how many of a dish were just taken out of the cart
+    fitting: list = field(default_factory=list)  # what the newest search in this answer found
     fixed: dict = field(default_factory=dict)  # dish id -> the quantity our code set in this answer
 
 
@@ -351,6 +352,7 @@ async def run_tool(turn, name, args, refused=None):
         result["screen"] = [{**{key: dish[key] for key in ("dish_id", "name", "price")}, "pick": dish["dish_id"] == shown["pick"]}
                             for dish in shown["dishes"]]
         result["fitting"] = shown.pop("fitting")  # for choices.py
+        turn.fitting = result["fitting"]
         if shown["dishes"]:
             turn.emit({"type": "dishes", **shown})
     if ok and name == "add_to_cart":
@@ -394,16 +396,16 @@ def complete_sentences(text):
     return text[:end], text[end:]
 
 
-def clean(text, message):
+def clean(text, message, language):
     """The model's words without what it must not say. message is what the user asked."""
-    text = remove_health_claims(text)
+    text = in_one_language(remove_health_claims(text), language)
     return genie_is_female(text if asks_about_charges(message) else remove_charges(text))
 
 
-def send_text(emit, text, message):
-    text = clean(text, message)
-    if text:
-        emit({"type": "text", "text": text})
+def send_text(turn, text):
+    text = clean(text, turn.message, turn.language)
+    if text.strip():
+        turn.emit({"type": "text", "text": text})
 
 
 async def finish(turn, text, *earlier, **notes):
@@ -733,6 +735,9 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
     interrupted_at is how much of our last answer (0 to 1) was said when the user talked over it.
     deadline is when we stop waiting for the model. A tool that is running is never cut off, so the cart stays right.
     """
+    if is_other_script(message):  # never search or order something that we did not understand
+        await send_and_save(emit, user, OTHER_SCRIPT)
+        return
     budget = await in_thread(chat_store.budget_from_chat, user)
     language = await in_thread(chat_store.language_of_chat, user)
     about_mood = await in_thread(mood.reply, user, message, language, budget)
@@ -814,13 +819,13 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
                             waiting += value
                             if "?" not in waiting:  # a question waits until we know that no tool call follows it
                                 ready, waiting = complete_sentences(waiting)
-                                send_text(emit, ready, message)
+                                send_text(turn, ready)
                         elif kind == "usage":
                             usage.append(value)
                         elif kind == "parts":
                             parts = value
                             acts = any("functionCall" in part for part in parts)
-                            send_text(emit, remove_questions(waiting) if acts else waiting, message)
+                            send_text(turn, remove_questions(waiting) if acts else waiting)
             except (llm.LLMError, TimeoutError) as error:
                 too_slow = isinstance(error, TimeoutError)
                 log.warning("LLM failed: %s", "no answer in time" if too_slow else error)
@@ -832,7 +837,8 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
                 await finish(turn, mood.WORDS[language]["care"])
                 return
             if not calls or not may_call_tools:
-                text = clean(chat_store.message_text(parts), message).strip()
+                said = chat_store.message_text(parts)
+                text = clean(said, message, language).strip()
                 if side_question and not bill and not cart_changed:
                     # The model only answered. Show the bill again, so the user can still say yes to it.
                     ok, result = await run_tool(turn, "preview_order", {})
@@ -840,6 +846,9 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
                 if bill:
                     text = remove_bill(text)
                     await finish(turn, f"{remove_questions(text)}\n\n{bill}".strip())
+                elif said.strip() and not text:  # nothing was left, for example because it was in the wrong language
+                    pick = turn.fitting[0] if turn.fitting else None
+                    await finish(turn, choices.offer(pick, language) if pick else asks_again(language))
                 elif not text:
                     await finish(turn, "Sorry, I got a bit lost. Could you say that again?")
                 elif side_question:

@@ -1,8 +1,10 @@
 import { walletLine } from "./wallet.js";
 
 // The bill on the Order page. A bill with placed: true is ordered already and only waits for the map.
+// A bill with old: true stays on the page until the new one is there. Nobody can order either of them.
+export const isClosed = (bill) => Boolean(bill?.placed || bill?.old);
 
-export const waits = (bill) => Boolean(bill) && !bill.placed;
+export const waits = (bill) => Boolean(bill) && !isClosed(bill);
 
 const sameCart = (bill, cart) => cart.total === bill.total && cart.items.length === bill.items.length;
 
@@ -10,8 +12,14 @@ const sameCart = (bill, cart) => cart.total === bill.total && cart.items.length 
 export function billAfterCart(bill, cart, justOrdered) {
   if (!bill) return null;
   if (justOrdered && !cart.items.length) return { ...bill, placed: true };
-  return sameCart(bill, cart) ? bill : null;
+  return sameCart(bill, cart) ? bill : { ...bill, old: true };
 }
+
+// The answer is complete. An old bill that got no new one is gone, and the page shows the cart.
+export const billAfterAnswer = (bill) => (bill?.old ? null : bill);
+
+// The word for "or just say ...", in the language of Genie's last answer
+export const yesWord = (text) => (/[\u0900-\u097f]/.test(text) ? "हाँ" : /\b(hai|doon|chahiye|aap|karoon)\b/i.test(text) ? "haan" : "yes");
 
 // Is this order update a line in the chat? While a bill waits for a yes, only Tracking shows it.
 export const isNews = (status, bill) => status !== "PLACED" && !waits(bill); // Genie said PLACED herself

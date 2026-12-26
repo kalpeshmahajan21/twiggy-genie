@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { lastTurn } from "./answers";
 import { call, followOrders, streamChat } from "./api";
-import { billAfterCart, isNews, waits } from "./bill";
+import { billAfterAnswer, billAfterCart, isNews, waits, yesWord } from "./bill";
 import Conversation from "./conversation";
 import History from "./history";
 import { wakeGreeting } from "./greeting";
@@ -216,6 +216,7 @@ export default function Chat({ page, onLogOut }) {
       showProblem(shown);
     }
     setBusy(false);
+    setBill(billAfterAnswer);
     if (now.current.talking) voice.current.speak(answer);
     else setSaid(1);
   }
@@ -341,7 +342,7 @@ export default function Chat({ page, onLogOut }) {
         <div className="view" key={left} ref={slip}>
           {left === "home" && <Home home={home} suggested={suggested} name={profile?.name} problem={homeProblem} busy={busy} onAsk={send} onLocate={locate} locating={locating} />}
           {left === "results" && <Results key={list.id} list={list} busy={busy} onLocate={locate} locating={locating} hasAllergy={hasAllergy} onAsk={send} onBack={() => go("home")} />}
-          {left === "order" && <OrderPage bill={bill} cart={cart} order={orders.at(-1)} city={profile?.city} busy={busy} onSend={send} onTrack={() => go("tracking")} />}
+          {left === "order" && <OrderPage yes={yesWord(lines.findLast((line) => line.role === "assistant")?.text ?? "")} bill={bill} cart={cart} order={orders.at(-1)} city={profile?.city} busy={busy} onSend={send} onTrack={() => go("tracking")} />}
           {left === "tracking" && <TrackingPage orders={orders} />}
           {left === "history" && <History busy={busy} onAgain={(order) => send("Order again", undefined, undefined, order.id)} onContinue={continueChat} onDeleted={afterDelete} />}
         </div>

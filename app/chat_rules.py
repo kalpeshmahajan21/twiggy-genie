@@ -354,6 +354,36 @@ FEMALE = [(re.compile(pattern, re.IGNORECASE), new) for pattern, new in [
 ]]
 
 
+# ---------- One language in an answer ----------
+
+DEVANAGARI = re.compile("[\u0900-\u097f]")
+SENTENCE = re.compile(r"(?:[^.!?।\n]|\.(?=\d))+[.!?।\s]*|[.!?।\s]+")
+ENGLISH_WORDS = {"the", "is", "are", "i", "you", "your", "would", "it", "and", "for", "from", "of", "have", "found", "this", "that", "with", "can", "will"}
+OTHER_SCRIPT = ("For now I understand English, Hindi and Hinglish. Please say it in one of them.\n"
+                "अभी मैं English, Hindi और Hinglish समझती हूँ। कृपया इनमें से किसी एक में बोलिए।")
+
+
+def is_other_script(text):
+    """True for Tamil, Telugu, Kannada and every other script that is not English or Hindi."""
+    return any(letter.isalpha() and not unicodedata.name(letter, "").startswith(("LATIN", "DEVANAGARI")) for letter in text)
+
+
+def is_in_language(sentence, language):
+    """Dish and restaurant names are English in every language, so only other words count."""
+    words = re.findall(r"[a-z]+", sentence.lower())
+    hindi, hinglish = bool(DEVANAGARI.search(sentence)), len((HINGLISH_WORDS | {"aapko", "aapka", "aapki", "yeh", "doon"}) & set(words)) > 1
+    if language == "English":
+        return not hindi and not hinglish
+    if language == "Hinglish" and hindi:
+        return False
+    return hindi or hinglish or len(ENGLISH_WORDS & set(words)) < 2
+
+
+def in_one_language(text, language):
+    """The model sometimes mixes two languages. Sentences that are not in the user's language are taken out."""
+    return "".join(sentence for sentence in SENTENCE.findall(text) if is_in_language(sentence, language))
+
+
 def genie_is_female(text):
     for pattern, new in FEMALE:
         text = pattern.sub(new, text)

@@ -4,7 +4,7 @@ A user has several chats. open_chat() adds "chat_id" to the user, and everything
 or a yes from one chat never counts in another one."""
 from psycopg.types.json import Jsonb
 
-from app.chat_rules import asks_for_yes, is_clear_yes, is_question, payment_wish, reply_language, stated_budget
+from app.chat_rules import asks_for_yes, is_other_script, is_clear_yes, is_question, payment_wish, reply_language, stated_budget
 from app.db import transaction
 from app.errors import ServiceError
 from app.quantity import Wish
@@ -203,7 +203,7 @@ def load_wish(user):
             (user["chat_id"], user["id"])).fetchall()
     wish = Wish()
     for row in reversed(rows):
-        if row["role"] == "user":
+        if row["role"] == "user" and not is_other_script(row["parts"][0]["text"]):
             wish.hear(row["parts"][0]["text"])
         for part in row["parts"] if row["role"] == "tool" else []:
             dish = part["functionResponse"]["response"].get("changed")

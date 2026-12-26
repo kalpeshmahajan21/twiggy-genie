@@ -48,3 +48,16 @@ test("while Genie thinks she stands still, but only on a free place", () => {
   const seen = positions((x) => x > 200, { mayWalk: false }).filter(({ time }) => time > 20);
   assert.ok(seen.every(({ x, step }) => x > 200 && step === 0));
 });
+
+test("Genie turns back before a price, and hurries away if the page scrolls one under her", () => {
+  const walk = createWalk(() => 0.5);
+  const isClear = (x) => x < 200 || x > 420; // she would cover a price between 200 and 420
+  let covered = 0;
+  for (let time = 0; time < 60; time += 0.02) if (!isClear(walk(time, 900, isClear, true, isClear).x)) covered += 0.02;
+  assert.ok(covered < 4, `${covered} of 60 seconds`);
+  const other = createWalk(() => 0.5);
+  let seconds = 0;
+  for (let time = 0; time < 10; time += 0.02) other(time, 900);
+  for (let time = 10; time < 20; time += 0.02) if (Math.abs(other(time, 900, (x) => Math.abs(x - 330) > 130, true, (x) => Math.abs(x - 330) > 130).x - 330) <= 130) seconds += 0.02;
+  assert.ok(seconds < 3, `${seconds} seconds`);
+});
