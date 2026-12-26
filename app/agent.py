@@ -18,7 +18,7 @@ from app.chat_rules import (ANY_PRICE, OTHER_SCRIPT, WALLET_WORDS, asks_about_ch
                             only_about_payment, payment_wish, placed_text, remove_bill, remove_charges, remove_health_claims, remove_questions,
                             stated_budget, without_budget)
 from app.errors import ServiceError
-from app.quantity import ASK, Wish, has_number, one_dish, only_dish, only_polite
+from app.quantity import ASK, Wish, has_number, in_order, one_dish, only_dish, only_polite
 from app.safety import KNOWN_ALLERGENS
 from app.timing import timed
 
@@ -625,7 +625,7 @@ async def order_from_screen(turn, message):
     dish_id = shortcuts.on_screen(message, await in_thread(chat_store.on_screen, turn.user))
     cart = (await turn.mcp.call_tool("view_cart", {})).structured_content
     if not dish_id and len(cart["items"]) == 1 and shortcuts.wants_cheaper(message):
-        fitting, sorry = await search_first(turn, " ".join(sorted(name_words(cart["items"][0]["name"]))))
+        fitting, sorry = await search_first(turn, in_order(name_words(cart["items"][0]["name"]), cart["items"][0]["name"]))
         if sorry:
             await finish(turn, sorry)
             return True
@@ -881,7 +881,7 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
                 if ok and name == "search_restaurants" and only_dish(without_budget(message)):
                     sorry = instead(turn, result, only_dish(without_budget(message)))
                 if ok and name == "search_restaurants" and not sorry and len(calls) == 1 and must_ask(turn, message, result):
-                    query = " ".join(sorted(one_dish(message)))
+                    query = in_order(one_dish(message), message)
                     await ask_which(turn, result["fitting"], query, choices.corrects(message), ("model", parts), ("tool", [tool_answer(call, ok, result)]))
                     return
                 answers.append(tool_answer(call, ok, result))

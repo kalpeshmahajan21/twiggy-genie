@@ -301,10 +301,10 @@ ORDER_WORDS = set("mere meri mujhe liye ke order karo kar do dena i want would l
                   "मेरे मेरी मुझे लिए के का में ऑर्डर करो कर दो देना चाहिए भाई प्लीज एक".split())
 
 
-def dish_name(item, text):
-    """The dish of an item, in the order of the user's own words: "masala dosa"."""
+def in_order(food, text):
+    """The words of a dish in the order of this text: "masala dosa"."""
     order = [word.removesuffix("s") for word in split_words(text)]
-    return " ".join(sorted(item.food, key=order.index))
+    return " ".join(sorted(food, key=lambda word: order.index(word) if word in order else len(order)))
 
 
 def one_dish(text):
@@ -320,7 +320,7 @@ def only_dish(text):
         return ""
     known = ORDER_WORDS | NO | SORRY | SIGNS | FILLER | set(SMALL)
     extra = [word for word in split_words(text) if not (is_food(word) or word in known or word.isdecimal() and int(word) <= MOST)]
-    return "" if extra or QUESTION.fullmatch(" ".join(split_words(text))) else dish_name(items[0], text)
+    return "" if extra or QUESTION.fullmatch(" ".join(split_words(text))) else in_order(items[0].food, text)
 
 
 def only_polite(text):

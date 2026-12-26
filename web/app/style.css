@@ -25,6 +25,11 @@ h2 { font-size: 19px; letter-spacing: -.01em; }
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 21px; letter-spacing: -.02em; }
 
 /* ---------- Login, profile and Why Engine ---------- */
+.soon { max-width: 860px; margin: 0 auto; padding: 40px var(--side); }
+.soon ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; margin: 24px 0; padding: 0; list-style: none; }
+.soon li { padding: 20px 22px; border-radius: 22px; background: var(--mist); }
+.soon strong, .soon li span { display: block; }
+.soon strong { margin-bottom: 4px; font-size: 18px; }
 .login { max-width: 420px; margin: 0 auto; padding: 40px var(--side); }
 .login h1.brand { font-size: 32px; }
 .login p { margin: 8px 0 16px; }

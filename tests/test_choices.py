@@ -235,3 +235,13 @@ def test_the_live_sentences_as_the_browser_heard_them_need_no_ai(chat, script):
         reply(say(message))
     assert len(asked) == 0
     assert quantities(user) == {"Mysore Masala Dosa": 1} and user.cart()["total"] == 228
+
+
+@pytest.mark.parametrize("first", ["order me the mysore masala dosa from that nice place", "2 mysore masala dosa"])
+def test_the_words_of_a_dish_stay_in_order(chat, script, first):
+    """Live it was "Dosa Masala Mysore"."""
+    script([call("search_restaurants", query="mysore masala dosa")], "Which one?")
+    user, say = chat(city="Pune")
+    say(first)
+    text = reply(say("under 100"))
+    assert "Mysore Masala Dosa" in text and "Dosa Masala" not in text

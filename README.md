@@ -327,7 +327,15 @@ npm run dev
 Tests: `pytest` in the main folder and `npm test` in `web`. They use a fake LLM and pretend keys, so they need only
 `TEST_DATABASE_URL`, no API key.
 
-**Next step:** compare final bills across food apps, through official connections only. This is an idea and is not built.
+## Next
+
+**Not built yet.** The page "Coming soon", opened from the profile, says the same.
+
+- **Your food apps in one place:** connect the apps you already use, through official connections only. Genie compares price and time, you say yes.
+- **Real payments:** UPI and cards, next to the demo wallet.
+- **Genie on your phone:** "Hey Genie" without opening a tab.
+- **Your own taste:** Genie learns what you love and what you skip. Today she only counts dishes, restaurants and habits from orders.
+- **More Indian languages:** Tamil, Telugu, Kannada. Today she understands English, Hindi and Hinglish.
 
 ## AI usage log
 
