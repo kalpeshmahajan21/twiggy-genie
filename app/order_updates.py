@@ -4,15 +4,33 @@ There is no background worker. The status depends only on the time since the ord
 comes. The open connection sleeps until then, reads the order again (it may be cancelled) and sends the news."""
 import json
 from asyncio import sleep
+from datetime import timedelta
 
 import anyio.to_thread
 
 from app.chat_rules import status_text
 from app.chat_store import language_of_chat
-from app.orders import delivery_map, next_change, open_orders
+from app.orders import PREPARING_AT, delivery_map, next_change, open_orders
 
 RIDER_SECONDS = 5  # how often the map moves while the food is on its way. This needs no database
 KEEP_ALIVE_SECONDS = 20  # a silent connection may be cut, so we send an empty comment now and then
+RIDERS = ("Ravi", "Sunita", "Imran", "Meena", "Arjun", "Lakshmi", "Joseph", "Farah")  # made-up names. The screen says "demo rider"
+
+
+def rider_name(order_id):
+    """The same order always gets the same name."""
+    return RIDERS[int(order_id[-4:], 16) % len(RIDERS)]
+
+
+def for_the_screen(order):
+    """What the bill slip and the tracking page show. The times come from the same simulator as the status."""
+    def at(minutes):
+        return (order["placed_at"] + timedelta(minutes=minutes)).isoformat()
+    keys = ("id", "status", "item_total", "delivery_fee", "tax", "total", "payment", "refunded")
+    return {**{key: order[key] for key in keys}, "restaurant": order["restaurant_name"], "rider_name": rider_name(order["id"]),
+            "items": [{key: item[key] for key in ("dish_id", "name", "quantity", "unit_price", "line_total")} for item in order["items"]],
+            "steps": [{"name": name, "at": at(minutes)} for name, minutes in (
+                ("Order placed", 0), ("Preparing", PREPARING_AT), ("Out for delivery", order["prep_minutes"]), ("Delivered", order["eta_minutes"]))]}
 
 
 async def stream(user):
@@ -26,7 +44,7 @@ async def stream(user):
             if known.get(order["id"]) != order["status"]:
                 known[order["id"]] = order["status"]
                 yield as_event({"type": "order", "id": order["id"], "status": order["status"],
-                                "text": status_text(order, language), "map": order["map"]})
+                                "text": status_text(order, language), "map": order["map"], "order": for_the_screen(order)})
             if order["status"] in ("DELIVERED", "CANCELLED"):
                 del known[order["id"]]
             else:

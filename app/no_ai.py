@@ -109,6 +109,8 @@ async def reply(message, food, city, language, suggested, run, cart_changed=Fals
     if food:
         ok, result = await run("search_restaurants", {"query": food})
         dishes = best_deals_first(result, places=3, each=1) if ok else []
+        if ok and result["pick"]:  # the dish that is first on the screen is first here too
+            dishes = [result["pick"], *(dish for dish in dishes if dish["id"] != result["pick"]["id"])][:3]
         if ok and result["no_match"]:
             sorry = words["no_match"].format(city=city, food=food)
             return "\n".join([sorry, *([list_dishes(result["close_dishes"], words, "close")] if result["close_dishes"] else [])])

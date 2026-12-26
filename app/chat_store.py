@@ -101,11 +101,6 @@ def payment_from_chat(user_id):
     return "cash" if next((wish for wish in wishes if wish), None) == "cash" else "wallet"
 
 
-def already_said(user_id, words):
-    """True if we wrote these words since the last order."""
-    return any(words in text for text in since_last_order(user_id, "model"))
-
-
 def load_wish(user_id):
     """How many of which dish the user asked for since their last order, without what is already in the cart."""
     with transaction() as conn:

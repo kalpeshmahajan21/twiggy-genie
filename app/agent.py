@@ -12,8 +12,9 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import catalog, chat_store, learned, llm, location, mood, no_ai, suggestions, wallet
-from app.chat_rules import (ANY_PRICE, WALLET_WORDS, asks_about_charges, bill_text, deal_line, genie_is_female, is_clear_yes, is_question, money_back_text,
+from app import catalog, chat_store, dish_list, learned, llm, location, mood, no_ai, suggestions, wallet
+from app.catalog import name_words
+from app.chat_rules import (ANY_PRICE, WALLET_WORDS, asks_about_charges, bill_text, genie_is_female, is_clear_yes, is_question, money_back_text,
                             only_about_payment, payment_wish, placed_text, remove_bill, remove_charges, remove_health_claims, remove_questions)
 from app.errors import ServiceError
 from app.quantity import ASK, Wish
@@ -54,13 +55,16 @@ DECIDE: ASK OR ACT
 - Vague request ("something nice"), or an edit when the cart is empty ("make it two"): ask exactly ONE short
   question and call no tools.
 - Clear request (a dish, cuisine, taste, price or time): act, with no extra questions.
-- To order: search, add the best match, then call preview_order.
-- Never name more than 3 dishes in one reply, even when nothing matched. Give each one a short reason: its price, time
-  or rating.
+- "Order X", "X mangwa do", or a food with a number: search, add the option with pick, then call preview_order.
+- "I want X", "show me X", or only a food name: search. Then name the option with pick, its restaurant and its price, and ask if you
+  should order it. The screen shows all the others, so do not list them.
+- Answer in one or two short sentences, because the answer is also spoken. Never name more than 3 dishes, even when nothing matched.
 - "For two" means quantity 2 of a main dish. If a dish is not possible, its quantity stays for the new dish.
 - "You choose" / "tum hi order kar do": pick a dish yourself, add it, preview it, then ask for a yes.
-- best_deal marks the cheapest place for that dish and size. Add that one, unless the user named a restaurant or wants the fastest or
-  best rated. If our bill named a better deal and the user wants it, search for that dish and restaurant and use replace_cart.
+- pick marks the dish that our app chose for this wish: the best rated one in the budget, or the cheapest one if the user asked for that.
+  Use it, unless the user names another one or wants the fastest. best_deal only marks the cheapest place for that dish and size.
+- If the user only changes the list ("cheapest", "under 250", "low rating wala"), search for the same dish again.
+- The bill can have a better_deal. Only if the user asks for it, search for that dish and restaurant and use replace_cart.
 - Named restaurant: search for its name. If it is not in this city, say so and offer something similar.
 
 SEARCH
@@ -130,6 +134,15 @@ def short_cart(cart):
             "total": cart["total"], "eta": cart["eta_minutes"]}
 
 
+def pick_first(options, result):
+    """Mark the dish that our code chose, and put it first."""
+    pick = result.get("pick")
+    if not pick:
+        return options
+    others = [option for option in options if option["dish_id"] != pick["id"]]
+    return [{**short_dish(pick), "restaurant": pick["restaurant"], "restaurant_id": pick["restaurant_id"], "pick": True}, *others][:10]
+
+
 def shorten(tool, result):
     """Keep only what the model needs. This saves tokens on the free plan."""
     if tool == "search_restaurants":
@@ -143,7 +156,7 @@ def shorten(tool, result):
         if result["close_dishes"]:
             options = [{**short_dish(dish), "restaurant": dish["restaurant"], "restaurant_id": dish["restaurant_id"]}
                        for dish in result["close_dishes"]]
-            return {"options": options, "note": (
+            return {"options": pick_first(options, result), "note": (
                 f"{result['no_match']}. Say this first, in the reply language: the city does not have it at all, so never "
                 "say 'right now' or 'today'. Then offer only these close dishes, which are safe for this user. Do not search again, and "
                 "do not add one before the user agrees")}
@@ -157,7 +170,7 @@ def shorten(tool, result):
                      "Do not search again, and do not add it before the user agrees")
         if note:
             return {"options": [], "removed": result["removed"], "note": note.removeprefix(". ")}
-        return {"options": options, "removed": result["removed"], **({"within_km": result["within_km"]} if result["within_km"] else {})}
+        return {"options": pick_first(options, result), "removed": result["removed"], **({"within_km": result["within_km"]} if result["within_km"] else {})}
     if tool == "get_menu":
         dishes = [short_dish(dish) for dish in result["dishes"] if dish["can_order"]]
         return {"restaurant": result["restaurant"]["name"], "is_open": result["restaurant"]["is_open"],
@@ -167,7 +180,9 @@ def shorten(tool, result):
     if tool == "view_cart":
         return short_cart(result)
     if tool == "preview_order":
+        deal = result["deal"] and not result["deal"]["is_best"] and result["deal"]["other"]
         return {**short_cart(result), "budget_warning": result["budget_warning"],
+                **({"better_deal": {key: deal[key] for key in ("name", "restaurant", "total")}} if deal else {}),
                 "confirmation_id": result["confirmation_id"],
                 "next_step": "Only answer what the user asked, in one or two sentences, and stop. Do not mention the bill or our app"}
     if tool == "place_order":
@@ -206,6 +221,13 @@ def lower_price(price, budget):
         return budget
 
 
+def search_args(turn, args):
+    """The user's own budget beats the model's. The model can still remember an old one that the user took back."""
+    if not turn.budget:
+        return args
+    return {**args, "max_price": ANY_PRICE if turn.budget == ANY_PRICE else lower_price(args.get("max_price"), turn.budget)}
+
+
 async def call_tool(turn, name, args):
     """Run one tool call from the model, after our own rules. Returns (ok, full result or error text)."""
     if name not in turn.tool_names:
@@ -218,9 +240,8 @@ async def call_tool(turn, name, args):
         args = {**args, "budget": turn.budget}  # the user's own words beat the model's number
     if turn.payment and name == "preview_order":
         args = {**args, "payment": turn.payment}
-    if turn.budget and name == "search_restaurants":
-        # The model can still remember an old budget that the user took back.
-        args = {**args, "max_price": ANY_PRICE if turn.budget == ANY_PRICE else lower_price(args.get("max_price"), turn.budget)}
+    if name == "search_restaurants":
+        args = search_args(turn, args)
     result = await turn.mcp.call_tool(name, args)
     if result.is_error:
         return False, result.content[0].text.removeprefix(f"Error executing tool {name}: ")
@@ -280,14 +301,6 @@ def after_adding(turn, args, name, cart):
     return {**cart, "changed": name, "note": note}
 
 
-def say_once(turn, bill):
-    """Drop the line about a better offer elsewhere if the user already heard it."""
-    if not bill["deal"] or bill["deal"]["is_best"] or not bill["deal"]["same_size"]:
-        return bill
-    line = deal_line(bill["deal"], turn.language).split("₹")[0]  # without the price, which changes with the quantity
-    return {**bill, "deal": None} if chat_store.already_said(turn.user["id"], line) else bill
-
-
 async def run_tool(turn, name, args, refused=None):
     """Run one tool and show it to the user: the step, the new cart, the new bill. Returns (ok, result).
 
@@ -309,13 +322,17 @@ async def run_tool(turn, name, args, refused=None):
         log.warning("%s refused: %s", name, result.split("\n")[0])  # the next lines can repeat the user's words
     turn.emit({"type": "tool_end", "name": name, "ok": ok, "note": "" if ok else REFUSED_LINES.get(name, "Trying another way")})
     if ok and name in ("search_restaurants", "get_menu"):
-        found = shorten(name, result)
-        show_dishes(turn.emit, found.get("options") or found.get("dishes", []), found.get("restaurant"))
+        if name == "get_menu":
+            shown, _ = dish_list.menu({**turn.user, "budget": turn.budget or turn.user["budget"]}, result, turn.message)
+        else:
+            close = [dish["id"] for dish in result["close_dishes"]]
+            shown, result["pick"] = await in_thread(dish_list.search, turn.user, search_args(turn, args), turn.message, close)
+        if shown["dishes"]:
+            turn.emit({"type": "dishes", **shown})
     if ok and name == "add_to_cart":
         turn.emit({"type": "cart", "cart": result})
         result = after_adding(turn, args, dish_name, result)
     if ok and name == "preview_order":
-        result = await in_thread(say_once, turn, result)
         turn.emit({"type": "preview", "preview": result})
     if ok and name == "place_order":
         if result["status"] == "placed":
@@ -326,11 +343,10 @@ async def run_tool(turn, name, args, refused=None):
     return ok, result
 
 
-def show_dishes(emit, dishes, restaurant=None):
-    """Send the found dishes to the screen, for their photos. The screen shows those that the answer mentions."""
+def show_dishes(emit, dishes):
+    """Send one or two dishes that Genie offers by herself, for their photos. Without a title it is no list."""
     if dishes:
-        emit({"type": "dishes", "dishes": [{"dish_id": dish["dish_id"], "name": dish["name"], "price": dish["price"],
-                                            "restaurant": restaurant or dish["restaurant"]} for dish in dishes]})
+        emit({"type": "dishes", "dishes": [{key: dish[key] for key in ("dish_id", "name", "price", "restaurant")} for dish in dishes]})
 
 
 def tool_answer(call, ok, result):
@@ -464,6 +480,30 @@ async def add_offered(turn, offer):
     return True
 
 
+async def add_tapped(turn, dish_id):
+    """The user pressed a dish on the screen, so nobody has to guess which one they mean. Returns False if it is not possible.
+
+    It takes the place of the same food in another size, and of a cart from another restaurant."""
+    dish = await in_thread(catalog.find_dish, dish_id)
+    if dish is None:
+        return False
+    cart = (await turn.mcp.call_tool("view_cart", {})).structured_content
+    turn.cart_items = cart["items"]
+    same_food = all(name_words(item["name"]) == name_words(dish["name"]) for item in cart["items"])
+    args = {"dish_id": dish_id, "mode": "set"}
+    if cart["items"] and (same_food or cart["restaurant"]["id"] != dish["restaurant_id"]):
+        args["replace_cart"] = True
+        args["quantity"] = cart["items"][0]["quantity"] if same_food and len(cart["items"]) == 1 else 1
+        turn.cart_items = []
+    ok, _ = await run_tool(turn, "add_to_cart", args)
+    if not ok:
+        return False
+    ok, bill = await run_tool(turn, "preview_order", {})
+    if ok:
+        await finish(turn, bill_text(bill, turn.language))
+    return ok
+
+
 async def answer_payment(turn, message):
     """The user only spoke about paying: "cash on delivery" or "add demo money". Our code answers and shows the new bill."""
     words, text = WALLET_WORDS[turn.language], ""
@@ -479,10 +519,11 @@ async def answer_payment(turn, message):
     await finish(turn, f"{text}\n{bill}".strip(), ("model", [{"functionCall": call}]), ("tool", [tool_answer(call, ok, result)]))
 
 
-async def answer(user, message, token, port, emit, usage, deadline):
+async def answer(user, message, token, port, emit, usage, deadline, tapped=None):
     """Talk to the model and run its tool calls until it has a final reply.
 
     emit(event) sends an event to the user. usage is a list that collects the tokens of every LLM call.
+    tapped is the id of the dish that the user pressed on the screen.
     deadline is when we stop waiting for the model. A tool that is running is never cut off, so the cart stays right.
     """
     budget = await in_thread(chat_store.budget_from_chat, user["id"])
@@ -508,6 +549,8 @@ async def answer(user, message, token, port, emit, usage, deadline):
                 turn.cart_items = (await mcp.call_tool("view_cart", {})).structured_content["items"]
                 await answer_payment(turn, message)
                 return
+        if tapped and await add_tapped(turn, tapped):
+            return
         if await answer_learned(turn, message):  # before the bill, so a yes to "your usual?" can never order
             return
         if agreed and await place_agreed(turn, agreed):
@@ -621,7 +664,7 @@ busy_users = set()  # one message at a time per user, so two answers never mix
 running = set()  # keeps a reference, so Python does not drop a running task
 
 
-async def run_message(user, token, port, text, emit):
+async def run_message(user, token, port, text, emit, tapped):
     """Answer one message. Whatever goes wrong, the user gets a clear event and the chat stays usable."""
     usage = []
     deadline = asyncio.get_running_loop().time() + AI_SECONDS
@@ -629,7 +672,7 @@ async def run_message(user, token, port, text, emit):
         with timed("message"):
             async with asyncio.timeout(MESSAGE_TIMEOUT_SECONDS):
                 await in_thread(chat_store.save, user["id"], ("user", [{"text": text}]))
-                await answer(user, text, token, port, emit, usage, deadline)
+                await answer(user, text, token, port, emit, usage, deadline, tapped)
     except Exception as error:
         log.error("Chat failed: %s", type(error).__name__)
         emit({"type": "error", "message": "Something went wrong. Your cart is safe. Please try again."})
@@ -638,7 +681,7 @@ async def run_message(user, token, port, text, emit):
         emit({"type": "done", "usage": usage})
 
 
-def start_message(user, token, port, text):
+def start_message(user, token, port, text, tapped=None):
     """Start answering in its own task and return the events as SSE lines.
 
     The task does not depend on anyone reading. If the user closes the page, it still finishes and is saved.
@@ -647,7 +690,7 @@ def start_message(user, token, port, text):
         raise ServiceError("chat_busy", "I am still answering your last message. Please wait a moment")
     busy_users.add(user["id"])
     queue = asyncio.Queue()
-    task = asyncio.create_task(run_message(user, token, port, text, queue.put_nowait))
+    task = asyncio.create_task(run_message(user, token, port, text, queue.put_nowait, tapped))
     running.add(task)
     task.add_done_callback(running.discard)
     return read_events(queue)

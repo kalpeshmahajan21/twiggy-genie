@@ -187,7 +187,7 @@ async def chat(user: CurrentUser, message: ChatMessage, request: Request):
     token = request.headers["authorization"].split(" ", 1)[1]
     port = request.scope["server"][1]  # the port we are running on, so the agent can call our own /mcp
     await agent.in_thread(chat_store.count_message, user)
-    events = agent.start_message(user, token, port, message.message)
+    events = agent.start_message(user, token, port, message.message, message.dish_id)
     return StreamingResponse(events, media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 

@@ -158,36 +158,6 @@ BILL_WORDS = {
 }
 
 
-# Our code compares the offers, see deals.py. The screen shows every result. The chat only speaks about a better deal.
-DEAL_WORDS = {
-    "English": {
-        "better": "A better deal: {restaurant} has the same for ₹{other:,}, {time}{rating}. I will only switch if you ask.",
-        "faster": "{minutes} faster", "slower": "{minutes} slower", "equal": "just as fast",
-        "one": "1 minute", "many": "{count} minutes", "rating": ", rated {rating}",
-    },
-    "Hinglish": {
-        "better": "Isse achha deal: {restaurant} mein yahi ₹{other:,} mein hai, {time}{rating}. Aap kahenge tabhi badlungi.",
-        "faster": "{minutes} jaldi", "slower": "{minutes} der se", "equal": "utne hi time mein",
-        "one": "1 minute", "many": "{count} minute", "rating": ", rating {rating}",
-    },
-    "Hindi in Devanagari script": {
-        "better": "इससे अच्छी डील: {restaurant} में यही ₹{other:,} में है, {time}{rating}। आप कहेंगे तभी बदलूँगी।",
-        "faster": "{minutes} जल्दी", "slower": "{minutes} देर से", "equal": "उतने ही समय में",
-        "one": "1 मिनट", "many": "{count} मिनट", "rating": ", रेटिंग {rating}",
-    },
-}
-
-
-def deal_line(deal, language):
-    """One line about a better offer in another restaurant."""
-    words, other = DEAL_WORDS[language], deal["other"]
-    later = other["minutes_later"]
-    minutes = words["one"] if abs(later) == 1 else words["many"].format(count=abs(later))
-    time = words["faster" if later < 0 else "slower" if later else "equal"].format(minutes=minutes)
-    rating = words["rating"].format(rating=other["rating"]) if other["rating"] > deal["rating"] else ""
-    return words["better"].format(restaurant=other["restaurant"], other=other["total"], time=time, rating=rating)
-
-
 # The wallet holds demo money only. Every line says so.
 WALLET_WORDS = {
     "English": {
@@ -230,9 +200,6 @@ def bill_text(bill, language, second=False):
     lines = []
     if budget and total > budget:
         lines.append(words["over"].format(over=total - budget, budget=budget))
-    deal = bill.get("deal")
-    if deal and deal["same_size"] and not deal["is_best"]:
-        lines.append(deal_line(deal, language))
     wallet = bill.get("wallet")
     if wallet and not wallet["enough"]:
         return "\n".join([*lines, low_wallet_line({**wallet, "total": total}, language)])

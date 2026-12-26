@@ -381,6 +381,7 @@ class SpeakText(BaseModel):
 
 class ChatMessage(BaseModel):
     message: str = Field(max_length=1000)
+    dish_id: str | None = Field(default=None, max_length=20, description="The dish that the user pressed on the screen")
 
     @field_validator("message")
     @classmethod

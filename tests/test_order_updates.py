@@ -1,6 +1,7 @@
 """Order updates pushed by the server. A pretend clock moves the orders back in time, so no test really waits."""
 import asyncio
 import json
+from datetime import datetime
 
 import pytest
 
@@ -178,3 +179,21 @@ def test_the_rider_is_pushed_every_few_seconds_while_the_food_is_on_the_way(orde
     way = [share_of_way({**events[out]["map"], "rider": event["rider"]}) for event in riders]
     assert way == sorted(way) and 0 < way[0] < 0.2 and 0.8 < way[-1] <= 1
     assert events[-2]["status"] == "DELIVERED" and share_of_way(events[-2]["map"]) == 1
+
+
+def test_the_screen_gets_the_whole_slip_and_the_four_times(order, clock):
+    user, place = order
+    placed = place()
+    event = read_all(user)[0]
+    shown = event["order"]
+    assert shown["id"] == placed["id"] == event["id"] and shown["total"] == placed["total"] and shown["restaurant"] == placed["restaurant_name"]
+    assert shown["items"][0]["unit_price"] * shown["items"][0]["quantity"] == shown["items"][0]["line_total"]
+    times = [datetime.fromisoformat(step["at"]) for step in shown["steps"]]
+    assert [step["name"] for step in shown["steps"]] == ["Order placed", "Preparing", "Out for delivery", "Delivered"] and times == sorted(times)
+    assert (times[-1] - times[0]).total_seconds() == placed["eta_minutes"] * 60
+
+
+def test_the_demo_rider_keeps_the_name():
+    from app.order_updates import RIDERS, rider_name
+    assert rider_name("ORD-00000000A003") == rider_name("ORD-00000000A003") in RIDERS
+    assert len({rider_name(f"ORD-0000{number:04X}") for number in range(8)}) == 8

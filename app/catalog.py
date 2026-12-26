@@ -58,10 +58,14 @@ def name_words(text):
     return {word.removesuffix("s") for word in text.split(" (")[0].lower().split()}
 
 
-def dish_name(dish_id):
-    """The name of this dish, or None if there is no such dish."""
+def find_dish(dish_id):
+    """The name and the restaurant of this dish, or None if there is no such dish."""
     with transaction() as conn:
-        dish = conn.execute("SELECT name FROM dishes WHERE id = %s", (str(dish_id),)).fetchone()
+        return conn.execute("SELECT name, restaurant_id FROM dishes WHERE id = %s", (str(dish_id),)).fetchone()
+
+
+def dish_name(dish_id):
+    dish = find_dish(dish_id)
     return dish and dish["name"]
 
 
@@ -72,6 +76,11 @@ def tapped_dish(city, message):
             "SELECT d.name || ' ' || r.name AS words FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id "
             "WHERE r.city = %s AND lower(d.name || ' from ' || r.name) = %s LIMIT 1", (city, message.strip(" .!?").lower())).fetchone()
     return found and found["words"]
+
+
+def in_a_name(query, dishes):
+    """True if a dish has all these words in its own name. Then "dosa" does not mean every dish of a "Dosa House"."""
+    return any(name_words(query) <= name_words(dish["name"]) for dish in dishes)
 
 
 def named_dish(query, dishes):
@@ -182,6 +191,8 @@ def search_restaurants(user, filters):
     hits = {id: {**restaurant, "matching_dishes": []} for id, restaurant in restaurants.items()}
     removed = dict.fromkeys(["matching", "diet", "allergen", "price", "eta", "spice", "closed", "rating"], 0)
     wanted = named_dish(filters.query, dishes) if filters.query else None
+    if filters.query and in_a_name(filters.query, dishes):
+        dishes = [dish for dish in dishes if name_words(filters.query) <= name_words(dish["name"])]
     similar = []  # good dishes with another name than the user asked for
     too_expensive = []  # prices of dishes that are fine except for the price
     for dish in dishes:

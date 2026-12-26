@@ -128,34 +128,6 @@ def test_a_cart_with_two_dishes_is_compared_as_a_whole(make_user):
 
 # ---------- The words ----------
 
-def text_of(language, **found):
-    other = {"dish_id": "D1", "name": "Dosa (Large)", "restaurant": "Chaat Hub 1", "total": 228, "minutes_later": -5, "rating": 4.1}
-    base = {"is_best": True, "same_size": True, "total": 184, "rating": 4.3, "other": {**other, **found.pop("other", {})}}
-    bill = {"restaurant": {"name": "Dosa Co 25"}, "eta_minutes": 20, "item_total": 184, "delivery_fee": 0, "tax": 0, "total": 184, "budget": None,
-            "wallet": None, "items": [{"name": "Dosa", "quantity": 1, "line_total": 184}], "deal": {**base, **found}}
-    return bill_text(bill, language)
-
-
-BETTER = {"is_best": False}
-
-
-def test_the_better_deal_line():
-    assert "A better deal: Chaat Hub 1 has the same for ₹151, 5 minutes faster." in text_of("English", **BETTER, other={"total": 151})
-    assert "5 minutes slower" in text_of("English", **BETTER, other={"minutes_later": 5})
-    assert "1 minute slower" in text_of("English", **BETTER, other={"minutes_later": 1})
-    assert "just as fast" in text_of("English", **BETTER, other={"minutes_later": 0})
-    assert "4.8" in text_of("English", **BETTER, other={"rating": 4.8}) and "4.1" not in text_of("English", **BETTER)
-
-
-@pytest.mark.parametrize("language", ["English", HINGLISH, HINDI])
-def test_the_chat_only_speaks_about_a_better_deal(language):
-    better = text_of(language, **BETTER, other={"total": 151})
-    assert "₹151" in better and "Chaat Hub 1" in better and better.count("?") == 1
-    assert not any(app in better.lower() for app in ("swiggy", "zomato"))
-    for quiet in (text_of(language), text_of(language, is_best=False, same_size=False, other={"total": 151})):
-        assert quiet.count("₹") == 1 and "Chaat Hub 1" not in quiet  # the screen shows these two
-
-
 # ---------- In the search and the chat ----------
 
 def test_search_names_the_best_deals(make_user):
@@ -169,23 +141,14 @@ def test_search_for_one_restaurant_stays_there(make_user):
     assert {d["restaurant"] for d in found} <= {"Green Cafe 103"}
 
 
-def test_the_model_sees_the_best_deal_first(chat, script):
+def test_the_model_sees_the_best_deal_right_after_the_pick(chat, script):
     _, say = chat()
     seen = script([call("search_restaurants", query="gulab jamun")], "Here they are.")
     say("gulab jamun")
     options = seen[1]["contents"][-1]["parts"][0]["functionResponse"]["response"]["options"]
-    regular = [o for o in options if o["name"] == "Gulab Jamun (Regular)"]
+    regular = [o for o in options if o["name"] == "Gulab Jamun (Regular)" and not o.get("pick")]  # the pick is our best rated one
     assert regular[0]["dish_id"] == CHEAPEST and regular[0]["best_deal"] is True and len(options) <= 10
     assert not any(o.get("best_deal") for o in regular[1:])
-
-
-def test_a_better_deal_is_mentioned_once(chat, script):
-    user, say = chat()
-    script([call("add_to_cart", dish_id=EXPENSIVE)], [call("preview_order")], [call("add_to_cart", dish_id=EXPENSIVE)], [call("preview_order")])
-    first = reply(say("gulab jamun from Green Cafe 103"))
-    second = reply(say("one more"))
-    assert "Desi Cafe 55" in first and "Desi Cafe 55" not in second
-    assert user.cart()["restaurant"]["name"] == "Green Cafe 103"
 
 
 def test_a_question_before_a_tool_call_is_dropped(chat, script):
