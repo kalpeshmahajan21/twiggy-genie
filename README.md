@@ -28,10 +28,14 @@ made-up orders, always labelled as such, and never counted in the Why Engine. Op
 
 ## The design
 
+![The entrance on a laptop: the logo and Genie on the left, the buttons on the right](docs/entrance.png)
+
 ![A search on a laptop: the list of dishes, with the chat on the right](docs/home-laptop.png)
 
 - **One character:** Genie, a lemon drawn in code. The lemon slice on the belly is also the logo, the favicon and the voice light.
 - **Calm page:** white, ink black and light grey. Lemon is only for the main button, the voice button and Genie. The font is IBM Plex Sans.
+- **Entrance:** a 15 second film on the first visit only, with "Skip" from the first moment. Then the demo, or a new account in six short questions.
+- **Profile:** cards for the address, diet, allergies, money and what Genie learned. "Save" appears only after a change.
 - **Home:** the best price, top dishes and top restaurants, all from our data and all checked for diet, allergies, budget and opening.
 - **The page follows Genie:** a search opens the list of dishes, a bill opens the paper slip, and a placed order opens the map.
 - **Voice mode shows only your own words**, with a big Genie. "Show text" shows her words too, for people who cannot hear.
@@ -193,7 +197,8 @@ assistant, so there the assistant itself must wait for the yes.
 
 | Feature | Status |
 |---|---|
-| Sign up, log in, profile (address, diet, allergies, city, budget) | Works |
+| Sign up, log in, profile (name, full address with PIN code, diet, allergies, city, budget) | Works. The address and the PIN are only text for the order: without a shared location the distance starts at the city centre |
+| Opening film and "Welcome" with the name | Works. No sound, because browsers block sound before the first click. No film with reduced motion |
 | Three AI models one after the other, and search, cart, bill, yes and tracking without any AI | Works in tests with every model switched off |
 | 100 chat messages a day for each user | Works |
 | Search with filters, menus, carts, delivery time | Works |
@@ -217,12 +222,12 @@ assistant, so there the assistant itself must wait for the yes.
 | Daily limit in rupees for all users together | Works: Rs 5 for voice, then the browser's voice. Rs 3 for Sarvam chat, then Gemini |
 | Map with a rider | Simulated, with a drawn rider on a scooter. The position depends only on our server's clock. "Preview the ride" is a drawing of 10 seconds |
 | Km and minutes on every dish and bill | Works. Without a location they start at the city centre, and the page says so |
-| Fast answers without AI | On the live site three sentences that took 3.4 to 7.4 s on the server now take 0.8 to 1.2 s. With the voice, the first sound comes 4.9 to 6.5 s after the end of speech with Sarvam, and 2.2 to 4.6 s with the browser's voice. Our goal of 3 s is **not reached** with Sarvam |
+| Fast answers without AI | On the live site three sentences that took 3.4 to 7.4 s on the server now take 0.8 to 1.2 s. With the voice, nine sentences in two live talks on 27 December had the first sound 2.2 to 3.9 s after the end of speech, five of them under 3 s. So our goal of 3 s is **not always reached** |
 | Order updates pushed into the chat by the server (SSE) | Works |
 | "Your usual?" from past orders, with all checks done again | Works |
 | Suggestions by time of day in India | Works |
 | Home page with the best price, top dishes and top restaurants (`GET /api/home`) | Works. The titles name the distance that was really used |
-| Design for phone, tablet and laptop | Home, list of dishes, bill, tracking, chat and voice are done. The first steps and the profile design are not done yet |
+| Design for phone, tablet and laptop | Done for every page: entrance, home, list of dishes, bill, tracking, chat, voice and profile |
 | Learning from orders: asks once, saves only after a yes, and can be seen, deleted and turned off in Profile | Works. The 30 days are shown with sample history, because nobody has used the app for a month |
 | Location: nearest city, distance, delivery time, nearest first, and "what is good nearby?" | Works. Tested with set positions, not by walking around with a phone |
 | Mood: a kind sentence, up to two safe dishes, and a saved comfort food | Works in English, Hindi and Hinglish, also without AI |
@@ -276,10 +281,12 @@ Every intent is in [evals/RESULTS_SARVAM.md](evals/RESULTS_SARVAM.md).
 - The 40, run 7, came with live words, new chats and "Hey Genie". It is **not complete**: our own limit of Rs 3 a day stopped it after 38
   intents, also because five intents had to start again when Sarvam was slow. 37 of these 38 passed, with no violation, and only the
   impossible dessert failed. Intents 39 and 40 did not run.
-- The 40, run 8, is the newest and **complete**, with the choices: 39 of 40, no violation, 1.7 s for a middle message, Rs 2.02.
+- The 40, run 8, is **complete** and came with the choices: 39 of 40, no violation, 1.7 s for a middle message, Rs 2.02.
   Only the impossible dessert failed. Twice Sarvam answered an English message in Hindi and our code took that text out. As nothing else was
   left, Genie said "Sorry, please say that again", which was not helpful. Since then she says that she found nothing that fits. This one
   sentence came after run 8 and is covered by tests, not by a new eval run.
+- The 40, run 9, is the newest and **complete**, with the new entrance, the profile and the last voice fixes: 39 of 40, no violation, 1.4 s for a middle
+  message, Rs 2.17. Only the impossible dessert failed. After this run one rule changed: who says "veg" is offered only vegetarian dishes instead.
 - The 8 extra, run 1: the user asks "are any other restaurants open?" after the bill. Sarvam answers, but does not show the bill
   again. The user then says "you choose", and Sarvam picks another restaurant. In 6 of 8 the order came from the wrong
   place. The user saw and accepted the new bill each time.

@@ -37,6 +37,18 @@ def test_for_biryani_in_pune_we_offer_two_different_rice_dishes(make_user):
     assert len(names) == 2 and all("Rice" in name for name in names)
 
 
+@pytest.mark.parametrize("city", ["Bengaluru", "Pune", "Hyderabad"])
+@pytest.mark.parametrize("query", ["veg biryani", "Veg Biryanis", "वेज बिरयानी", "veg sushi rice"])
+def test_who_says_veg_gets_no_egg_or_meat_instead(make_user, city, query):
+    user = make_user(city=city, diet="nonveg")
+    assert [dish["name"] for dish in close(user, query=query) if menu_dish(user, dish)["veg_type"] != "veg"] == []
+
+
+def test_non_veg_is_not_veg(make_user):
+    user = make_user(city="Pune", diet="nonveg")
+    assert close(user, query="non veg biryani") == close(user, query="biryani")
+
+
 def test_the_price_in_the_request_counts_too(make_user):
     user = make_user(city="Pune", diet="nonveg", budget=1000)
     assert all(dish["price"] <= 150 for dish in close(user, query="biryani", max_price=150))

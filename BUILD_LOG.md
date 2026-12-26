@@ -389,3 +389,5 @@
 - "Leaving asks first" did not work with Back in the browser: the router's own listener ran before mine and closed the page. Now `page.js`, which decides
   what is on the screen, keeps the profile open until the question is answered.
 - Every tile is a real radio button or checkbox under the drawing, so the keyboard and a screen reader work without extra code.
+- The live check with "a veg biryani" at one in the morning: no biryani was open, and Genie offered Egg Fried Rice. The demo user eats everything, so every check
+  was right, but the word "veg" was ignored. Now `catalog.close_dishes` offers only vegetarian dishes to somebody who says veg.

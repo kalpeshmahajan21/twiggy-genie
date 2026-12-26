@@ -122,6 +122,8 @@ def closeness(asked, name):
 def close_dishes(user, filters, max_price):
     """For a dish that this city does not have: the close dishes that pass every rule, the closest first."""
     asked = name_words(f"{filters.query or ''} {filters.cuisine or ''}")
+    if "veg" in asked and "non" not in asked:  # who says "veg biryani" does not want egg rice instead
+        filters = filters.model_copy(update={"veg_only": True})
     restaurants, dishes = read_city(user)
     found = []
     for dish in dishes:

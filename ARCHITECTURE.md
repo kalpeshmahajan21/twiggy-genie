@@ -397,3 +397,16 @@ hurries away. A changed cart makes the bill old, not empty: it stays on the page
 `tracking_page.js` draws the two pins, then the road, then the rider, and then he rides to the place from our server. "Rider starts at" is
 the time of the same simulator as the status. "Preview the ride" is only a drawing in the browser: it sends nothing, and the numbers in the
 card do not move. With reduced motion everything is there at once and the preview button is hidden.
+
+## The entrance and the profile
+
+- **Film** (`film.js`): `filmAt(t, width, height)` gives the whole picture for second t, so nothing has to be remembered and every second has a test.
+  `film_page.js` draws it for each frame. `entrance.js` loads both with `import()` only when the film plays. An error, a file that does not load, "Skip" and
+  Escape all end in the same place: the entrance.
+- **Create account** (`steps.js`): six questions. The answers, also the password, are only in the memory of the page and go to
+  `POST /api/auth/signup` once, after the last question. A taken email is known only then, because an earlier check would tell anybody which emails exist.
+- **Name:** `callName` gives the nickname, else the name. It is shown as text in the greetings. It is never part of the prompt or of a tool answer to the model.
+- **Address:** `orders.full_address` joins the first line, the second line and the PIN. The fingerprint of a bill contains it, so a change after the bill makes the
+  bill invalid, and the order keeps the full text. We never turn an address or a PIN into a position.
+- **Profile** (`profile_page.js`): `changedFields` compares the form with what our server has. Only the difference is sent. While there is a difference, `page.js`
+  keeps the profile on the screen and asks before it closes, also for Back in the browser.
