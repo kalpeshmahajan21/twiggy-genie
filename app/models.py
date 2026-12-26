@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, Field, field_validator
 
 from app.hindi_food import to_english
 
@@ -17,7 +17,20 @@ Quantity = Annotated[int, Field(ge=0, le=99)]
 Limit = Annotated[int, Field(ge=1, le=20)]
 
 
+
+def one_line(text):
+    """Text from a user in one line, without invisible signs. Empty becomes None. Hindi needs the two joiners."""
+    if not isinstance(text, str):
+        return text
+    return " ".join("".join(sign if sign.isprintable() or sign in "\u200c\u200d" else " " for sign in text).split()) or None
+
+
 # ---------- Users ----------
+
+Name = Annotated[Annotated[str, Field(max_length=40)] | None, BeforeValidator(one_line)]
+Nickname = Annotated[Annotated[str, Field(max_length=30)] | None, BeforeValidator(one_line)]
+AddressLine2 = Annotated[Annotated[str, Field(max_length=140)] | None, BeforeValidator(one_line)]
+Pincode = Annotated[Annotated[str, Field(pattern=r"^[1-9][0-9]{5}$")] | None, BeforeValidator(one_line)]  # 6 digits, the first is not 0
 
 class EvalProfile(BaseModel):
     diet: Diet
@@ -30,6 +43,10 @@ class Signup(EvalProfile):
     email: str = Field(max_length=254, pattern=r"^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$")
     password: str = Field(min_length=8, max_length=128)
     address: str = Field(min_length=1, max_length=300)
+    address_line2: AddressLine2 = None
+    pincode: Pincode = None
+    name: Name = None
+    nickname: Nickname = None
 
 
 class Login(BaseModel):
@@ -38,11 +55,15 @@ class Login(BaseModel):
 
 
 class ProfileUpdate(BaseModel):
-    """Only the fields that are sent get changed. Budget, comfort_food and wallet_limit may be null, which clears them."""
+    """Only the fields that are sent get changed. Budget, comfort_food, wallet_limit, the names, line 2 and the PIN may be null, which clears them."""
     diet: Diet | None = None
     allergens: list[str] | None = None
     city: str | None = None
     address: str | None = Field(default=None, min_length=1, max_length=300)
+    address_line2: AddressLine2 = None
+    pincode: Pincode = None
+    name: Name = None
+    nickname: Nickname = None
     budget: Rupees | None = None
     comfort_food: str | None = Field(default=None, max_length=100, description="Only the name of a food. null deletes it")
 
@@ -68,7 +89,11 @@ class Profile(BaseModel):
     diet: Diet
     allergens: list[str]
     city: str
-    address: str
+    address: str = Field(description="The first line")
+    address_line2: str | None
+    pincode: str | None
+    name: str | None
+    nickname: str | None
     lat: float
     lng: float
     budget: int | None

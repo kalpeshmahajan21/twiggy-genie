@@ -379,3 +379,9 @@
   words that she was saying at that moment never count. After two false stops in a row the loudspeaker is too loud, and only a tap stops her.
 - The glow: our server builds these answers from parts, so it knows which letters are about which dish and sends them with the text (`choices.said`).
   The website never searches for names. Decided: an answer that the model wrote has no such parts, so nothing glows then.
+- The entrance: the opening film is one function of time, `filmAt(t)`, so every second can be tested without a browser. Its file is loaded only when it
+  plays. The production build was tested with that file blocked: the entrance is there at once.
+- "Create account" keeps all answers, also the password, in the memory of the page and sends them once at the end. So a taken email is known only then,
+  and the user goes back to step 1. Decided: an earlier check would tell anybody which emails have an account.
+- The name is text from a user. It is used in the greetings only and never goes into the AI prompt (`tests/test_address_and_name.py`).
+- After the new columns 545 tests failed: my script for the parallel test run copied the Python files but not `schema.sql`. The script was wrong, not the app.

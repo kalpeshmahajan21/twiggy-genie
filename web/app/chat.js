@@ -17,6 +17,7 @@ import Results, { Kinds } from "./results";
 import { shareLocation } from "./share_location";
 import TopBar from "./top_bar";
 import TrackingPage from "./tracking_page";
+import { callName } from "./steps";
 import { useGlow } from "./use_glow";
 import { useWake } from "./use_wake";
 import { withHerName } from "./wake";
@@ -276,7 +277,7 @@ export default function Chat({ page, onLogOut }) {
     onProblem: (text) => showProblem(new Error(text)),
     async onWake(text) {
       prepareVoice();
-      if (await voice.current.mayPlay()) startTalking(text ? { heard: text } : { say: wakeGreeting(profile?.name, suggested?.meal) });
+      if (await voice.current.mayPlay()) startTalking(text ? { heard: text } : { say: wakeGreeting(callName(profile), suggested?.meal) });
       else if (text) send(text); // without sound she answers in the chat
       else setLines((old) => [...old, { role: "update", text: "I heard you. Click the page once, so your browser lets me speak." }]);
     },
@@ -350,10 +351,10 @@ export default function Chat({ page, onLogOut }) {
   );
   return (
     <div className={`app ${page === "chat" ? "in-chat" : ""} ${talking ? "talking" : ""}`}>
-      <TopBar page={isLaptop() ? left : page === "history" ? "chat" : page} news={news} city={profile?.city} name={profile?.name} onGo={go} />
+      <TopBar page={isLaptop() ? left : page === "history" ? "chat" : page} news={news} city={profile?.city} name={callName(profile)} onGo={go} />
       <main className={`stage on-${left}`}>
         <div className="view" key={left === "results" ? list.id : left} ref={slip}>
-          {left === "home" && <Home home={home} suggested={suggested} name={profile?.name} problem={homeProblem} busy={busy} onAsk={send} onLocate={locate} locating={locating} />}
+          {left === "home" && <Home home={home} suggested={suggested} name={callName(profile)} problem={homeProblem} busy={busy} onAsk={send} onLocate={locate} locating={locating} />}
           {left === "results" && list.kinds && <Kinds list={list} glow={glow} busy={busy} hasAllergy={hasAllergy} onAsk={(name) => send(name)} onBack={() => go("home")} />}
           {left === "results" && !list.kinds && <Results key={list.id} list={list} glow={glow} busy={busy} onLocate={locate} locating={locating} hasAllergy={hasAllergy} onAsk={send} onBack={() => go("home")} />}
           {left === "order" && <OrderPage yes={yesWord(lines.findLast((line) => line.role === "assistant")?.text ?? "")} bill={bill} cart={cart} order={orders.at(-1)} city={profile?.city} busy={busy} onSend={send} onTrack={() => go("tracking")} />}
@@ -373,7 +374,7 @@ export default function Chat({ page, onLogOut }) {
           <span><button className="grey small-only" onClick={() => go("history")}>History</button><button className="grey" onClick={newChat} disabled={busy || isEmpty}>New chat</button></span>
         </div>
         <div className="log" ref={log}>
-          <Conversation lines={lines} name={profile?.name} suggested={suggested} busy={busy} partial={partial} said={said} onSend={send} onSeeAll={() => go("results")} />
+          <Conversation lines={lines} name={callName(profile)} suggested={suggested} busy={busy} partial={partial} said={said} onSend={send} onSeeAll={() => go("results")} />
         </div>
         <VoiceLight on={talking} status={status} loudness={loudness} mine={myWords(talk, partial)} hers={herWords(talk)} onTap={() => voice.current.interrupt()} />
         {wake.can && !talking && (

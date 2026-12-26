@@ -42,6 +42,12 @@ CREATE TABLE IF NOT EXISTS users (
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- For the greeting only. They never go to an AI model.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS name TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS nickname TEXT;
+-- address is the first line. We do not turn an address or a PIN code into a position.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS address_line2 TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS pincode TEXT;
 -- A food for when the mood is off, if the user told us one. Only the food, never the mood.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS comfort_food TEXT;
 

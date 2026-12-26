@@ -1,6 +1,6 @@
 // The profile choices and how a filled form becomes a profile. Used by sign-up and by the profile page.
 export const CITIES = ["Bengaluru", "Chennai", "Delhi", "Hyderabad", "Mumbai", "Pune"];
-export const DIETS = { veg: "Vegetarian", jain: "Jain", eggetarian: "Eggetarian", nonveg: "Non-vegetarian" };
+export const DIETS = { veg: "Vegetarian", jain: "Jain", eggetarian: "Eggetarian", nonveg: "Non-veg" };
 
 // The only allergens we have data for. Anything else blocks every dish.
 const ALLERGENS = {

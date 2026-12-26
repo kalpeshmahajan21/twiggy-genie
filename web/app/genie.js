@@ -13,6 +13,7 @@ const LEFT = "M-80,-120C-112,-108 -124,-84 -122,-64";
 const RIGHT = "M80,-120C112,-108 124,-84 122,-64";
 const ARMS = {
   down: [LEFT, RIGHT],
+  point: [LEFT, "M76,-114C104,-114 122,-118 140,-126"],
   wave: [LEFT, "M76,-122C116,-128 128,-158 126,-190"],
   ear: [LEFT, "M78,-116C124,-122 128,-158 104,-182"],
   stop: [LEFT, "M76,-122C110,-122 122,-150 122,-198"],
@@ -21,6 +22,9 @@ const ARMS = {
 
 const MOODS = {
   rest: { arms: "down", eyes: "shut", mouth: "flat" },
+  wait: { arms: "down", eyes: "open", mouth: "smile" },
+  point: { arms: "point", eyes: "open", mouth: "smile" },
+  away: { arms: "down", eyes: "shut", mouth: "smile" }, // while the user types a password
   hello: { arms: "wave", eyes: "open", mouth: "smile" },
   listen: { arms: "ear", eyes: "side", mouth: "smile" },
   think: { arms: "down", eyes: "side", mouth: "flat" },
@@ -82,8 +86,9 @@ export function Logo({ size = 30 }) {
   return <svg width={size} height={size} viewBox="-50 -50 100 100" aria-hidden="true"><Slice r={50} /></svg>;
 }
 
-// The feet, the face and the mouth move with the CSS variables --step, --look and --mouth. place is for the svg element.
-export default function Genie({ mood = "hello", ...place }) {
+// The feet, the face and the mouth move with the CSS variables --step, --look and --mouth. filled: how many pieces of the slice have their colour.
+// place is for the svg element.
+export default function Genie({ mood = "hello", filled = mood === "think" ? 5 : 8, ...place }) {
   const shape = useId();
   const { arms, eyes, mouth } = MOODS[mood];
   const [left, right] = ARMS[arms];
@@ -107,7 +112,7 @@ export default function Genie({ mood = "hello", ...place }) {
         </g>
         <g transform="translate(0 -84)">
           <circle r="59" cy="3" fill={SHADE} opacity=".5" />
-          <Slice r={58} filled={mood === "think" ? 5 : 8} />
+          <Slice r={58} filled={filled} />
         </g>
       </g>
       {mood === "rest" && <g className="zzz" fill={INK}><text x="78" y="-248">z</text><text x="102" y="-272" fontSize="30">z</text></g>}

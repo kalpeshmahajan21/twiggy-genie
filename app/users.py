@@ -20,6 +20,7 @@ DEMO_USERS_PER_HOUR = 10  # for one visitor
 EVAL_TOKENS_EXPIRE = datetime.fromisoformat("2027-02-06T00:00:00+05:30")
 
 
+ABOUT = ("name", "nickname", "address_line2", "pincode")  # all optional
 CITY_NAMES = {"bangalore": "bengaluru", "bombay": "mumbai", "madras": "chennai", "new delhi": "delhi"}
 
 
@@ -65,17 +66,19 @@ def find_city(conn, name):
     return city
 
 
-def create_user(profile, expires_at, email=None, password=None, address=None, wallet_limit=None, is_eval=False, regular=False):
-    """Create a user with an empty cart and return a token for them."""
+def create_user(profile, expires_at, email=None, password=None, address=None, wallet_limit=None, is_eval=False, regular=False, about=None):
+    """Create a user with an empty cart and return a token for them. about: the name, the nickname, line 2 of the address and the PIN code."""
+    about = about or {}
     with transaction() as conn:
         city = find_city(conn, profile.city)
         try:
             user = conn.execute(
                 "INSERT INTO users (email, password_hash, diet, allergens, city, address, lat, lng, budget, "
-                "wallet_limit, wallet_balance, is_eval, has_sample_history) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *",
+                "wallet_limit, wallet_balance, is_eval, has_sample_history, name, nickname, address_line2, pincode) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *",
                 (email, password and hash_password(password), profile.diet, clean_allergens(profile.allergens),
                  city["city"], address or f"{city['city']} city centre", city["lat"], city["lng"], profile.budget,
-                 wallet_limit, wallet_limit or 0, is_eval, regular),
+                 wallet_limit, wallet_limit or 0, is_eval, regular, *(about.get(field) for field in ABOUT)),
             ).fetchone()
         except UniqueViolation:
             raise ServiceError("email_taken", "An account with this email already exists")
@@ -90,7 +93,7 @@ def create_eval_user(profile):
 
 
 def signup(form):
-    return create_user(form, login_expiry(), form.email.strip().lower(), form.password, form.address)
+    return create_user(form, login_expiry(), form.email.strip().lower(), form.password, form.address, about=form.model_dump(include=set(ABOUT)))
 
 
 def create_demo_user(address, regular=False):
@@ -168,6 +171,7 @@ def update_profile(user, changes):
         new["allergens"] = clean_allergens(new["allergens"])
         saved = conn.execute(
             "UPDATE users SET diet = %(diet)s, allergens = %(allergens)s, city = %(city)s, address = %(address)s, "
+            "name = %(name)s, nickname = %(nickname)s, address_line2 = %(address_line2)s, pincode = %(pincode)s, "
             "lat = %(lat)s, lng = %(lng)s, located = %(located)s, budget = %(budget)s, "
             "comfort_food = %(comfort_food)s, learning = %(learning)s, wallet_limit = %(wallet_limit)s, wallet_balance = CASE "
             "WHEN %(wallet_limit)s::integer IS NULL OR wallet_limit = %(wallet_limit)s THEN wallet_balance ELSE %(wallet_limit)s END "

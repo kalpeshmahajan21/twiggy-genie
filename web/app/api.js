@@ -18,6 +18,7 @@ async function send(path, method = "GET", body, signal) {
     const answer = await response.json().catch(() => ({}));
     const error = new Error(answer.error?.message || "Please check what you entered and try again.");
     error.status = response.status;
+    error.code = answer.error?.code;
     throw error;
   }
   return response;

@@ -20,10 +20,15 @@ PREPARING_AT = 3
 
 # ---------- Shared helpers ----------
 
+def full_address(user):
+    """ "Flat 12, Shivajinagar, 411005". The second line and the PIN code are optional."""
+    return ", ".join(part for part in (user["address"], user["address_line2"], user["pincode"]) if part)
+
+
 def cart_hash(user, cart):
     """A fingerprint of what the user agreed to: dishes, quantities, prices, total and address."""
     items = [[item["dish_id"], item["quantity"], item["unit_price"]] for item in cart["items"]]
-    agreed = json.dumps([items, cart["total"], user["address"], user["lat"], user["lng"]])
+    agreed = json.dumps([items, cart["total"], full_address(user), user["lat"], user["lng"]])
     return hashlib.sha256(agreed.encode()).hexdigest()
 
 
@@ -69,7 +74,7 @@ def preview_order(user, request):
         check_cart(conn, user, cart)
         confirmation = new_confirmation(conn, user, cart, is_second=False, payment=payment)
         deal = deals.compare(conn, user, cart, budget)
-    return {**cart, "address": user["address"], "budget": budget, "budget_warning": budget_warning(cart["total"], budget),
+    return {**cart, "address": full_address(user), "budget": budget, "budget_warning": budget_warning(cart["total"], budget),
             "wallet": wallet.on_the_bill(user, payment, cart["total"]), "deal": deal,
             "confirmation_id": confirmation["id"], "expires_at": confirmation["expires_at"]}
 
@@ -102,7 +107,7 @@ def save_order(conn, user, cart, confirmation):
     conn.execute(
         "INSERT INTO orders (id, user_id, restaurant_id, confirmation_id, address, item_total, delivery_fee, tax, "
         "total, prep_minutes, eta_minutes, lat, lng, payment) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-        (order_id, user["id"], cart["restaurant"]["id"], confirmation["id"], user["address"], cart["item_total"],
+        (order_id, user["id"], cart["restaurant"]["id"], confirmation["id"], full_address(user), cart["item_total"],
          cart["delivery_fee"], cart["tax"], cart["total"], cart["eta_minutes"] - travel, cart["eta_minutes"],
          user["lat"], user["lng"], confirmation["payment"]))
     for item in cart["items"]:

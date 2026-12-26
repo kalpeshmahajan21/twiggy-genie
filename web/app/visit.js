@@ -33,3 +33,18 @@ export function whenText(iso, now = new Date()) {
 export const STATUS = {
   PLACED: "Placed", ACCEPTED: "Accepted", PREPARING: "Preparing", OUT_FOR_DELIVERY: "On its way", DELIVERED: "Delivered", CANCELLED: "Cancelled",
 };
+
+// The opening film plays only on the first visit in this browser. If the browser keeps nothing, there is no film, or it would play every time.
+const VISITED = "cravegenie_visited";
+export function isFirstVisit(store) {
+  try {
+    return !(store ?? localStorage).getItem(VISITED);
+  } catch {
+    return false;
+  }
+}
+export function markVisited(store) {
+  try {
+    (store ?? localStorage).setItem(VISITED, "yes");
+  } catch {} // then isFirstVisit is false too
+}
