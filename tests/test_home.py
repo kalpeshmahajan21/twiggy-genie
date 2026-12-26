@@ -133,7 +133,8 @@ def test_a_search_sends_its_dishes_to_the_screen(demo_chat, script):
     _, say = demo_chat
     script([call("search_restaurants", query="gulab jamun")], "Here is one.")
     shown = of_type(say("gulab jamun"), "dishes")[0]["dishes"]
-    assert shown and all(set(dish) == {"dish_id", "name", "price", "restaurant"} for dish in shown)
+    fields = {"dish_id", "name", "veg_type", "rating", "price", "eta_minutes", "restaurant", "restaurant_rating", "distance_km"}
+    assert shown and all(set(dish) == fields for dish in shown)
     assert all("Gulab Jamun" in dish["name"] for dish in shown)
 
 
