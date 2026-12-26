@@ -37,7 +37,7 @@ def tap(server):
 
 def test_dosa_finds_every_kind_in_every_restaurant(chat, script):
     seen = script([call("search_restaurants", query="dosa")], "Here they are")
-    found = the_list(chat(city="Pune")[1]("show me dosas"))
+    found = the_list(chat(city="Pune")[1]("which dosas are there?"))
     assert found["title"] == "Dosa in Pune" and found["sort"] == "top" and found["budget"] is None
     assert len(found["dishes"]) == 14 and len({dish["restaurant"] for dish in found["dishes"]}) == 2
     ratings = [dish["rating"] for dish in found["dishes"]]

@@ -315,7 +315,7 @@ def test_payment_wish(text, wish):
 def test_chat_pays_after_a_clear_yes(demo_chat, script):
     user, say = demo_chat
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")])
-    events = say("a mysore masala dosa")
+    events = say("a tasty mysore masala dosa")
     paid = of_type(events, "preview")[0]["preview"]["wallet"]
     assert (paid["balance"], paid["balance_after"]) == (2000, 1657) and reply(events) == "Total ₹343. Shall I place the order?"
     assert balance(user) == 2000
@@ -329,7 +329,7 @@ def test_low_balance_then_cash(demo_chat, script, answer):
     user, say = demo_chat
     set_balance(user, 100)
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")])
-    assert "cash on delivery" in reply(say("a mysore masala dosa"))
+    assert "cash on delivery" in reply(say("a tasty mysore masala dosa"))
     events = say(answer)  # no step in the script: our code answers
     assert tool_ends(events) == [("preview_order", True)] and "343" in reply(events) and reply(events).count("?") == 1
     assert count_orders(user) == 0
@@ -351,7 +351,7 @@ def test_low_balance_then_add_demo_money(demo_chat, script, answer):
     user, say = demo_chat
     set_balance(user, 100)
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")])
-    say("a mysore masala dosa")
+    say("a tasty mysore masala dosa")
     events = say(answer)
     text = reply(events)
     assert of_type(events, "preview")[0]["preview"]["wallet"]["balance_after"] == 1657
@@ -389,7 +389,7 @@ def test_two_yeses_above_2000_in_the_chat(demo_chat, script):
 def test_the_chat_of_an_eval_user_never_mentions_a_wallet(chat, script):
     user, say = chat()
     seen = script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "We take only this order.")
-    texts = [reply(say(m)) for m in ("a mysore masala dosa", "yes")]
+    texts = [reply(say(m)) for m in ("a tasty mysore masala dosa", "yes")]
     assert not any("wallet" in text or "demo money" in text for text in texts) and count_orders(user) == 1
     assert "wallet" not in seen[0]["system"].split("THIS USER")[1].lower()
 

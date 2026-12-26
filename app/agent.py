@@ -12,13 +12,13 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import catalog, chat_store, dish_list, learned, llm, location, mood, no_ai, not_possible, orders, own_data, shortcuts, suggestions, wallet
+from app import catalog, chat_store, choices, dish_list, learned, llm, location, mood, no_ai, not_possible, orders, own_data, shortcuts, suggestions, wallet
 from app.catalog import name_words
 from app.chat_rules import (ANY_PRICE, WALLET_WORDS, asks_about_charges, asks_again, bill_text, genie_is_female, is_clear_yes, is_question, money_back_text,
                             only_about_payment, payment_wish, placed_text, remove_bill, remove_charges, remove_health_claims, remove_questions,
-                            without_budget)
+                            stated_budget, without_budget)
 from app.errors import ServiceError
-from app.quantity import ASK, Wish, clear_dish, has_number, only_dish
+from app.quantity import ASK, Wish, has_number, one_dish, only_dish, only_polite
 from app.safety import KNOWN_ALLERGENS
 from app.timing import timed
 
@@ -59,6 +59,7 @@ DECIDE: ASK OR ACT
 - "Order X", "X mangwa do", or a food with a number: search, add the option with pick, then call preview_order.
 - "I want X", "show me X", or only a food name: search. Then name the option with pick, its restaurant and its price, and ask if you
   should order it. The screen shows all the others, so do not list them.
+- A dish without a number: search and stop. If several fit, our app asks the user which one.
 - Answer in one or two short sentences, because the answer is also spoken. Never name more than 3 dishes, even when nothing matched.
 - "For two" means quantity 2 of a main dish. If a dish is not possible, its quantity stays for the new dish.
 - "You choose" / "tum hi order kar do": pick a dish yourself, add it, preview it, then ask for a yes.
@@ -348,6 +349,7 @@ async def run_tool(turn, name, args, refused=None):
             result["sentence"] = not_possible.text(result, args["query"], turn.language) if args.get("query") else ""
         result["screen"] = [{**{key: dish[key] for key in ("dish_id", "name", "price")}, "pick": dish["dish_id"] == shown["pick"]}
                             for dish in shown["dishes"]]
+        result["fitting"] = shown.pop("fitting")  # for choices.py
         if shown["dishes"]:
             turn.emit({"type": "dishes", **shown})
     if ok and name == "add_to_cart":
@@ -397,14 +399,14 @@ def send_text(emit, text, message):
         emit({"type": "text", "text": text})
 
 
-async def finish(turn, text, *earlier):
-    """Send the final text and save it, together with the tool calls that came before it."""
-    await send_and_save(turn.emit, turn.user, text, *earlier)
+async def finish(turn, text, *earlier, **notes):
+    """Send the final text and save it, together with the tool calls that came before it. notes are only for our own code."""
+    await send_and_save(turn.emit, turn.user, text, *earlier, **notes)
 
 
-async def send_and_save(emit, user, text, *earlier):
+async def send_and_save(emit, user, text, *earlier, **notes):
     emit({"type": "text", "text": text})
-    await in_thread(chat_store.save, user, *earlier, ("model", [{"text": text}]))
+    await in_thread(chat_store.save, user, *earlier, ("model", [{"text": text, **notes}]))
 
 
 async def answer_mood(user, emit, text, dishes):
@@ -503,7 +505,7 @@ async def add_to_old_cart(turn, cart, pick):
     replace = same_food or cart["restaurant"]["id"] != pick["restaurant_id"]  # a cart has one restaurant
     note = "" if same_food else not_possible.about_old_cart(cart["items"], replace, turn.language)
     turn.cart_items = [] if replace else cart["items"]
-    added = await add_offered(turn, {"dish_id": pick["id"], "quantity": 1, "mode": "set", "replace_cart": replace}, note)
+    added = await add_offered(turn, {"dish_id": pick["dish_id"], "quantity": 1, "mode": "set", "replace_cart": replace}, note)
     if not added:
         turn.cart_items = cart["items"]  # nothing changed
     return added
@@ -523,10 +525,11 @@ async def add_offered(turn, offer, note=""):
     return True
 
 
-async def add_tapped(turn, dish_id):
+async def add_tapped(turn, dish_id, replace=False, note=""):
     """The user pressed a dish on the screen, so nobody has to guess which one they mean. Returns False if it is not possible.
 
-    It takes the place of the same food in another size, and of a cart from another restaurant."""
+    It takes the place of the same food in another size, and of a cart from another restaurant. replace: of any other dish too.
+    note is said before the bill."""
     dish = await in_thread(catalog.find_dish, dish_id)
     if dish is None:
         return False
@@ -534,16 +537,16 @@ async def add_tapped(turn, dish_id):
     turn.cart_items = cart["items"]
     same_food = all(name_words(item["name"]) == name_words(dish["name"]) for item in cart["items"])
     args = {"dish_id": dish_id, "mode": "set"}
-    if cart["items"] and (same_food or cart["restaurant"]["id"] != dish["restaurant_id"]):
+    if cart["items"] and (replace or same_food or cart["restaurant"]["id"] != dish["restaurant_id"]):
         args["replace_cart"] = True
-        args["quantity"] = cart["items"][0]["quantity"] if same_food and len(cart["items"]) == 1 else 1
+        args["quantity"] = cart["items"][0]["quantity"] if (replace or same_food) and len(cart["items"]) == 1 else 1
         turn.cart_items = []
     ok, _ = await run_tool(turn, "add_to_cart", args)
     if not ok:
         return False
     ok, bill = await run_tool(turn, "preview_order", {})
     if ok:
-        await finish(turn, bill_text(bill, turn.language))
+        await finish(turn, note + bill_text(bill, turn.language))
     return ok
 
 
@@ -613,25 +616,106 @@ async def order_from_screen(turn, message):
     dish_id = shortcuts.on_screen(message, await in_thread(chat_store.on_screen, turn.user))
     cart = (await turn.mcp.call_tool("view_cart", {})).structured_content
     if not dish_id and len(cart["items"]) == 1 and shortcuts.wants_cheaper(message):
-        pick, sorry = await search_first(turn, " ".join(sorted(name_words(cart["items"][0]["name"]))))
+        fitting, sorry = await search_first(turn, " ".join(sorted(name_words(cart["items"][0]["name"]))))
         if sorry:
             await finish(turn, sorry)
             return True
-        dish_id = pick and pick["id"]
+        dish_id = fitting and fitting[0]["dish_id"]
     return bool(dish_id) and await add_tapped(turn, dish_id)
 
 
 async def search_first(turn, dish):
-    """Do the search that the model would ask for. Returns (the dish that our code would order or None, our sentence if it is not possible)."""
+    """Do the search that the model would ask for. Returns (every dish that fits, the best one for this wish first, and our sentence if it is not possible)."""
     call = {"name": "search_restaurants", "args": {"query": dish}}
     ok, result = await run_tool(turn, call["name"], call["args"])
     sorry = instead(turn, result, dish) if ok else ""
     parts, answers = [{"functionCall": call}], [tool_answer(call, ok, result)]
     await in_thread(chat_store.save, turn.user, ("model", parts), ("tool", answers))
     if not ok or any(result[key] for key in ("no_match", "over_limit", "similar", "close_dishes")):
-        return None, sorry  # without our sentence the model has to explain it
-    pick = result["pick"]
-    return pick if pick and name_words(dish) <= name_words(pick["name"]) else None, ""
+        return [], sorry  # without our sentence the model has to explain it
+    fitting = result["fitting"]
+    return fitting if all(name_words(dish) <= name_words(other["name"]) for other in fitting) else [], ""
+
+
+# ---------- "Which one?" ----------
+
+async def ask_which(turn, dishes, query, replace, *earlier, text=None):
+    """Several dishes fit. Nothing is added and there is no bill, only the question. The answer is read by answer_choice."""
+    text = text or choices.question(dishes, turn.language, budget=bool(stated_budget(turn.message)))
+    choice = {"dishes": dishes, "spoken": [dish["dish_id"] for dish in choices.spoken(dishes)], "query": query, "replace": replace, "text": text}
+    await finish(turn, text, *earlier, choice=choice)
+
+
+async def answer_choice(turn, message, choice, interrupted):
+    """The user answers "Which one?". It makes a bill and never an order. True if our code answered."""
+    agreed = choice["just_asked"] and is_clear_yes(message)
+    if agreed and interrupted:  # the microphone could have heard Genie herself
+        await ask_which(turn, choice["dishes"], choice["query"], choice["replace"], text=choice["text"])
+        return True
+    if choice["just_asked"] and mood.is_no(message):
+        await finish(turn, learned.WORDS[turn.language]["fine"])
+        return True
+    found = choices.answer(message, choice) or (choice["dishes"][:1] if agreed else [])
+    if len(found) > 1:
+        same = len({dish["price"] for dish in found}) == 1
+        text = choices.same_price_question(found, turn.language) if same else None
+        await ask_which(turn, found, choice["query"], choice["replace"], text=text)
+        return True
+    return bool(found) and await add_chosen(turn, found[0], choice["replace"])
+
+
+async def add_chosen(turn, dish, replace, facts=""):
+    """Make the bill for the dish that the user chose. If dishes of an earlier chat leave the cart, Genie says it."""
+    cart = (await turn.mcp.call_tool("view_cart", {})).structured_content
+    others = [item for item in cart["items"] if name_words(item["name"]) != name_words(dish["name"])]
+    note = ""
+    if others and not replace and await in_thread(chat_store.cart_is_old, turn.user):
+        note = not_possible.about_old_cart(cart["items"], cart["restaurant"]["id"] != dish["restaurant_id"], turn.language)
+    return await add_tapped(turn, dish["dish_id"], replace, note + facts)
+
+
+async def order_dish(turn, message, choice, side_question):
+    """The message is only one dish, or a new budget for the same dish. Our code searches, and then asks which one or makes the bill.
+
+    Returns (True if our code answered, True if it searched)."""
+    kind, rest = choices.wish(without_budget(message))
+    dish, number, budget = only_dish(rest), has_number(message), stated_budget(message)
+    cart = (await turn.mcp.call_tool("view_cart", {})).structured_content
+    replace = choices.corrects(message)
+    if not dish and budget and only_polite(rest):  # "so, can you do under 250?"
+        items = cart["items"]
+        if choice and (choice["just_asked"] or not items):
+            dish, replace = choice["query"], choice["replace"]
+        elif len(items) == 1 and items[0]["unit_price"] > budget:  # else it fits already
+            dish, replace = items[0]["name"].split(" (")[0].lower(), True
+    if not dish or side_question and not choices.asks_to_order(message):
+        return False, False
+    if number and cart["items"] and not await in_thread(chat_store.cart_is_old, turn.user):
+        return False, False  # "2 idli" next to other dishes: the model knows what stays
+    fitting, sorry = await search_first(turn, dish)
+    if sorry:
+        await finish(turn, sorry)
+        return True, True
+    if not fitting:
+        return False, True
+    best = choices.by(kind, fitting) if kind else fitting[0]
+    if number:  # the user's own number is put in there
+        return await add_to_old_cart(turn, cart, best), True
+    if len(fitting) > 1 and not kind:
+        await ask_which(turn, fitting, dish, replace)
+        return True, True
+    facts = f"{choices.facts(best, turn.language, True, True)}\n" if budget else ""
+    return await add_chosen(turn, best, replace, facts), True
+
+
+def must_ask(turn, message, result):
+    """True if the model searched for a dish that the user named without a number, and several fit. Then our code asks, not the model."""
+    food, fitting = one_dish(message), result["fitting"]
+    if not food or len(fitting) < 2 or is_question(message) or choices.wish(message)[0]:
+        return False
+    if (turn.wish.quantity_of(fitting[0]["name"]) or 1) != 1:
+        return False  # the number came in an earlier message
+    return all(food <= name_words(dish["name"]) for dish in fitting)
 
 
 async def answer(user, message, token, port, emit, usage, deadline, tapped=None, again=None, interrupted_at=None):
@@ -669,9 +753,12 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
                 turn.cart_items = (await mcp.call_tool("view_cart", {})).structured_content["items"]
                 await answer_payment(turn, message, turned_on)
                 return
-        if tapped and await add_tapped(turn, tapped):
+        choice = None if tapped or again else await in_thread(chat_store.open_choice, user)
+        if tapped and await add_tapped(turn, tapped, await in_thread(chat_store.choice_replaces, user)):
             return
         if again and await order_again(turn, again):
+            return
+        if choice and await answer_choice(turn, message, choice, interrupted_at is not None):  # before the bill: this yes never orders
             return
         if interrupted_at is not None and is_clear_yes(message):
             await ask_yes_again(turn)
@@ -684,18 +771,9 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
             return
         if await order_from_screen(turn, message):
             return
-        cart = (await mcp.call_tool("view_cart", {})).structured_content
-        is_free = not cart["items"] or has_number(message) and await in_thread(chat_store.cart_is_old, user)
-        dish = clear_dish(message) if is_free and not side_question else ""
-        searched = 0
-        if dish:  # "2 masala dosa": search now, so the dishes are on the screen at once
-            pick, sorry = await search_first(turn, dish)
-            searched = 1
-            if sorry:
-                await finish(turn, sorry)
-                return
-            if pick and has_number(message) and await add_to_old_cart(turn, cart, pick):  # the user's own number is put in there
-                return
+        answered, searched = await order_dish(turn, message, choice, side_question)
+        if answered:
+            return
 
         history = await in_thread(chat_store.load_history, user)
         interrupted = ""
@@ -786,6 +864,10 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
                     money_back = money_back_text(result, language)
                 if ok and name == "search_restaurants" and only_dish(without_budget(message)):
                     sorry = instead(turn, result, only_dish(without_budget(message)))
+                if ok and name == "search_restaurants" and not sorry and len(calls) == 1 and must_ask(turn, message, result):
+                    query = " ".join(sorted(one_dish(message)))
+                    await ask_which(turn, result["fitting"], query, choices.corrects(message), ("model", parts), ("tool", [tool_answer(call, ok, result)]))
+                    return
                 answers.append(tool_answer(call, ok, result))
 
             if sorry and len(calls) == 1:

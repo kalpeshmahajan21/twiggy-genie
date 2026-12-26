@@ -36,7 +36,7 @@ def words_of(user, chat_id=None):
 
 def dosa_bill(script, say, chat_id):  # noqa: F811
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")])
-    assert of_type(say("order a dosa", chat_id), "preview")
+    assert of_type(say("order a tasty dosa", chat_id), "preview")
 
 
 def test_a_new_chat_is_empty_and_the_old_one_is_kept(talk, script):  # noqa: F811

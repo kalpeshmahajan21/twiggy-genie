@@ -82,7 +82,7 @@ def test_the_model_is_not_asked_and_an_open_bill_stays_open(chat, script):  # no
     seen = script()
     assert reply(say("What was my last order?")) == own_data.WORDS["English"]["no_orders"] and seen == []
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")])
-    say("order a dosa")
+    say("order a tasty dosa")
     events = say("How much have I spent?")
     assert of_type(events, "preview") and reply(events).endswith("?")
     say("yes")

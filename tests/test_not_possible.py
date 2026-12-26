@@ -42,11 +42,11 @@ def test_over_the_budget_we_say_the_real_lowest_price(chat, script, make_user, o
 
 
 @pytest.mark.parametrize("order", ["masala dosa", "मसाला डोसा चाहिए"])
-def test_without_a_number_the_model_searches_and_our_code_answers(chat, script, order):
-    seen = script([call("search_restaurants", query="masala dosa")], "The exact name is not available.")
+def test_without_a_number_our_code_answers_too(chat, script, order):
+    seen = script()
     _, say = chat(city="Delhi", diet="veg")
     text = reply(say(order))
-    assert text.startswith("Sorry") and "Masala Dosa" in text and "exact" not in text and len(seen) == 1
+    assert text.startswith("Sorry") and "Masala Dosa" in text and "exact" not in text and seen == []
 
 
 def test_a_longer_wish_is_still_answered_by_the_model(chat, script):

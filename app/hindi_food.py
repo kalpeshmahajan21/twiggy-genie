@@ -28,7 +28,10 @@ FOOD = {
 
 # English words that change an order. The browser's speech recognition writes them in Hindi letters.
 CHANGES = {"make": "मेक", "it": "इट आईटी", "no": "नो", "three": "थ्री", "four": "फोर", "five": "फाइव", "more": "मोर",
-           "cheap": "चीप", "cheaper": "चीपर", "cheapest": "चीपेस्ट"}
+           "cheap": "चीप", "cheaper": "चीपर", "cheapest": "चीपेस्ट",
+           "hey": "हे", "can": "कैन", "you": "यू", "i": "आई", "want": "वांट वॉन्ट", "for": "फॉर", "me": "मी", "the": "द", "so": "सो", "actually": "एक्चुअली",
+           "order": "ऑर्डर आर्डर", "under": "अंडर", "best": "बेस्ट", "rated": "रेटेड", "fastest": "फास्टेस्ट", "first": "फर्स्ट", "second": "सेकंड सेकेंड",
+           "third": "थर्ड", "one": "वन", "choose": "चूज"}
 
 
 def plain(word):

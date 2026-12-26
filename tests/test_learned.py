@@ -106,7 +106,7 @@ def test_every_dish_of_the_order_must_be_named():
     assert learned.how_chosen(talk, ["Gulab Jamun", "Rasmalai"], "Desi Cafe 55", None) == "genie"
 
 
-@pytest.mark.parametrize("message, expected", [("order one gulab jamun", "dish"), ("something nice", "genie"), ("gulab jamun under 200", "dish_budget")])
+@pytest.mark.parametrize("message, expected", [("order one gulab jamun", "dish"), ("something nice", "genie"), ("tasty gulab jamun under 200", "dish_budget")])
 def test_the_choice_is_saved_with_the_order_but_not_the_message(demo_chat, script, message, expected):
     user, say = demo_chat
     dish = dish_at("R055", "Gulab Jamun")

@@ -144,7 +144,7 @@ def test_search_for_one_restaurant_stays_there(make_user):
 def test_the_model_sees_the_best_deal_right_after_the_pick(chat, script):
     _, say = chat()
     seen = script([call("search_restaurants", query="gulab jamun")], "Here they are.")
-    say("gulab jamun")
+    say("which gulab jamun is good?")
     options = seen[1]["contents"][-1]["parts"][0]["functionResponse"]["response"]["options"]
     regular = [o for o in options if o["name"] == "Gulab Jamun (Regular)" and not o.get("pick")]  # the pick is our best rated one
     assert regular[0]["dish_id"] == CHEAPEST and regular[0]["best_deal"] is True and len(options) <= 10
@@ -155,7 +155,7 @@ def test_a_question_before_a_tool_call_is_dropped(chat, script):
     """The model once asked "shall I add it?" and added it in the same step. Then the user saw two questions."""
     _, say = chat()
     script([{"text": "It is rated 4.1. Shall I add it?"}, call("add_to_cart", dish_id=CHEAPEST), call("preview_order")])
-    text = reply(say("gulab jamun"))
+    text = reply(say("tasty gulab jamun"))
     assert text.count("?") == 1 and "Shall I add it" not in text and "It is rated 4.1." in text
 
 

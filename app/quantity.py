@@ -296,6 +296,8 @@ def read_piece(text):
 # ---------- A message that needs no AI to be understood ----------
 
 ORDER_WORDS = set("mere meri mujhe liye ke order karo kar do dena i want would like chahiye bhai please ek a an one "
+                  "hey hi hello can could will you u me my for get give bring so okay ok the some i'd i'll "  # "Hey, can you order ... for me?"
+                  "kya aap tum sakte sakti ho hai क्या आप तुम सकते सकती हो हैं है हेलो ए "
                   "मेरे मेरी मुझे लिए के ऑर्डर करो कर दो देना चाहिए भाई प्लीज एक".split())
 
 
@@ -305,10 +307,10 @@ def dish_name(item, text):
     return " ".join(sorted(item.food, key=order.index))
 
 
-def clear_dish(text):
-    """The dish, if the message is only one dish and its number, such as "2 masala dosa". Else ""."""
+def one_dish(text):
+    """The food words, if the message names exactly one dish without a number. Other words are allowed. Else an empty set."""
     items = read(text)
-    return only_dish(text) if items and isinstance(items[0].quantity, int) else ""
+    return items[0].food if len(items) == 1 and (items[0].quantity is None or items[0].soft) else set()
 
 
 def only_dish(text):
@@ -317,8 +319,13 @@ def only_dish(text):
     if len(items) != 1 or not items[0].food:
         return ""
     known = ORDER_WORDS | NO | SORRY | SIGNS | FILLER | set(SMALL)
-    extra = [word for word in split_words(text) if not (is_food(word) or word.isdecimal() or word in known)]
+    extra = [word for word in split_words(text) if not (is_food(word) or word in known or word.isdecimal() and int(word) <= MOST)]
     return "" if extra or QUESTION.fullmatch(" ".join(split_words(text))) else dish_name(items[0], text)
+
+
+def only_polite(text):
+    """True for "so, can you do": nothing is left that our code does not understand, and no dish."""
+    return set(split_words(text)) <= ORDER_WORDS | NO | SORRY | SIGNS | FILLER | {"it", "that", "something", "in", "mein", "में", "make"}
 
 
 def has_number(text):

@@ -70,11 +70,12 @@ def test_a_dish_with_a_number_needs_no_model(chat, script):  # noqa: F811
 def test_this_one_and_the_price_need_no_model(chat, script):  # noqa: F811
     user, say = chat(city="Pune")
     script([call("search_restaurants", query="masala dosa")], "Masala Dosa (Special), ₹286. Shall I order it?")
-    say("masala dosa dikhao")
+    say("tasty masala dosa dikhao")
     seen = script()
     bill = bill_of(say("यही order कर दो"))
     assert (bill["items"][0]["name"], bill["total"]) == ("Masala Dosa (Special)", 286)
-    bill = bill_of(say("272 वाला"))
+    assert reply(say("272 वाला")).endswith("कौन सा चाहिए?")  # three of them cost that
+    bill = bill_of(say("4.7 वाला"))
     assert (len(bill["items"]), bill["total"]) == (1, 272)
     assert seen == [] and count_orders(user) == 0
 
@@ -82,8 +83,8 @@ def test_this_one_and_the_price_need_no_model(chat, script):  # noqa: F811
 def test_the_shortcut_keeps_the_allergy_rule(chat, script):  # noqa: F811
     user, say = chat(city="Pune")
     script([call("search_restaurants", query="masala dosa")], "Here")
-    say("masala dosa dikhao")
-    screen = [d for e in of_type(say("yes"), "dishes") for d in e["dishes"]]  # nothing new
+    say("tasty masala dosa dikhao")
+    screen = [d for e in of_type(say("no"), "dishes") for d in e["dishes"]]  # nothing new
     assert screen == []
     with transaction() as conn:  # the allergy is new, and the dish is still on the screen
         conn.execute("UPDATE users SET allergens = '{dairy,gluten,nuts,soy,egg,shellfish}' WHERE id = %s", (chat_of(user)["id"],))

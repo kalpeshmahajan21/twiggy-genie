@@ -90,14 +90,32 @@ def load_history(user):
 
 
 def without_notes(part):
-    """A part as the model may see it. "screen" and "interrupted_at" are only for our own code."""
-    return {key: value for key, value in part.items() if key not in ("screen", "interrupted_at")}
+    """A part as the model may see it. "screen", "choice" and "interrupted_at" are only for our own code."""
+    return {key: value for key, value in part.items() if key not in ("screen", "choice", "interrupted_at")}
 
 
 def on_screen(user):
     """The newest list of dishes on the screen, or []. See shortcuts.py."""
     lists = [part["screen"] for row in newest_rows(user, 12) for part in row["parts"] if part.get("screen")]
     return lists[-1] if lists else []
+
+
+def open_choice(user):
+    """The dishes of our last "Which one?", or None if the cart or the list changed after it. "just_asked": it was our last message."""
+    rows = newest_rows(user, 12)[:-1]  # without the message that we answer now
+    for age, row in enumerate(reversed(rows)):
+        for part in row["parts"]:
+            if part.get("choice"):
+                return {**part["choice"], "just_asked": age == 0}
+            if part.get("screen") or part.get("functionCall", {}).get("name") in ("add_to_cart", "preview_order", "place_order"):
+                return None
+    return None
+
+
+def choice_replaces(user):
+    """True if the open "Which one?" was about a correction: "No, actually Mysore masala dosa"."""
+    choice = open_choice(user)
+    return bool(choice and choice["replace"])
 
 
 def read_chat(user):

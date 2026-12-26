@@ -1,0 +1,142 @@
+"""ONE dish, and several fit: how many there are, the question "which one?", and what the user answers.
+
+It needs no AI. An answer only makes a bill, and the bill needs its own yes. If one word is unknown, the model reads the message."""
+import re
+
+from app.catalog import name_words
+from app.dish_list import SORTS
+from app.quantity import MOST, NO, SORRY, is_food, split_words, words
+from app.shortcuts import ORDER, OTHER, THIS, only
+
+KINDS = {  # what the user can ask for instead of naming one, and the order of the three options
+    "best": SORTS["top"],
+    "cheapest": SORTS["price"],
+    "fastest": lambda dish: (dish["eta_minutes"], *SORTS["top"](dish)),
+}
+YOU, CHOOSE = r"(?:you|tum|tumhi|aap|aaphi|तुम|आप)(?: (?:hi|khud|ही|खुद))?", r"(?:choose|pick|decide|select|chuno|chun|चुनो|चुन|चुनिए|डिसाइड|सिलेक्ट)"
+PATTERNS = {
+    "fastest": words(r"(?:the )?(?:fastest|quickest)|(?:sabse )?(?:jaldi|tez) wal[aei]|sabse (?:jaldi|tez)|(?:सबसे )?(?:जल्दी|तेज|तेज़) वाल[ाेी]|सबसे (?:जल्दी|तेज|तेज़)"),
+    "cheapest": words(r"(?:the )?cheapest|(?:the )?lowest price|sabse sast[aei]|sast[aei] wal[aei]|सबसे सस्त[ाेी]|सस्त[ाेी] वाल[ाेी]"),
+    "best": words(rf"(?:the )?(?:best|top|highest)(?: (?:rated|rating))?|sabse (?:ach+h?[aei]|badhiya)|सबसे (?:अच्छ[ाेी]|बढ़िया)|{YOU} {CHOOSE}(?: (?:it|for me))?"
+                  r"|your choice|up to you|any(?: one| of them)?|whatever|surprise me|koi bhi|कोई भी|कोई सा भी"),
+}
+PLACES_IN_LIST = {"first": 0, "1st": 0, "pehla": 0, "pehli": 0, "पहला": 0, "पहली": 0, "पहले": 0,
+                  "second": 1, "2nd": 1, "dusra": 1, "dusri": 1, "doosra": 1, "doosri": 1, "दूसरा": 1, "दूसरी": 1, "दूसरे": 1,
+                  "third": 2, "3rd": 2, "teesra": 2, "teesri": 2, "तीसरा": 2, "तीसरी": 2, "तीसरे": 2}
+MORE_WORDS = set("yes haan हाँ हां from se से at with of rated rating rate star stars रेटिंग स्टार number option नंबर ऑप्शन can you could take select choose".split())
+ASKING = set("order get want add give bring can could no actually chahiye चाहिए mangwa mangwao ऑर्डर".split())
+
+TEXTS = {
+    "English": {
+        "found": "I found {count}", "in_places": " dishes from {places} restaurants", "in_place": " dishes from {place}",
+        "prices": ", from ₹{low} to ₹{high}.", "price": ", for ₹{low}.",
+        "best": "best rated", "cheapest": "cheapest", "fastest": "fastest", "and": " and ", "option": " {labels} is {facts}.",
+        "facts": "{name}₹{price} from {restaurant}, {km}{eta} minutes", "km": "{km} km, ", "which": " Which one?",
+        "same_price": "{count} of them cost ₹{price}:", "stars": " {rating} stars from {restaurant},"},
+    "Hinglish": {
+        "found": "Mujhe {count} mile", "in_places": " dishes {places} restaurants se", "in_place": " dishes {place} se",
+        "prices": ", ₹{low} se ₹{high} tak.", "price": ", ₹{low} mein.",
+        "best": "sabse achhi rating", "cheapest": "sabse sasta", "fastest": "sabse jaldi", "and": " aur ", "option": " {labels}: {facts}.",
+        "facts": "{name}₹{price}, {restaurant} se, {km}{eta} minute", "km": "{km} km, ", "which": " Kaun sa chahiye?",
+        "same_price": "{count} ka price ₹{price} hai:", "stars": " {rating} star {restaurant} se,"},
+    "Hindi in Devanagari script": {
+        "found": "मुझे {count} मिले", "in_places": " dishes {places} restaurants से", "in_place": " dishes {place} से",
+        "prices": ", ₹{low} से ₹{high} तक।", "price": ", ₹{low} में।",
+        "best": "सबसे अच्छी rating", "cheapest": "सबसे सस्ता", "fastest": "सबसे जल्दी", "and": " और ", "option": " {labels}: {facts}।",
+        "facts": "{name}₹{price}, {restaurant} से, {km}{eta} मिनट", "km": "{km} km, ", "which": " कौन सा चाहिए?",
+        "same_price": "{count} का price ₹{price} है:", "stars": " {rating} star {restaurant} से,"},
+}
+
+
+# ---------- The question ----------
+
+def by(kind, dishes):
+    return min(dishes, key=lambda dish: KINDS[kind]({**dish, "id": dish["dish_id"]}))
+
+
+def spoken(dishes):
+    """The dishes that Genie names: the best rated, the cheapest and the fastest one, each only once."""
+    return list({dish["dish_id"]: dish for dish in (by(kind, dishes) for kind in KINDS)}.values())
+
+
+def facts(dish, language, with_km, with_name):
+    """ "₹272 from Tiffin Cafe 71, 3.2 km, 29 minutes"."""
+    text = TEXTS[language]
+    km = text["km"].format(km=dish["km"]) if with_km else ""
+    return text["facts"].format(**{**dish, "name": f"{dish['name']}, " if with_name else "", "km": km, "eta": dish["eta_minutes"]})
+
+
+def question(dishes, language, budget=False):
+    """How many fit, at most three of them, and "Which one?". budget: the user gave one, so we also say the restaurants and km."""
+    text = TEXTS[language]
+    prices = sorted({dish["price"] for dish in dishes})
+    places = {dish["restaurant"] for dish in dishes}
+    names = {frozenset(name_words(dish["name"])) for dish in dishes}
+    where = text["in_places" if len(places) > 1 else "in_place"].format(places=len(places), place=min(places)) if budget else ""
+    said = text["found"].format(count=len(dishes)) + where + text["prices" if len(prices) > 1 else "price"].format(low=prices[0], high=prices[-1])
+    for dish in spoken(dishes):
+        labels = [text[kind] for kind in KINDS if by(kind, dishes) is dish]
+        labels = text["and"].join([", ".join(labels[:-1]), labels[-1]]) if len(labels) > 1 else labels[0]
+        said += text["option"].format(labels=labels[0].upper() + labels[1:], facts=facts(dish, language, budget, len(names) > 1))
+    return said + text["which"]
+
+
+def same_price_question(dishes, language):
+    """Two or more have the price that the user said, so the rating and the restaurant tell them apart."""
+    text = TEXTS[language]
+    options = "".join(text["stars"].format(**dish) for dish in dishes[:3])
+    return text["same_price"].format(count=len(dishes), price=dishes[0]["price"]) + options.rstrip(",") + "." + text["which"]
+
+
+# ---------- What the user wants ----------
+
+def wish(message):
+    """("best", "cheapest", "fastest" or None, the message without these words)."""
+    text = " ".join(split_words(message))
+    for kind, pattern in PATTERNS.items():
+        if pattern.search(text):
+            return kind, pattern.sub(" ", text)
+    return None, message
+
+
+def corrects(message):
+    """ "No, actually ...": the new dish takes the place of the one in the cart."""
+    return bool((NO | SORRY) & set(split_words(message)))
+
+
+def asks_to_order(message):
+    """ "Can you order a masala dosa?" beside a bill is an order, but "masala dosa spicy?" is a question."""
+    return bool(ASKING & set(split_words(message)))
+
+
+def answer(message, choice):
+    """The dishes that the user can mean. One: that is it. Several: ask again. None of them: we did not understand it."""
+    dishes, named = choice["dishes"], [dish for dish in choice["dishes"] if dish["dish_id"] in choice["spoken"]]
+    text = re.sub(r"(\d) point (\d)", r"\1.\2", " ".join(split_words(message)))
+    if len(dishes) == 1 or not dishes:
+        return dishes
+    kind, rest = wish(text)
+    said = rest.split()
+    numbers = {word for word in said if re.fullmatch(r"\d+(\.\d+)?", word)}
+    place_words = {dish["dish_id"]: set(split_words(f"{dish['restaurant']} {dish['name']}")) - {"(", ")"} for dish in dishes}
+    asked = {word for word in said if any(word in of_dish for of_dish in place_words.values()) and not is_food(word) and word not in OTHER}
+    if not only([word for word in said if word not in asked | numbers], THIS, ORDER, OTHER, MORE_WORDS, PLACES_IN_LIST, NO, SORRY):
+        return []
+
+    place = next((PLACES_IN_LIST[word] for word in said if word in PLACES_IN_LIST), None)
+    if place is not None:
+        return named[place:place + 1] or dishes[place:place + 1]
+    prices = numbers & {str(dish["price"]) for dish in dishes}
+    ratings = numbers & {str(dish["rating"]) for dish in dishes}
+    unknown = [number for number in numbers - prices - ratings - asked if "." in number or int(number) > MOST]
+    food = {word.removesuffix("s") for word in said if is_food(word)}
+    found = [dish for dish in dishes if (not prices or str(dish["price"]) in prices) and (not ratings or str(dish["rating"]) in ratings)
+             and asked <= place_words[dish["dish_id"]] and food <= name_words(dish["name"])]
+    if unknown or not (kind or prices or ratings or asked or food and len(found) < len(dishes)):
+        return []
+    if kind:
+        return [by(kind, found)] if found else []
+    heard = [dish for dish in found if dish in named]
+    if not prices and len(heard) == 1:
+        return heard  # "Tiffin Cafe wala": the one that Genie just named
+    return list({(dish["rating"], dish["restaurant"], dish["price"]): dish for dish in reversed(found)}.values())[::-1]

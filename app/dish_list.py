@@ -4,7 +4,7 @@ The model gets only a few dishes. The screen gets every match that this user may
 Our code chooses the pick, not the model: the best rated one inside the budget, or the cheapest if the user wants that."""
 import re
 
-from app.catalog import add_details, close_dishes, in_a_name, matches_text, name_words, named_dish, nearest_ring, read_city, close_dishes, why_removed
+from app.catalog import add_details, close_dishes, distance_km, in_a_name, matches_text, name_words, named_dish, nearest_ring, read_city, why_removed
 from app.chat_rules import ANY_PRICE
 from app.models import SearchFilters
 
@@ -25,18 +25,24 @@ def sort_of(message):
     return "low" if LOW_RATED.search(text) else "price" if CHEAPEST.search(text) else "top"
 
 
+def km_away(user, place):
+    """For the screen only. Without a shared location it starts at the city centre, like the delivery time. The search never uses it."""
+    return round(distance_km(place["lat"], place["lng"], user["lat"], user["lng"]), 1)
+
+
 def card(dish, place):
     return {"dish_id": dish["id"], "name": dish["name"], "veg_type": dish["veg_type"], "rating": dish["rating"], "price": dish["price"],
-            "eta_minutes": dish["eta_minutes"], "restaurant": place["name"], "restaurant_rating": place["rating"],
-            "distance_km": place["distance_km"]}
+            "eta_minutes": dish["eta_minutes"], "restaurant": place["name"], "restaurant_id": dish["restaurant_id"], "restaurant_rating": place["rating"],
+            "distance_km": place["distance_km"], "km": place["km"]}
 
 
 def make(title, dishes, places, budget, sort):
-    """Returns (what the screen shows, the pick). Dishes over the budget come last, for the button that takes the budget away."""
+    """Returns (what the screen shows, the pick). "fitting" is every dish inside the budget, for choices.py. Dishes over the budget come last, for the button that takes the budget away."""
     dishes = sorted(dishes, key=lambda dish: (budget is not None and dish["price"] > budget, SORTS[sort](dish)))
     pick = dishes[0] if dishes and (budget is None or dishes[0]["price"] <= budget) else None
     shown = {"title": title, "budget": budget, "sort": sort, "pick": pick and pick["id"],
-             "dishes": [card(dish, places[dish["restaurant_id"]]) for dish in dishes[:SHOWN]]}
+             "dishes": [card(dish, places[dish["restaurant_id"]]) for dish in dishes[:SHOWN]],
+             "fitting": [card(dish, places[dish["restaurant_id"]]) for dish in dishes if budget is None or dish["price"] <= budget]}
     return shown, pick and {**pick, "restaurant": places[pick["restaurant_id"]]["name"]}
 
 
@@ -48,6 +54,7 @@ def search(user, args, message, close=False):
         budget = None
     wanted = None  # the words of a dish that exists here under exactly this name
     places, rows = read_city(user, None if close else filters.cuisine)
+    places = {id: {**place, "km": km_away(user, place)} for id, place in places.items()}
     dishes = [add_details(row, places[row["restaurant_id"]]) for row in rows]
     if close:
         ids = {dish["id"] for dish in close_dishes(user, filters, budget)}
@@ -73,6 +80,6 @@ def search(user, args, message, close=False):
 
 def menu(user, result, message):
     """The dishes of one restaurant. result is the answer of get_menu, where every dish is already checked."""
-    place = {"distance_km": None, **result["restaurant"]}
+    place = {"distance_km": None, "km": None, **result["restaurant"]}
     dishes = [{**dish, "restaurant_id": place["id"]} for dish in result["dishes"] if dish["can_order"]] if place["is_open"] else []
     return make(place["name"], dishes, {place["id"]: place}, user["budget"], sort_of(message))
