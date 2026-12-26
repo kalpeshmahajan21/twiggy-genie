@@ -110,7 +110,14 @@ SAME_KIND = [
     {"salad", "bowl", "sprout"},
     {"dessert", "cake", "brownie", "jamun", "rasmalai", "custard", "kheer", "halwa", "pastry", "cream", "kulfi", "rasgulla"},
 ]
+INGREDIENTS = {"egg", "chicken", "mutton", "fish", "prawn", "crab", "paneer", "aloo", "dal"}  # what a dish is made of
 SAYS_LITTLE = {"masala", "veg", "butter"}  # a Paneer Butter Masala is not like a Masala Dosa
+
+
+def ingredient_rank(query, name):
+    """For sorting. Below 0 if the wish names an ingredient and this dish has it: an Egg Biryani for "egg rice". The closest dish is first."""
+    asked = name_words(query or "")
+    return -closeness(asked, name) if asked & INGREDIENTS & name_words(name) else 0
 
 
 def closeness(asked, name):
@@ -131,7 +138,7 @@ def close_dishes(user, filters, max_price):
         dish = {**add_details(dish, restaurant), "restaurant": restaurant["name"]}
         if closeness(asked, dish["name"]) and not why_removed(user, dish, restaurant, filters, max_price):
             found.append(dish)
-    found.sort(key=lambda d: (-closeness(asked, d["name"]), -d["rating"], d["eta_minutes"], d["id"]))
+    found.sort(key=lambda d: (ingredient_rank(filters.query, d["name"]), -closeness(asked, d["name"]), -d["rating"], d["eta_minutes"], d["id"]))
     different = {}  # the best dish of each name, so we never offer the same dish twice
     for dish in found:
         different.setdefault(dish["name"].split(" (")[0], dish)

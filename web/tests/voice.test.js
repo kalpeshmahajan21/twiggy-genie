@@ -6,17 +6,17 @@ import { createEndOfSpeech, createInterruption, createSpeaker, createVoice, firs
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // A fake browser and server: the test decides what is recorded, what is heard and when speaking ends.
-function setup({ hasBackup = false, isReady } = {}) {
+function setup({ hasBackup = false, isReady, micOpens = true } = {}) {
   const log = [];
   const sent = [];
   const interrupted = [];
   const states = [];
   const shares = [];
-  let endRecording, endSpeaking, answerHearing, startSound, talkOver, loseSound, sayShare, beginTalking;
+  let changeMic, endRecording, endSpeaking, answerHearing, startSound, talkOver, loseSound, sayShare, beginTalking;
   const timers = {};
   const voice = createVoice({
     recorder: {
-      record: ({ backup, onTalk, onBegin }) => { log.push((onTalk ? "watch" : "record") + (backup ? " by browser" : "")); talkOver = onTalk; beginTalking = onBegin; return new Promise((resolve, reject) => { endRecording = { resolve, reject }; }); },
+      record: ({ backup, onTalk, onBegin, onMic }) => { changeMic = onMic; if (micOpens) onMic?.("open"); log.push((onTalk ? "watch" : "record") + (backup ? " by browser" : "")); talkOver = onTalk; beginTalking = onBegin; return new Promise((resolve, reject) => { endRecording = { resolve, reject }; }); },
       close: () => log.push("mic off"),
     },
     hear: (sound, interrupted) => { log.push("hear " + sound + (interrupted ? " interrupted" : "")); return new Promise((resolve, reject) => { answerHearing = { resolve, reject }; }); },
@@ -45,6 +45,7 @@ function setup({ hasBackup = false, isReady } = {}) {
     async threeSeconds() { timers[3000]?.(); await settle(); },
     async fiveSeconds() { timers[5000](); await settle(); },
     begins: () => beginTalking(),
+    mic: (state) => changeMic(state),
     talksOver: () => talkOver(),
     async spoken() { endSpeaking(); await settle(); },
   };
@@ -750,4 +751,36 @@ test("her misheard name is written as Genie", () => {
     ["हे जेनी, डोसा", "हे Genie, डोसा"], ["jeera rice", "jeera rice"], ["I met Jenny", "I met Jenny"], ["Hey Jenny", "Hey Genie"]]) {
     assert.equal(withHerName(heard), shown);
   }
+});
+
+test("the 5 seconds until \"I can't hear you\" begin when the microphone runs, not while the browser asks", async () => {
+  const t = setup({ micOpens: false });
+  t.voice.start();
+  assert.equal(t.last().mic, "opening");
+  assert.equal(t.count("timer 5000"), 0);
+  t.mic("asking");
+  assert.equal(t.last().mic, "asking");
+  assert.equal(t.count("timer 5000"), 0);
+  t.mic("open");
+  assert.equal(t.last().mic, "open");
+  await t.fiveSeconds();
+  assert.match(t.last().text, /can't hear you/);
+});
+
+test("a microphone that is opened again gets new 5 seconds", async () => {
+  const t = setup();
+  t.voice.start();
+  t.mic("opening");
+  await t.fiveSeconds(); // of the dead microphone
+  assert.equal(t.last().text, "");
+  t.mic("open");
+  await t.fiveSeconds();
+  assert.match(t.last().text, /can't hear you/);
+});
+
+test("after X the next talk opens the microphone again", async () => {
+  const t = setup();
+  t.voice.start();
+  t.voice.stop();
+  assert.equal(t.last().mic, "opening");
 });

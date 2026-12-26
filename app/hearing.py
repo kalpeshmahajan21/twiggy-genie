@@ -2,7 +2,7 @@
 import re
 
 HELLO = "hey|hi|hello|he|hay|ok|okay|yo|हे|है|हाय|हेलो|हैलो|ओके|ए"
-GENIE = "genie|genies|jeannie|jeanni|jeanie|jeanne|jenny|jennie|jini|jinni|jinny|ginny|ginni|जिनी|जीनी|जिन्नी|जेनी|जैनी|जीनि|जिनि"
+GENIE = "genie|genies|geni|geenie|jeni|jenie|jeany|jeannie|jeanni|jeanie|jeanne|jenny|jennie|jini|jinni|jinny|ginny|ginni|जिनी|जीनी|जिन्नी|जेनी|जैनी|जीनि|जिनि|जेनि|जैनि|जेन्नी|जेनीं"
 AT_THE_START = re.compile(rf"\s*(?:(?:(?:{HELLO})[\s,.!]+)?(?:{GENIE})|hygiene|हाइजीन)[\s,.!?।]+(?=\S)", re.IGNORECASE)
 
 

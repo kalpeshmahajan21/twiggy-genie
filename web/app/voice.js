@@ -60,7 +60,7 @@ export function isOwnVoice(text, said, at) {
 
 // onHeard(text, understood, interruptedAt) gets every clear sentence, and what our code understood of it, such as "2 Masala Dosa".
 // interruptedAt is how much of her answer (0 to 1) Genie had said, if the person talked over her.
-// onChange({state, backup, text, problem}) is for the screen. onSaid(share) tells how much of the answer Genie has said.
+// onChange({state, backup, mic, text, problem}) is for the screen. onSaid(share) tells how much of the answer Genie has said.
 // hasBackup: this browser can listen by itself. isReady() asks our server if our voice still works today.
 export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHeard, onChange, onSaid = () => {}, wait = timer }) {
   let state = "off";
@@ -70,6 +70,8 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
   let language = "hi"; // of the last thing that Genie said
   let answer = ""; // what Genie says now, and how much of it is said
   let said = 0;
+  let mic = "opening"; // then "asking" while the browser asks for permission, and "open"
+  let micChanges = 0;
   let falseStops = 0; // how often a noise stopped her, one after the other
 
   function change(next, details) {
@@ -79,9 +81,10 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
     show(details);
     return turn;
   }
-  const show = (details) => onChange({ state, backup, text: "", problem: "", ...details });
+  const show = (details) => onChange({ state, backup, mic, text: "", problem: "", ...details });
 
   function turnOff(problem = "") {
+    mic = "opening";
     change("off", { problem });
     recorder.close();
     speaker.stop();
@@ -95,10 +98,21 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
       if (turn === myTurn && !begun) show();
       begun = true;
     };
-    wait(NOT_HEARD_AFTER).then(() => { if (turn === myTurn && !begun) show({ text: NOT_HEARD }); });
+    // The 5 seconds begin when the microphone really runs, and again if it had to be opened again.
+    async function onMic(next) {
+      if (turn !== myTurn) return;
+      const mine = ++micChanges;
+      if (mic !== next) {
+        mic = next;
+        show();
+      }
+      if (mic !== "open") return;
+      await wait(NOT_HEARD_AFTER);
+      if (turn === myTurn && mine === micChanges && !begun) show({ text: NOT_HEARD });
+    }
     let sound;
     try {
-      sound = await recorder.record({ backup, onBegin }); // null if nobody spoke
+      sound = await recorder.record({ backup, onBegin, onMic }); // null if nobody spoke
     } catch (error) {
       if (turn === myTurn) turnOff(MIC_PROBLEMS[error.name] || "The microphone does not work.");
       return;

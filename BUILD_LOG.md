@@ -391,3 +391,16 @@
 - Every tile is a real radio button or checkbox under the drawing, so the keyboard and a screen reader work without extra code.
 - The live check with "a veg biryani" at one in the morning: no biryani was open, and Genie offered Egg Fried Rice. The demo user eats everything, so every check
   was right, but the word "veg" was ignored. Now `catalog.close_dishes` offers only vegetarian dishes to somebody who says veg.
+
+## Round 5, part A: the first microphone, "thank you", egg rice (27 December)
+
+- **"I can't hear you" while the browser still asked for permission.** The 5 seconds began too early. Now they begin when the microphone runs, and until then
+  the screen says "Allow the microphone".
+- **Deaf after the first permission.** I tested a late answer, quiet speech and a noisy room in a fresh browser: the app heard all of them. It stayed deaf only
+  when the first stream was nothing but zeros, because it kept that dead stream in every turn. Why a real microphone starts like that is not known.
+  So our code closes and opens it once after the first permission, and once more after 4.5 seconds of zeros. X while the question is open now really closes it.
+- **"Okay, thank you."** went to the model, which was confused for 20 seconds. Now `thanks.py` answers at once. "Okay, thank you" beside a bill was a yes until
+  today. It is not one any more: Genie shows the bill and asks again.
+- **"Egg rice" got a Veg Biryani**, because the list was sorted by rating only. An ingredient in the wish now comes first, after the diet and allergy checks.
+- Two old tests changed: her list is shorter by decision (no price range, no fastest one), and one message that had to need the AI no longer needs it.
+- An allergy test in `test_chat.py` used a wrong field name, so it tested nobody with an allergy. It is right now, and it passes.

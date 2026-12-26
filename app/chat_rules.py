@@ -23,6 +23,8 @@ POLITE_WORDS = {
     "definitely", "ji", "bhai", "yaar", "abhi", "order", "place", "the", "it", "my", "जी", "ऑर्डर", "अभी",
     "प्लीज", "प्लीज़", "प्लेस", "द", "करो", "भाई", "यार", "थैंक्स", "आर्डर", "उसे", "इसे", "डन", "done",
 }
+THANKS = {"thanks", "thank", "thankyou", "thx", "shukriya", "shukria", "dhanyavad", "dhanyavaad", "dhanyawad", "थैंक्स", "थैंक", "थैंक्यू", "शुक्रिया", "धन्यवाद"}
+ONLY_OKAY = {"ok", "okay", "ओके"}  # with a "thank you" this is the end of a talk, not a yes
 YES_WITH_ORDER = {"एस"}  # how speech recognition can write "yes". Alone it is only the letter S
 ORDER_WORDS = {"order", "ऑर्डर", "आर्डर"}
 
@@ -35,10 +37,11 @@ def is_clear_yes(text):
     for phrase in YES_PHRASES:
         sentence = sentence.replace(f" {normal(phrase)} ", " yes ")
     words = set(sentence.split())
+    thanks = bool(words & {normal(word) for word in THANKS})
     yes_words = {normal(word) for word in YES_WORDS}
     if words & {normal(word) for word in ORDER_WORDS}:
         yes_words |= YES_WITH_ORDER
-    return bool(words & yes_words) and words <= yes_words | {normal(word) for word in POLITE_WORDS}
+    return bool(words & yes_words - (ONLY_OKAY if thanks else set())) and words <= yes_words | {normal(word) for word in POLITE_WORDS}
 
 
 QUESTION_STARTS = {"are", "is", "what", "which", "how", "why", "when", "where", "who", "does"}
@@ -131,8 +134,13 @@ HINGLISH_WORDS = {
     "hai", "hain", "haan", "haanji", "hanji", "nahi", "nahin", "kya", "kuch", "koi", "mujhe", "mera", "bhai", "yaar",
     "chahiye", "karo", "kardo", "karna", "kar", "ke", "ki", "ka", "ko", "se", "aur", "lekin", "andar", "kam", "tak",
     "khana", "khane", "accha", "acha", "theek", "thik", "tum", "aap", "mein", "wala", "wali", "bilkul", "abhi", "bhi",
-    "hoon", "hun", "ek", "kaise", "hua", "paise", "diye", "mangwao", "mangao", "chahta", "chahti", "jeena", "raha", "rahi", "aaj", "jab", "bahut", "kharab", "udaas", "dukhi", "mann", "pasand",
+    "hoon", "hun", "ek", "kaise", "hua", "paise", "diye", "mangwao", "mangao", "chahta", "chahti", "jeena", "raha", "rahi", "aaj", "jab", "bahut", "kharab", "udaas", "dukhi", "mann", "pasand", "shukriya", "dhanyavad", "dhanyavaad",
 }
+
+
+def only_thanks(text):
+    """ "Okay, thank you" is said in every language."""
+    return set(re.findall(r"[a-z]+", text.lower())) <= THANKS | ONLY_OKAY | {"you", "bye", "so", "much", "genie"}
 
 
 def reply_language(newest_first):
@@ -142,7 +150,7 @@ def reply_language(newest_first):
             return "Hindi in Devanagari script"
         if HINGLISH_WORDS & set(re.findall(r"[a-z]+", text.lower())):
             return "Hinglish"
-        if not is_clear_yes(text) and not only_about_payment(text):
+        if not is_clear_yes(text) and not only_about_payment(text) and not only_thanks(text):
             break
     return "English"
 

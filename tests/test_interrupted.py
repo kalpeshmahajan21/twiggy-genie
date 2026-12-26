@@ -109,7 +109,7 @@ def test_the_model_knows_how_much_the_user_heard(chat, script, server):  # noqa:
     script("One two three four five six seven eight nine ten.")
     say("hello")
     seen = script("Fine")
-    over(user, server, "no, something with paneer", 0.5)
+    over(user, server, "no, something light with paneer", 0.5)
     assert "interrupted" in seen[0]["system"] and "first 5 of its 10 words" in seen[0]["system"]
     assert all(set(part) <= {"text", "functionCall", "functionResponse"} for turn in seen[0]["contents"] for part in turn["parts"])
     seen = script("Fine")

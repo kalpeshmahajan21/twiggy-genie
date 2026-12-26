@@ -1,5 +1,6 @@
 // The microphone and the loudspeaker. The logic that uses them is in voice.js.
 import { call, hearSound, openLive, readToken, speakText } from "./api";
+import { createMicrophone, createSilenceCheck } from "./microphone";
 import { createEndOfSpeech, createInterruption, createSpeaker, createVoice, toWav } from "./voice";
 import { chooseVoice, hearAlone, hearInBrowser } from "./voice_ears";
 import { loudnessOf } from "./voice_level";
@@ -10,6 +11,10 @@ const BEFORE = 500; // milliseconds that are kept from before Genie noticed the 
 const DELAY = 700; // the same for the browser's own recognition: it gets the sound so much later. It also needs time to start
 const LEARN = 12; // pieces of 50 milliseconds to find out how loud the browser's voice still is in the microphone
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+const getStream = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+// Some browsers cannot tell. Then we expect a question.
+const isAllowed = () => navigator.permissions.query({ name: "microphone" }).then((answer) => answer.state === "granted").catch(() => false);
 
 export const canUseVoice = () => Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 
@@ -31,7 +36,9 @@ function createRecorder(context, onLoudness, onPartial) {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const isPhone = /android|iphone|ipad|mobile/i.test(navigator.userAgent);
   let usual = 0; // how loud this person speaks. 0: not known yet
-  let stream = null;
+  const microphone = createMicrophone({ getStream, isAllowed });
+  const isDead = createSilenceCheck();
+  let recordings = 0; // goes up with every new one, so an older one that still waits for the microphone gives up
   let pieces = null; // the AudioContext of createPieces
   let recent = []; // the last pieces of 100 milliseconds, from before somebody spoke
   let live = null;
@@ -59,8 +66,15 @@ function createRecorder(context, onLoudness, onPartial) {
   }
 
   // The backup on a phone. There only a tap can stop Genie, because nothing measures the loudness.
-  async function recordAlone(onTalk, onBegin) {
+  async function recordAlone(onTalk, onBegin, onMic) {
     if (onTalk) return null;
+    if (!(await isAllowed())) { // ask first, so no word is lost. Then only the browser's recognition uses the microphone
+      const number = recordings;
+      await microphone.open(() => onMic("asking"));
+      microphone.close();
+      if (number !== recordings) return null;
+    }
+    onMic("open");
     const alone = hearAlone({ Recognition, onPartial, onBegin, wait });
     stopRunning = alone.cancel;
     const spoken = await alone.heard;
@@ -70,12 +84,21 @@ function createRecorder(context, onLoudness, onPartial) {
   // Records until the person stops speaking. Returns {live, wav}, or null if nobody spoke. wav() is for when live does not work.
   // With onTalk it first waits until somebody talks over Genie, and then calls onTalk. If that returns false, it stops.
   // backup: the browser's own recognition hears the words. onBegin is called when somebody begins to speak.
-  async function record({ backup, onTalk, onBegin = () => {} }) {
+  // onMic("opening", "asking" or "open") tells if the microphone runs already.
+  async function record({ backup, onTalk, onBegin = () => {}, onMic = () => {} }) {
     stopRunning();
-    if (backup && isPhone) return recordAlone(onTalk, onBegin);
+    const number = ++recordings;
+    if (backup && isPhone) return recordAlone(onTalk, onBegin, onMic);
     await context.resume(); // a stopped context gives only silence
-    stream ||= await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    if (!backup) pieces ||= await createPieces(stream, onPiece);
+    const stream = await microphone.open(() => onMic("asking"));
+    await context.resume(); // the question can stop it on a phone
+    const made = number === recordings && !backup && !pieces ? await createPieces(stream, onPiece) : null;
+    if (number !== recordings) { // closed, or a newer recording runs
+      made?.close();
+      return null;
+    }
+    pieces ||= made;
+    onMic("open");
     const meter = context.createAnalyser();
     const source = context.createMediaStreamSource(stream);
     source.connect(meter);
@@ -89,7 +112,8 @@ function createRecorder(context, onLoudness, onPartial) {
     const parts = [];
     media.ondataavailable = (event) => parts.push(event.data);
 
-    let begin = performance.now(); // of the part we keep
+    const opened = performance.now();
+    let begin = opened; // of the part we keep
     const ending = await new Promise((resolve) => {
       const wave = new Float32Array(meter.fftSize);
       let loudest = 0;
@@ -101,6 +125,7 @@ function createRecorder(context, onLoudness, onPartial) {
       const timer = setInterval(() => {
         meter.getFloatTimeDomainData(wave);
         const loudness = loudnessOf(wave);
+        if (isDead(loudness, performance.now() - opened)) return finish("dead");
         if (isOver) onLoudness(loudness); // while Genie speaks, the screen follows her voice instead
         if (!isOver) {
           const background = isTalking(loudness);
@@ -127,6 +152,11 @@ function createRecorder(context, onLoudness, onPartial) {
       stopRunning = () => finish("stopped");
       media.start();
     });
+    if (ending === "dead") { // see microphone.js
+      close();
+      onMic("opening");
+      return record({ backup, onTalk, onBegin, onMic });
+    }
     const kept = performance.now() - begin;
     if (live === mine) live = null;
     const quietWords = ending === "silence" && backup && mine?.text(); // the browser can hear words that were too quiet for us
@@ -143,11 +173,11 @@ function createRecorder(context, onLoudness, onPartial) {
   }
 
   function close() {
+    recordings += 1;
     stopRunning();
     pieces?.close();
     pieces = null;
-    stream?.getTracks().forEach((track) => track.stop()); // the browser's red microphone sign goes away
-    stream = null;
+    microphone.close(); // the browser's red microphone sign goes away
   }
 
   return { record, close, hasBackup: Boolean(Recognition) };

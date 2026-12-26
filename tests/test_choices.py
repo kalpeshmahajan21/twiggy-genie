@@ -36,14 +36,14 @@ def test_several_fit_so_nothing_is_added_and_we_ask(pune, text):
     events = say(text)
     assert asked == [] and quantities(user) == {} and bill(events) is None
     assert len(of_type(events, "dishes")[-1]["dishes"]) == 6
-    for part in ("6", "₹228", "₹343", "₹272", "Tiffin Cafe 71", "Tadka Junction 29"):
+    for part in ("6", "₹228", "₹272", "Tiffin Cafe 71", "Tadka Junction 29"):
         assert part in reply(events)
     assert reply(events).count("?") == 1
 
 
 def test_the_question_in_english(pune):
     text = reply(pune[1](ASK))
-    assert text.startswith("I found 6, from ₹228 to ₹343. Best rated") and "is ₹272 from Tiffin Cafe 71, " in text and "minutes. Cheapest" in text
+    assert text.startswith("I found 6. Best rated is ₹272 from Tiffin Cafe 71. Cheapest is ₹228")
     assert text.endswith("Which one?")
 
 
@@ -51,7 +51,7 @@ def test_the_same_dish_is_named_once():
     one = {"dish_id": "A", "name": "Idli", "price": 90, "rating": 4.8, "eta_minutes": 20, "restaurant": "Cafe 1", "km": 2.0}
     other = {**one, "dish_id": "B", "price": 120, "rating": 4.0, "eta_minutes": 30}
     text, _ = choices.said(choices.question([one, other], "English"))
-    assert text == "I found 2, from ₹90 to ₹120. Best rated, cheapest and fastest is ₹90 from Cafe 1, 20 minutes. Which one?"
+    assert text == "I found 2. Best rated and cheapest is ₹90 from Cafe 1. Which one?"
     assert choices.spoken([one, other]) == [one]
 
 
@@ -216,7 +216,7 @@ def test_a_new_budget_that_is_too_low_says_the_lowest_price(pune):
 
 def test_with_a_budget_we_say_how_many_restaurants_km_and_minutes(pune):
     text = reply(pune[1]("Can you order me a dosa under 280?"))
-    assert "dishes from " in text and " restaurants, from ₹" in text and " km, " in text and text.endswith("Which one?")
+    assert "dishes from " in text and " restaurants. Best rated" in text and text.endswith("Which one?")
 
 
 def test_one_match_with_a_budget_says_the_facts_and_makes_the_bill(pune):

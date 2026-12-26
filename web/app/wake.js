@@ -1,6 +1,6 @@
 // "Hey Genie": the browser's own speech recognition listens for the words, so it costs us nothing and our server hears nothing.
 const HELLO = "hey|hi|hello|he|hay|ok|okay|yo|हे|है|हाय|हेलो|हैलो|ओके|ए";
-const GENIE = "genie|genies|jeannie|jeanni|jeanie|jeanne|jenny|jennie|jini|jinni|jinny|ginny|ginni|जिनी|जीनी|जिन्नी|जेनी|जैनी|जीनि|जिनि";
+const GENIE = "genie|genies|geni|geenie|jeni|jenie|jeany|jeannie|jeanni|jeanie|jeanne|jenny|jennie|jini|jinni|jinny|ginny|ginni|जिनी|जीनी|जिन्नी|जेनी|जैनी|जीनि|जिनि|जेनि|जैनि|जेन्नी|जेनीं";
 const WAKE = new RegExp(`(?:^|[\\s,.!?])(?:${HELLO})[\\s,.!]+(?:${GENIE})(?=$|[\\s,.!?।])`, "gi"); // \b does not know Hindi letters
 
 // Speech recognition writes her name in many ways. On the screen it is always "Genie". app/hearing.py has the same names.

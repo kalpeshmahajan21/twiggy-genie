@@ -12,7 +12,7 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import carts, catalog, chat_store, choices, dish_list, learned, llm, location, mood, no_ai, not_possible, options, orders, own_data, refusal, shortcuts, suggestions, wallet
+from app import carts, catalog, chat_store, choices, dish_list, learned, llm, location, mood, no_ai, not_possible, options, orders, own_data, refusal, shortcuts, suggestions, thanks, wallet
 from app.catalog import name_words
 from app.chat_rules import (ANY_PRICE, OTHER_SCRIPT, WALLET_WORDS, asks_about_charges, asks_again, bill_text, genie_is_female, in_one_language, is_clear_yes, is_other_script, is_question, money_back_text,
                             only_about_payment, payment_wish, placed_text, remove_bill, remove_charges, remove_health_claims, remove_questions,
@@ -684,10 +684,24 @@ async def ask_which_dish(turn, dishes, title, query, cuisine=None, missing=()):
     await finish(turn, text, named=named, choice=options.choice(groups, text, named))
 
 
+async def show_ingredient(turn, ingredient):
+    """ "Something with egg?": all these dishes, or the reason why there is none."""
+    ok, result, sorry = await search_and_save(turn, {"query": ingredient}, ingredient)
+    if not ok:
+        return False
+    if result["fitting"]:
+        await ask_which_dish(turn, result["fitting"], f"{ingredient.title()} dishes in {turn.user['city']}", ingredient)
+    else:
+        await finish(turn, sorry or not_possible.reason(result, ingredient, turn.language))
+    return True
+
+
 async def answer_options(turn, message, no_model=False):
     """A cuisine without conditions, or options of several dishes. True if our code answered."""
     cuisine, names = options.cuisine_of(message), options.dishes_of(message, always=no_model)
     turn.holds_list = bool(names)
+    if options.ingredient_of(message):
+        return await show_ingredient(turn, options.ingredient_of(message))
     if cuisine:
         ok, _, _ = await search_and_save(turn, {"cuisine": cuisine})
         if ok and turn.fitting:
@@ -741,6 +755,9 @@ async def answer_choice(turn, message, choice, interrupted):
     """The user answers "Which one?". It makes a bill and never an order. True if our code answered."""
     agreed = choice["just_asked"] and is_clear_yes(message)
     if agreed and interrupted:  # the microphone could have heard Genie herself
+        await ask_again(turn, choice)
+        return True
+    if choice["just_asked"] and thanks.kind(message) in ("thanks", "bye"):
         await ask_again(turn, choice)
         return True
     if choice["just_asked"] and refusal.kind(message):
@@ -832,6 +849,10 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
     if about_mood:  # also without any model
         await answer_mood(user, emit, *about_mood)
         return
+    friendly = None if tapped or again else await in_thread(thanks.answer, user, message, language)
+    if friendly:
+        await send_and_save(emit, user, friendly)
+        return
     if user["located"] and await in_thread(location.asks_nearby, message):
         await send_and_save(emit, user, await in_thread(location.nearby_text, {**user, "budget": budget or user["budget"]}, language))
         return
@@ -860,7 +881,8 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
             return
         if choice and await answer_choice(turn, message, choice, interrupted_at is not None):  # before the bill: this yes never orders
             return
-        if interrupted_at is not None and is_clear_yes(message):
+        says_thanks = thanks.kind(message) in ("thanks", "bye") and await in_thread(chat_store.bill_was_asked, user)
+        if says_thanks or interrupted_at is not None and is_clear_yes(message):
             await ask_yes_again(turn)
             return
         if not tapped and await answer_refusal(turn, message):

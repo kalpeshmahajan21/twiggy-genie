@@ -29,23 +29,23 @@ ASKING = set("order get want add give bring can could no actually chahiye चा
 TEXTS = {
     "English": {
         "found": "I found {count}", "in_places": " dishes from {places} restaurants", "in_place": " dishes from {place}",
-        "prices": ", from ₹{low} to ₹{high}.", "price": ", for ₹{low}.",
+        "end": ".",
         "best": "best rated", "cheapest": "cheapest", "fastest": "fastest", "and": " and ", "option": " {labels} is {facts}.",
-        "facts": "{name}₹{price} from {restaurant}, {km}{eta} minutes", "km": "{km} km, ", "which": " Which one?", "offer": ". Would you like this one?",
+        "facts": "{name}₹{price} from {restaurant}, {km}{eta} minutes", "km": "{km} km, ", "short": "{name}₹{price} from {restaurant}", "which": " Which one?", "offer": ". Would you like this one?",
         "nothing": "Sorry, I found nothing that fits. Would you like to try something else?",
         "same_price": "{count} of them cost ₹{price}:", "stars": " {rating} stars from {restaurant},"},
     "Hinglish": {
         "found": "Mujhe {count} mile", "in_places": " dishes {places} restaurants se", "in_place": " dishes {place} se",
-        "prices": ", ₹{low} se ₹{high} tak.", "price": ", ₹{low} mein.",
+        "end": ".",
         "best": "sabse achhi rating", "cheapest": "sabse sasta", "fastest": "sabse jaldi", "and": " aur ", "option": " {labels}: {facts}.",
-        "facts": "{name}₹{price}, {restaurant} se, {km}{eta} minute", "km": "{km} km, ", "which": " Kaun sa chahiye?", "offer": ". Yeh chahiye?",
+        "facts": "{name}₹{price}, {restaurant} se, {km}{eta} minute", "km": "{km} km, ", "short": "{name}₹{price}, {restaurant} se", "which": " Kaun sa chahiye?", "offer": ". Yeh chahiye?",
         "nothing": "Sorry, kuch sahi nahi mila. Kuch aur dekhein?",
         "same_price": "{count} ka price ₹{price} hai:", "stars": " {rating} star {restaurant} se,"},
     "Hindi in Devanagari script": {
         "found": "मुझे {count} मिले", "in_places": " dishes {places} restaurants से", "in_place": " dishes {place} से",
-        "prices": ", ₹{low} से ₹{high} तक।", "price": ", ₹{low} में।",
+        "end": "।",
         "best": "सबसे अच्छी rating", "cheapest": "सबसे सस्ता", "fastest": "सबसे जल्दी", "and": " और ", "option": " {labels}: {facts}।",
-        "facts": "{name}₹{price}, {restaurant} से, {km}{eta} मिनट", "km": "{km} km, ", "which": " कौन सा चाहिए?", "offer": "। यह चाहिए?",
+        "facts": "{name}₹{price}, {restaurant} से, {km}{eta} मिनट", "km": "{km} km, ", "short": "{name}₹{price}, {restaurant} से", "which": " कौन सा चाहिए?", "offer": "। यह चाहिए?",
         "nothing": "Sorry, कुछ सही नहीं मिला। कुछ और देखें?",
         "same_price": "{count} का price ₹{price} है:", "stars": " {rating} star {restaurant} से,"},
 }
@@ -57,9 +57,12 @@ def by(kind, dishes):
     return min(dishes, key=lambda dish: KINDS[kind]({**dish, "id": dish["dish_id"]}))
 
 
+SPOKEN = ("best", "cheapest")  # a long list is hard to listen to, so the fastest one is only on its card
+
+
 def spoken(dishes):
-    """The dishes that Genie names: the best rated, the cheapest and the fastest one, each only once."""
-    return list({dish["dish_id"]: dish for dish in (by(kind, dishes) for kind in KINDS)}.values())
+    """The dishes that Genie names: the best rated and the cheapest one, or one dish if it is both."""
+    return list({dish["dish_id"]: dish for dish in (by(kind, dishes) for kind in SPOKEN)}.values())
 
 
 def facts(dish, language, with_km, with_name):
@@ -81,17 +84,18 @@ def said(parts):
 
 
 def question(dishes, language, budget=False):
-    """How many fit, at most three of them, and "Which one?", as parts. budget: the user gave one, so we also say the restaurants and km."""
+    """How many fit, the best rated one, the cheapest one, and "Which one?", as parts. budget: the user gave one, so we also say from how many restaurants.
+
+    Everything else is on the cards: a list of 20 seconds is too long to listen to."""
     text = TEXTS[language]
-    prices = sorted({dish["price"] for dish in dishes})
     places = {dish["restaurant"] for dish in dishes}
     names = {frozenset(name_words(dish["name"])) for dish in dishes}
     where = text["in_places" if len(places) > 1 else "in_place"].format(places=len(places), place=min(places)) if budget else ""
-    parts = [(text["found"].format(count=len(dishes)) + where + text["prices" if len(prices) > 1 else "price"].format(low=prices[0], high=prices[-1]), None)]
+    parts = [(text["found"].format(count=len(dishes)) + where + text["end"], None)]
     for dish in spoken(dishes):
-        labels = [text[kind] for kind in KINDS if by(kind, dishes) is dish]
-        labels = text["and"].join([", ".join(labels[:-1]), labels[-1]]) if len(labels) > 1 else labels[0]
-        parts.append((text["option"].format(labels=labels[0].upper() + labels[1:], facts=facts(dish, language, budget, len(names) > 1)), dish["dish_id"]))
+        labels = text["and"].join(text[kind] for kind in SPOKEN if by(kind, dishes) is dish)
+        about = text["short"].format(**{**dish, "name": f"{dish['name']}, " if len(names) > 1 else ""})
+        parts.append((text["option"].format(labels=labels[0].upper() + labels[1:], facts=about), dish["dish_id"]))
     return [*parts, (text["which"], None)]
 
 

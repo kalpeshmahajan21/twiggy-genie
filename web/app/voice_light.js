@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import Genie from "./genie";
 import { glow, mouthOpen, pieceSizes } from "./voice_level";
-import { voiceNote } from "./voice_words";
+import { labelOf, voiceNote } from "./voice_words";
 
-const LABELS = { off: "", listening: "Listening", thinking: "One moment", speaking: "Speaking" };
 const MOODS = { off: "hello", listening: "listen", thinking: "think", speaking: "speak" };
 
 // Voice mode: a big Genie in front of the light, and the user's own last words. Her words only come with "Show text".
@@ -38,7 +37,7 @@ export default function VoiceLight({ on, status, loudness, mine, hers, onTap }) 
       {on && (
         <div className={`host ${showText ? "with-text" : ""}`}>
           <button type="button" className="tap" onClick={onTap} disabled={state !== "speaking"} aria-label="Stop Genie and speak"><Genie mood={MOODS[state]} /></button>
-          <span className="grey" role="status">{[LABELS[state], voiceNote(status)].filter(Boolean).join(". ")}</span>
+          <span className="grey" role="status">{[labelOf(state, status), voiceNote(status)].filter(Boolean).join(". ")}</span>
           <p className="my-words">{mine}</p>
           {showText && <p className="her-words">{hers}</p>}
           <button type="button" className="show-text" aria-pressed={showText} onClick={() => setShowText(!showText)}>{showText ? "Hide text" : "Show text"}</button>

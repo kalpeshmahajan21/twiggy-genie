@@ -4,7 +4,7 @@ The model gets only a few dishes. The screen gets every match that this user may
 Our code chooses the pick, not the model: the best rated one inside the budget, or the cheapest if the user wants that."""
 import re
 
-from app.catalog import add_details, close_dishes, in_a_name, matches_text, name_words, named_dish, nearest_ring, read_city, why_removed
+from app.catalog import add_details, close_dishes, in_a_name, ingredient_rank, matches_text, name_words, named_dish, nearest_ring, read_city, why_removed
 from app.chat_rules import ANY_PRICE
 from app.models import SearchFilters
 
@@ -31,9 +31,10 @@ def card(dish, place):
             "distance_km": place["distance_km"], "km": place["km"]}
 
 
-def make(title, dishes, places, budget, sort):
-    """Returns (what the screen shows, the pick). "fitting" is every dish inside the budget, for choices.py. Dishes over the budget come last, for the button that takes the budget away."""
-    dishes = sorted(dishes, key=lambda dish: (budget is not None and dish["price"] > budget, SORTS[sort](dish)))
+def make(title, dishes, places, budget, sort, wish=None):
+    """Returns (what the screen shows, the pick). "fitting" is every dish inside the budget, for choices.py. Dishes over the budget come last, for the button that takes the budget away.
+    wish: the city does not have this, so dishes with the same ingredient come first."""
+    dishes = sorted(dishes, key=lambda dish: (budget is not None and dish["price"] > budget, ingredient_rank(wish, dish["name"]), SORTS[sort](dish)))
     pick = dishes[0] if dishes and (budget is None or dishes[0]["price"] <= budget) else None
     shown = {"title": title, "budget": budget, "sort": sort, "pick": pick and pick["id"],
              "dishes": [card(dish, places[dish["restaurant_id"]]) for dish in dishes[:SHOWN]],
@@ -69,7 +70,7 @@ def search(user, args, message, close=False):
     dishes = [dish for dish in dishes if dish["restaurant_id"] in near]
     words = (filters.query or filters.cuisine or "dishes").title()
     title = f"Close to {words}" if close else f"{words} in {user['city']}"
-    shown, pick = make(title, dishes, places, budget, sort_of(message))
+    shown, pick = make(title, dishes, places, budget, sort_of(message), wish=filters.query if close else None)
     # Without a location the way starts at the city centre, whatever street is in the profile. So the page says so
     return {**shown, "query": filters.query, "measured_from": None if user["located"] else f"{user['city']} city centre"}, pick
 

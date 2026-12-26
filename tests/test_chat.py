@@ -1015,7 +1015,7 @@ def test_a_clear_dish_is_searched_without_the_model(chat, script):
 
 
 def test_the_early_search_keeps_the_allergy_rule(chat, script, database):
-    user, say = chat(city="Pune", allergies=["dairy"])
+    user, say = chat(city="Pune", allergens=["dairy"])
     script("Here")
     events = say("2 masala dosa")
     assert tool_ends(events)[0] == ("search_restaurants", True)

@@ -34,17 +34,21 @@ def text(result, dish, language):
     """The sentence for this search result, or "" if the dish was found or if we have nothing useful to say.
 
     result["pick"] is the best close dish, which passed every check for this user."""
-    words, pick, over = WORDS[language], result["pick"], result["over_limit"]
-    if not (over or pick and (result["similar"] or result["close_dishes"])):
+    pick = result["pick"]
+    if not (result["over_limit"] or pick and (result["similar"] or result["close_dishes"])):
         return ""
-    removed = result["removed"] or {}
+    return reason(result, dish, language) + (WORDS[language]["instead"].format(name=pick["name"]) if pick else "")
+
+
+def reason(result, dish, language):
+    """Why this dish was not found: the price, the diet or an allergy, or it is not there or closed."""
+    words, over, removed = WORDS[language], result["over_limit"], result["removed"] or {}
     if over:
-        reason = words["over"].format(dish=dish.title(), **over)
-    elif (removed.get("diet") or removed.get("allergen")) and not removed["closed"]:
-        reason = words["unsafe"].format(dish=dish.title())
-    else:
-        reason = words["gone"].format(dish=dish.title())
-    return reason + (words["instead"].format(name=pick["name"]) if pick else "")
+        return words["over"].format(dish=dish.title(), **over)
+    unsafe = max(removed.get("diet", 0), removed.get("allergen", 0))
+    if unsafe and (not removed["closed"] or unsafe == removed["matching"]):  # an open restaurant would not help
+        return words["unsafe"].format(dish=dish.title())
+    return words["gone"].format(dish=dish.title())
 
 
 def about_old_cart(items, was_replaced, language):

@@ -3,16 +3,17 @@
 Our code lists the dishes, each with its lowest price. A dish that the user names then opens the normal "Which one?" of choices.py."""
 import re
 
-from app.catalog import name_words
+from app.catalog import INGREDIENTS, name_words
 from app.choices import KINDS, by, spoken
 from app.quantity import FILLER, NO, ORDER_WORDS, SIGNS, SORRY, is_food, split_words, words
 
 CUISINES = {"Chinese": "chinese", "South Indian": "south indian", "North Indian": "north indian", "Street Food": "street foods?",
             "Desserts": "desserts?", "Seafood": "sea ?food", "Healthy": "healthy"}
 AROUND = set("food foods khana खाना khaana eat eating khane खाने khao something kuch कुछ dish dishes item items show list tell what which is are there do "
-             "have any available today tonight dikhao दिखाओ dikha दिखा दिखाइए kaun कौन sa se si सा से सी hun hoon हूँ हूं like about how to milega मिलेगा with of in".split())
+             "have any available today tonight dikhao दिखाओ dikha दिखा दिखाइए kaun कौन sa se si सा से सी hun hoon हूँ हूं mein like about how to milega मिलेगा with of in".split())
 ASKS = set("option options ऑप्शन ऑप्शंस jaise जैसे jaisa जैसा like or ya या show suggest dikhao दिखाओ what which any some have kuch कुछ ?".split())
 AND = r" (?:,|and|or|&|plus|aur|और|ya|या) "
+EGG = dict.fromkeys(["anda", "ande", "anday"], "egg")  # Hindi in English letters
 NAMED = 4  # so many dishes are spoken. All of them are on the screen
 
 TEXTS = {
@@ -43,6 +44,14 @@ def cuisine_of(message):
         if count:
             return cuisine if known(rest.split()) else None
     return None
+
+
+def ingredient_of(message):
+    """ "egg" for "कुछ अंडे में मिलेगा?" and "something with egg". Else None: "an egg biryani" is a dish, and "egg under 200" is for the model."""
+    said = [EGG.get(word, word) for word in split_words(message)]
+    food = {word.removesuffix("s") for word in said if is_food(word)}
+    asks = AROUND & set(said)
+    return food.pop() if len(food) == 1 and food <= INGREDIENTS and asks and known([word for word in said if not is_food(word)]) else None
 
 
 def dishes_of(message, always=False):

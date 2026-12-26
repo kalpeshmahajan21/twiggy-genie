@@ -10,6 +10,12 @@ export function herWords(lines) {
   return after.filter((line) => ["assistant", "error"].includes(line.role)).map((line) => line.text).join("\n");
 }
 
+const LABELS = { off: "", listening: "Listening", thinking: "One moment", speaking: "Speaking" };
+const NOT_OPEN = { opening: "One moment", asking: "Allow the microphone" };
+
+// "Listening" is only true when the microphone runs.
+export const labelOf = (state, status) => (state === "listening" && NOT_OPEN[status?.mic]) || LABELS[state];
+
 // The only two notes on this screen. The browser's own voice service (backup) cannot always hear the user while Genie speaks.
 export function voiceNote(status) {
   if (status?.state === "listening") return status.text;

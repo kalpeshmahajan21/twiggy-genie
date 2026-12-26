@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { wakeGreeting } from "../app/greeting.js";
-import { afterWakeWords, createWake } from "../app/wake.js";
+import { afterWakeWords, createWake, withHerName } from "../app/wake.js";
 
 test("hey genie is understood, also when it is misheard, and the rest is the order", () => {
   for (const text of ["Hey Genie", "hey jenny", "Hi Jeannie!", "ok genie", "yo Genie.", "hello jini", "हे जिनी", "है जीनी", "um, hey genie"]) assert.equal(afterWakeWords(text), "", text);
@@ -105,4 +105,12 @@ test("a blocked microphone, or a browser without the service, turns it off and s
   }
   assert.equal(broken.made.length, 3);
   assert.equal(broken.problems.length, 1);
+});
+
+test("her name is always written \"Genie\", but only in the greeting", () => {
+  for (const name of ["Jenny", "Jeni", "Jini", "Geni", "genie", "जेनि"]) {
+    assert.equal(withHerName(`Hey ${name}, a dosa`), "Hey Genie, a dosa");
+    assert.equal(withHerName(name), "Genie");
+  }
+  assert.equal(withHerName("a dosa for Jenny"), "a dosa for Jenny");
 });

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createWalk } from "../app/walk.js";
-import { herWords, myWords, voiceNote } from "../app/voice_words.js";
+import { labelOf, herWords, myWords, voiceNote } from "../app/voice_words.js";
 
 const LINES = [{ role: "user", text: "old" }, { role: "assistant", text: "Old answer" }];
 
@@ -60,4 +60,12 @@ test("Genie turns back before a price, and hurries away if the page scrolls one 
   for (let time = 0; time < 10; time += 0.02) other(time, 900);
   for (let time = 10; time < 20; time += 0.02) if (Math.abs(other(time, 900, (x) => Math.abs(x - 330) > 130, true, (x) => Math.abs(x - 330) > 130).x - 330) <= 130) seconds += 0.02;
   assert.ok(seconds < 3, `${seconds} seconds`);
+});
+
+test("\"Listening\" is only shown when the microphone runs", () => {
+  assert.equal(labelOf("listening", { mic: "asking" }), "Allow the microphone");
+  assert.equal(labelOf("listening", { mic: "opening" }), "One moment");
+  assert.equal(labelOf("listening", { mic: "open" }), "Listening");
+  assert.equal(labelOf("speaking", { mic: "opening" }), "Speaking");
+  assert.equal(labelOf("off", null), "");
 });
