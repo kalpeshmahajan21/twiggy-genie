@@ -24,6 +24,12 @@ export function stepStates(steps, now) {
   return steps.map((_, i) => (i < begun - 1 ? "done" : i === begun - 1 ? "now" : ""));
 }
 
+// When the rider leaves the restaurant, or null when he has left. The time is from our server.
+export const riderStart = (steps, now) => (notBefore(steps, now) < new Date(steps[2].at) ? steps[2].at : null);
+
+// Where he is on the way (0 to 1) after so many seconds of a ride. Before 0 seconds he waits.
+export const rideTo = (from, to, seconds, duration) => from + (to - from) * Math.min(1, Math.max(0, seconds / duration));
+
 export const BLOCK = { x: 120, y: 104 }; // the size of one block of houses in the drawing
 
 // A road along the streets: half of the way east or west, then north or south, then the rest. Real direction, simple streets.
@@ -38,6 +44,9 @@ export function streets({ restaurant, home }) {
   const corners = [[0, 0], [corner, 0], [corner, down], [across, down]];
   return corners.filter(([x, y], i) => !i || x !== corners[i - 1][0] || y !== corners[i - 1][1]).map(([x, y]) => ({ x: x * BLOCK.x, y: y * BLOCK.y }));
 }
+
+// A pin stands on the pavement at the end of the road, so the rider never covers it. next is the corner after this end.
+export const beside = (end, next) => ({ x: end.x + (next.x > end.x ? -66 : 66), y: end.y - 20 });
 
 // The point of the road where this share of the way is done
 export function placeOn(road, share) {

@@ -165,7 +165,16 @@ button.deal { text-decoration: underline; text-underline-offset: 3px; }
 .town polyline { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
 .town .road-left { stroke-width: 4; stroke-dasharray: 1 10; }
 .town .road-done { stroke-width: 5; }
-.rider { transition: transform 5s linear; }
+.town .road-drawn { stroke: #fff; stroke-linecap: butt; stroke-width: 14; stroke-dasharray: 1; animation: draw 1.5s .5s linear backwards; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.pin { fill: var(--ink); animation: appear .4s backwards; }
+.pin .sign { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rider { animation: appear .4s 2.1s backwards; }
+@keyframes appear { from { opacity: 0; } }
+.preview-sign { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 16px; border-radius: 99px; background: var(--lemon); font-weight: 600; }
+.starts { margin: -6px 0 14px; font-weight: 600; }
+.ride-button { flex: none; padding: 0 4px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .ride-button { display: none; } }
 .over-map { position: absolute; top: 14px; left: 0; right: 0; margin: 0; }
 .track-card { position: absolute; left: var(--side); right: var(--side); bottom: 98px; padding: 15px 16px; border-radius: 24px; background: #fff; box-shadow: 0 10px 40px #17181a26; }
 .stats { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
@@ -181,7 +190,8 @@ button.deal { text-decoration: underline; text-underline-offset: 3px; }
 .steps .now i { background: var(--lemon); box-shadow: 0 0 0 2.5px var(--ink); }
 .steps .done, .steps .now { color: var(--ink); }
 .steps .now b { font-weight: 600; }
-.track-card .note { margin: 0; }
+.track-card .note { align-items: center; margin: 0; }
+.track-card .note p { margin: 0; }
 
 /* ---------- The message bar and the walking Genie ---------- */
 .bar { position: relative; display: flex; align-items: center; height: 62px; padding: 0 6px 0 22px; border-radius: 31px; background: #fff; box-shadow: 0 0 0 1.5px var(--ink); }

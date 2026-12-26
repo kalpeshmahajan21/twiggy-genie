@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { billAfterAnswer, billAfterCart, isNews, payChoices, platesLine, waits, yesWord } from "../app/bill.js";
 import { awayLine } from "../app/dish_sort.js";
-import { facesLeft } from "../app/tracking.js";
+import { beside, facesLeft, rideTo, riderStart } from "../app/tracking.js";
 
 const BILL = { total: 572, items: [{ dish_id: "A", quantity: 2 }], eta_minutes: 30, wallet: null };
 const EMPTY = { total: 0, items: [] };
@@ -69,4 +69,25 @@ test("the word for yes is in the language of the chat", () => {
   assert.equal(yesWord("Total ₹272. Shall I place the order?"), "yes");
   assert.equal(yesWord("Total ₹272 hai. Order kar doon?"), "haan");
   assert.equal(yesWord("Total ₹272 है। Order कर दूँ?"), "हाँ");
+});
+
+const at = (minutes) => new Date(Date.UTC(2026, 11, 26, 15, minutes)).toISOString();
+const STEPS = [{ at: at(0) }, { at: at(2) }, { at: at(20) }, { at: at(35) }];
+
+test("before the food is ready the page says when the rider starts, with the time of our server", () => {
+  assert.equal(riderStart(STEPS, new Date(at(5))), at(20));
+  assert.equal(riderStart(STEPS, new Date(at(-9))), at(20)); // the clock of the phone is behind
+  assert.equal(riderStart(STEPS, new Date(at(21))), null);
+});
+
+test("the rider waits at the start, then rides to the place, and never past it", () => {
+  assert.equal(rideTo(0, 0.5, -1, 10), 0);
+  assert.equal(rideTo(0, 0.5, 5, 10), 0.25);
+  assert.equal(rideTo(0.2, 0.5, 99, 10), 0.5);
+});
+
+test("a pin stands beside its end of the road, never on it", () => {
+  assert.ok(beside({ x: 0, y: 0 }, { x: 120, y: 0 }).x < 0);
+  assert.ok(beside({ x: 0, y: 0 }, { x: -120, y: 0 }).x > 0);
+  assert.notEqual(beside({ x: 0, y: 0 }, { x: 0, y: 104 }).x, 0);
 });
