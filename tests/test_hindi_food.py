@@ -31,3 +31,7 @@ def test_every_word_of_the_dataset_is_known(database):
 
 def test_every_search_understands_hindi():
     assert SearchFilters(query="मसाला डोसा").query == "masala dosa"
+
+
+def test_the_sign_at_the_end_of_a_hindi_sentence_is_not_part_of_the_word():
+    assert to_english("दो मसाला डोसा।") == "दो masala dosa।"

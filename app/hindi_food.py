@@ -36,4 +36,5 @@ ENGLISH = {plain(word): english for english, words in FOOD.items() for word in w
 
 def to_english(text):
     """Change the food words we know and keep everything else."""
-    return re.sub(r"[\u0900-\u097f]+", lambda word: ENGLISH.get(plain(word[0]), word[0]), text)
+    # Without the signs । and ॥ (0964 and 0965), which end a sentence
+    return re.sub(r"[\u0900-\u0963\u0966-\u097f]+", lambda word: ENGLISH.get(plain(word[0]), word[0]), text)

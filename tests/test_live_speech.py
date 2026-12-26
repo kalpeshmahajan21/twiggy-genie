@@ -198,7 +198,7 @@ def test_when_the_person_leaves_the_connection_to_sarvam_is_closed(client, make_
 
 
 @pytest.mark.parametrize("text, line", [
-    ("दो मसाला डोसा", "2 Masala Dosa"), ("one dosa, no sorry, two dosa", "2 Dosa"), ("2 masala dosa and 1 vada pav", "2 Masala Dosa, 1 Vada Pav"),
+    ("दो मसाला डोसा", "2 Masala Dosa"), ("मेरे लिए 1 मसाला डोसा, 1 नहीं 2 मसाला डोसा।", "2 Masala Dosa"), ("one dosa, no sorry, two dosa", "2 Dosa"), ("2 masala dosa and 1 vada pav", "2 Masala Dosa, 1 Vada Pav"),
     ("masala dosa", ""), ("haan", ""), ("make it 3", ""), ("2 or 3 dosa", ""), ("250 के अंदर मसाला डोसा", ""), ("do you have dosa?", "")])
 def test_understood_shows_a_dish_only_with_a_clear_number(text, line):
     assert live_speech.understood(text) == line

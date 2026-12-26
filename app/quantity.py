@@ -293,6 +293,28 @@ def read_piece(text):
     return items
 
 
+# ---------- A message that needs no AI to be understood ----------
+
+ORDER_WORDS = set("mere meri mujhe liye ke order karo kar do dena i want would like chahiye bhai please ek a an one "
+                  "मेरे मेरी मुझे लिए के ऑर्डर करो कर दो देना चाहिए भाई प्लीज एक".split())
+
+
+def dish_name(item, text):
+    """The dish of an item, in the order of the user's own words: "masala dosa"."""
+    order = [word.removesuffix("s") for word in split_words(text)]
+    return " ".join(sorted(item.food, key=order.index))
+
+
+def clear_dish(text):
+    """The dish, if the message is only one dish and its number, such as "2 masala dosa". Else ""."""
+    items = read(text)
+    if len(items) != 1 or not isinstance(items[0].quantity, int) or not items[0].food:
+        return ""
+    known = ORDER_WORDS | NO | SORRY | SIGNS | FILLER | set(SMALL)
+    extra = [word for word in split_words(text) if not (is_food(word) or word.isdecimal() or word in known)]
+    return "" if extra or QUESTION.fullmatch(" ".join(split_words(text))) else dish_name(items[0], text)
+
+
 # ---------- Remembering it ----------
 
 @dataclass

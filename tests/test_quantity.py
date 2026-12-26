@@ -1,7 +1,7 @@
 """How many the user wants. No model and no database here, only our own rules."""
 import pytest
 
-from app.quantity import ASK, Wish
+from app.quantity import ASK, Wish, clear_dish
 
 BIRYANI, TIKKA, DOSA, IDLI = "Paneer Biryani", "Paneer Tikka", "Masala Dosa", "Idli Sambar (Large)"
 
@@ -219,3 +219,13 @@ def test_two_dishes_are_not_a_correction(message):
 ])
 def test_a_corrected_restaurant_keeps_the_quantity(message):
     assert quantity(DOSA, message) == 2
+
+
+@pytest.mark.parametrize("text, dish", [
+    ("2 masala dosa", "masala dosa"), ("दो मसाला डोसा।", "masala dosa"), ("mere liye do masala dosa order karo", "masala dosa"),
+    ("मेरे लिए एक मसाला डोसा, एक नहीं, दो मसाला डोसा।", "masala dosa"),
+    # Anything else in the message needs the AI
+    ("masala dosa", ""), ("2 masala dosa from Tadka Junction", ""), ("2 masala dosa under 250", ""), ("2 spicy masala dosa", ""),
+    ("2 masala dosa and 1 vada pav", ""), ("is 2 masala dosa enough?", ""), ("make it 2", ""), ("2 or 3 dosa", ""), ("remove 2 dosa", "")])
+def test_a_clear_dish_is_only_a_dish_and_a_number(text, dish):
+    assert clear_dish(text) == dish

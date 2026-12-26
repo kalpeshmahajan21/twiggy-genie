@@ -994,3 +994,35 @@ def test_a_correction_in_one_sentence_gives_the_last_number(chat, script):
     user, say = chat()
     say("मेरे लिए एक मैसूर मसाला डोसा, एक नहीं, दो मैसूर मसाला डोसा")
     assert user.cart()["items"][0]["quantity"] == 2
+
+
+# ---------- A clear message such as "2 masala dosa" ----------
+
+def test_a_clear_dish_is_searched_before_the_model_is_asked(chat, script):
+    user, say = chat(city="Pune")
+    seen = script("Which one would you like?")
+    events = say("2 masala dosa")
+    assert [e["type"] for e in events[:3]] == ["tool_start", "tool_end", "dishes"]
+    assert last_result(seen[0]["contents"], "search_restaurants")  # the model already knows the result
+    script("Sure")
+    assert tool_ends(say("thanks")) == []
+
+
+def test_the_early_search_keeps_the_allergy_rule(chat, script, database):
+    user, say = chat(city="Pune", allergies=["dairy"])
+    script("Here")
+    events = say("2 masala dosa")
+    assert tool_ends(events) == [("search_restaurants", True)]
+    ids = [dish["dish_id"] for event in of_type(events, "dishes") for dish in event["dishes"]]
+    with transaction() as conn:
+        bad = conn.execute("SELECT id FROM dishes WHERE id = ANY(%s) AND 'dairy' = ANY(allergens)", (ids,)).fetchall()
+    assert bad == []
+
+
+def test_an_unclear_message_and_a_full_cart_wait_for_the_model(chat, script, find_dish):
+    user, say = chat(city="Pune")
+    seen = script("Hm", "Hm")
+    assert tool_ends(say("2 masala dosa from Tadka Junction")) == []
+    user.add(find_dish("d.name = 'Masala Dosa (Special)'", city="Pune")["id"])
+    assert user.cart()["items"]
+    assert tool_ends(say("2 masala dosa")) == []  # it can mean: change it to 2

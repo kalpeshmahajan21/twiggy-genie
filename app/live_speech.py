@@ -30,12 +30,11 @@ log = logging.getLogger("cravegenie")
 
 def understood(text):
     """ "दो मसाला डोसा" becomes "2 Masala Dosa". Empty if our code is not sure about a dish or its number."""
-    order = [word.removesuffix("s") for word in quantity.split_words(text)]
     lines = []
     for item in quantity.read(text):
         if not isinstance(item.quantity, int) or not item.food:
             return ""
-        lines.append(f"{item.quantity} " + " ".join(sorted(item.food, key=order.index)).title())
+        lines.append(f"{item.quantity} " + quantity.dish_name(item, text).title())
     return ", ".join(lines)
 
 

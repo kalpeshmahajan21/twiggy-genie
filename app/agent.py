@@ -17,7 +17,7 @@ from app.catalog import name_words
 from app.chat_rules import (ANY_PRICE, WALLET_WORDS, asks_about_charges, bill_text, genie_is_female, is_clear_yes, is_question, money_back_text,
                             only_about_payment, payment_wish, placed_text, remove_bill, remove_charges, remove_health_claims, remove_questions)
 from app.errors import ServiceError
-from app.quantity import ASK, Wish
+from app.quantity import ASK, Wish, clear_dish
 from app.safety import KNOWN_ALLERGENS
 from app.timing import timed
 
@@ -519,6 +519,15 @@ async def answer_payment(turn, message):
     await finish(turn, f"{text}\n{bill}".strip(), ("model", [{"functionCall": call}]), ("tool", [tool_answer(call, ok, result)]))
 
 
+async def search_first(turn, dish):
+    """Do the search that the model would ask for. Returns it as a part of the conversation."""
+    call = {"name": "search_restaurants", "args": {"query": dish}}
+    ok, result = await run_tool(turn, call["name"], call["args"])
+    parts, answers = [{"functionCall": call}], [tool_answer(call, ok, result)]
+    await in_thread(chat_store.save, turn.user["id"], ("model", parts), ("tool", answers))
+    return [{"role": "model", "parts": parts}, {"role": "user", "parts": answers}]
+
+
 async def answer(user, message, token, port, emit, usage, deadline, tapped=None):
     """Talk to the model and run its tool calls until it has a final reply.
 
@@ -572,6 +581,10 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None)
             system += f"\n- {mood_fact}"
             suggested = {**suggested, "dishes": []}  # without a model, nothing is pushed either
         calls_made = searches = 0
+        dish = "" if cart["items"] or side_question else clear_dish(message)
+        if dish:  # "2 masala dosa": search now, so the dishes are on the screen while the model still thinks
+            history += await search_first(turn, dish)
+            calls_made = searches = 1
         cart_changed = False
         bill = ""  # set by a preview. From then on our code, not the model, asks the final question
 
