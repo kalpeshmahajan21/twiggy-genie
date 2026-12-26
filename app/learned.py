@@ -8,7 +8,7 @@ from psycopg.types.json import Jsonb
 
 from app import chat_store
 from app.catalog import SAME_KIND, name_words
-from app.chat_rules import stated_budget
+from app.chat_rules import ANY_PRICE, stated_budget
 from app.db import transaction
 from app.errors import ServiceError
 from app.hindi_food import to_english
@@ -114,7 +114,7 @@ def choice_now(user):
     if not items:
         return None
     talk = chat_store.talk_since_last_order(user["id"])
-    budget = any(stated_budget(text) for role, text in talk if role == "user")
+    budget = any((stated_budget(text) or ANY_PRICE) < ANY_PRICE for role, text in talk if role == "user")
     return how_chosen(talk, [item["name"] for item in items], items[0]["place"], budget)
 
 

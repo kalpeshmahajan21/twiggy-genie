@@ -229,7 +229,7 @@ def test_it_asks_after_the_order_and_saves_only_after_a_yes(demo_chat, script):
     user, say = demo_chat
     past_orders(user, BUTTER_CHICKEN, 10)
     text = order_in_chat(say, script, BUTTER_CHICKEN)
-    assert text.startswith("Your order is placed.") and text.endswith(QUESTION)
+    assert text.startswith("Your order is placed!") and text.endswith(QUESTION)
     assert not facts(user)["dish:R043:Butter Chicken"]["saved"]
     answer = reply(say("yes"))
     assert answer.startswith("Saved") and "Butter Chicken from Grill Co 43" in answer
@@ -368,9 +368,9 @@ def test_a_loved_restaurant_offers_its_top_dish_and_asks_for_another(demo_chat, 
     assert "Tadka Cafe 73" in text and "Dal Makhani" in text and "another" in text and text.endswith("?")
     assert user.cart()["items"] == []  # nothing yet
     text = reply(say("yes"))
-    assert text.startswith("Your bill from Tadka Cafe 73") and text.endswith("(yes/no)")
+    assert "Total ₹" in text and text.endswith("Shall I place the order?")
     assert seen == []  # all without the model
-    assert reply(say("yes")).startswith("Your order is placed.")
+    assert reply(say("yes")).startswith("Your order is placed!")
     assert rows("SELECT chosen FROM orders WHERE user_id = %s ORDER BY placed_at DESC LIMIT 1", id_of(user))[0]["chosen"] == "usual"
 
 
@@ -404,7 +404,7 @@ def test_dessert_is_offered_once_as_a_separate_order(demo_chat, script):
     love_desserts(user)
     text = order_in_chat(say, script, BUTTER_CHICKEN)
     assert "Desi Cafe 55" in text and "Gulab Jamun" in text and "separate order" in text and text.endswith("?")
-    assert reply(say("yes")).startswith("Your bill from Desi Cafe 55")
+    assert reply(say("yes")).startswith("Total ₹") and user.cart()["restaurant"]["name"] == "Desi Cafe 55"
     assert len(rows("SELECT id FROM orders WHERE user_id = %s AND placed_at > now() - interval '1 hour'", id_of(user))) == 1  # the yes made a bill
     say("yes")
     assert "Desi Cafe 55" not in order_in_chat(say, script, BUTTER_CHICKEN)

@@ -90,8 +90,9 @@ ASKED_TO_DO = set("you we they i can could would will please to what how".split(
 
 def do_is_two(before, word, after):
     """ "do dosa" is two dosas, but "dosa do" means give me a dosa, and "kar do" and "do you" are not a number either."""
-    if not before and not after:
-        return True
+    said_before = [other for other in before if other not in SIGNS]
+    if not after and (not before or (said_before and said_before[-1] in NO | SORRY)):
+        return True  # "do", or a correction: "nahi, do"
     if not after or after[0] in FILLER or (before and before[-1] in VERBS):
         return False
     if before and is_food(before[-1]):
@@ -107,7 +108,7 @@ def one_is_a_number(before, after):
     """ "one dosa" and "make it one", but not "the cheaper one"."""
     if before and before[-1] in {"the", "this", "that", "which", "any"}:
         return False
-    return (not before and (not after or after[0] not in FILLER)) or (bool(before) and before[-1] in BEFORE_NUMBER) \
+    return (not before and (not after or after[0] not in FILLER)) or (bool(before) and before[-1] in BEFORE_NUMBER | {"not"}) \
         or any(is_food(word) or word in PLATES | {"more"} for word in after[:3])
 
 
@@ -177,12 +178,79 @@ def join_parts(segment):
     return parts
 
 
+# ---------- Corrections: "one dosa, no sorry, two dosa" ----------
+
+NO = set("no nahi nahin नहीं नही".split())
+SIGNS = set(", . ; ! । -".split())
+SORRY = set("sorry actually wait matlab सॉरी मतलब".split())
+ALSO = words(r"add|also|too|bhi|भी|and|aur|और|plus|&")
+
+
+def is_number(word):
+    return word.isdecimal() or word == "~1"
+
+
+def pieces_of(tokens):
+    """Split a message where the person corrects themselves. One piece if there is no correction."""
+    pieces = [[]]
+    for i, word in enumerate(tokens):
+        before, after = tokens[i - 1] if i else ",", tokens[i + 1] if i + 1 < len(tokens) else ""
+        corrects = word in SORRY or (word == "mean" and before == "i") or (word == "make" and after == "it")
+        if word in NO:
+            told = before in SIGNS | NO | SORRY or is_number(before) or is_food(before)  # else "spicy nahi" or "flat no 12"
+            goes_on = after in SIGNS | SORRY | NO or is_number(after) or (is_food(after) and word != "no")  # else "no onion"
+            corrects = told and goes_on
+            if corrects and is_number(before):
+                pieces[-1].pop()  # "one, not one": the number that is taken back
+        if word == "not" and is_number(after):
+            corrects = True
+        if corrects:
+            pieces.append([])
+        if not corrects or word == "make":
+            took_back = before == "not" and is_number(word)
+            pieces[-1] += [] if took_back else [word]
+    return pieces
+
+
+def corrected(old, new, piece):
+    """The items after a correction. Each new item takes the place of the old one it is about, or of the last one."""
+    if ALSO.search(piece) and not {word for item in old for word in item.food} & {word for item in new for word in item.food}:
+        return old + new  # "one dosa, actually also two idli"
+    left, result = list(old), list(old)
+    for item in new:
+        if not left:
+            result.append(item)
+            continue
+        place = max(reversed(left), key=lambda other: len(other.food & item.food))
+        left = [other for other in left if other is not place]
+        quantity = place.quantity if item.quantity is None else item.quantity
+        fixed = Item(quantity, item.food or place.food, item.more, change=item.change)
+        result = [fixed if other is place else other for other in result]
+    return result
+
+
+def said_twice(items):
+    """ "one dosa, two dosa": the same dish again, so the last number counts."""
+    last = {frozenset(item.food): item for item in items}
+    if any(item.more or not item.food or item.quantity in (None, ASK) for item in items):
+        return items
+    return [item for item in items if last[frozenset(item.food)] is item]
+
+
 def read(text):
-    """The dishes and quantities of one message, as a list of items."""
+    """The dishes and quantities of one message, as a list of items. After a correction only the newest words count."""
     tokens = split_words(text)
     if QUESTION.fullmatch(" ".join(tokens)):
         return []
-    text = with_digits(tokens)
+    items = []
+    for piece in pieces_of(with_digits(tokens).split()):
+        piece = " ".join(piece)
+        items = corrected(items, read_piece(piece), piece)
+    return items
+
+
+def read_piece(text):
+    """The items of a message, or of a part of it, without a correction."""
     for pattern in OTHER_NUMBERS:
         text = " ".join(pattern.sub(" ", text).split())
 
@@ -215,7 +283,7 @@ def read(text):
         if RANGE.search(segment) or (food and A_FEW.search(segment)):
             items.append(Item(ASK, food))
             continue
-        found = [item for part in join_parts(segment) for item in read_part(part, change)]
+        found = said_twice([item for part in join_parts(segment) for item in read_part(part, change)])
         items += found or ([Item(None, food)] if food else [])
     if party:
         items = items or [Item(None, set(), change=True)]

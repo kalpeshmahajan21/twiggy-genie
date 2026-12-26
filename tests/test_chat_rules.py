@@ -1,6 +1,6 @@
 import pytest
 
-from app.chat_rules import bill_text, genie_is_female, is_clear_yes, is_question, remove_bill, remove_questions, reply_language, stated_budget, asks_for_yes
+from app.chat_rules import ANY_PRICE, asks_about_charges, bill_text, genie_is_female, is_clear_yes, is_question, remove_bill, remove_charges, remove_questions, reply_language, stated_budget, asks_for_yes
 
 
 @pytest.mark.parametrize("text", [
@@ -92,14 +92,14 @@ BILL = {"restaurant": {"name": "Chaat Hub 1"}, "eta_minutes": 17, "item_total": 
 
 
 @pytest.mark.parametrize("language, question", [
-    ("English", "Place this order for Rs 686? (yes/no)"),
-    ("Hinglish", "Rs 686 ka yeh order place kar doon? (haan/nahi)"),
-    (HINDI, "Rs 686 का यह ऑर्डर कर दूँ? (हाँ/नहीं)"),
+    ("English", "Total ₹686. Shall I place the order?"),
+    ("Hinglish", "Total ₹686 hai. Order kar doon?"),
+    (HINDI, "Total ₹686 है। Order कर दूँ?"),
 ])
-def test_bill_says_everything_and_ends_with_one_question(language, question):
+def test_bill_says_the_budget_problem_and_ends_with_one_question(language, question):
     text = bill_text(BILL, language)
     assert text.endswith(question) and text.count("?") == 1
-    for fact in ("2 x Mysore Masala Dosa", "Rs 686", "Chaat Hub 1", "17", "Rs 286", "Rs 400"):  # 286 over the budget
+    for fact in ("₹286", "₹400"):  # 286 over the budget
         assert fact in text
     assert asks_for_yes(text, 686) and not asks_for_yes(text, 343) and not asks_for_yes("Want it?", 686)
 
@@ -115,7 +115,7 @@ def test_bill_without_a_budget_problem_does_not_mention_one():
 
 def test_second_bill_says_why_we_ask_again():
     text = bill_text({**BILL, "total": 3430}, "English", second=True)
-    assert "2,000" in text and text.endswith("Place this order for Rs 3430? (yes/no)")
+    assert "2,000" in text and text.endswith("Total ₹3,430. Shall I place the order?")
 
 
 @pytest.mark.parametrize("text, left", [
@@ -183,3 +183,62 @@ def test_english_budget_is_not_mixed_with_the_hindi_word_do():
 ])
 def test_genie_speaks_as_a_woman(text, fixed):
     assert genie_is_female(text) == fixed
+
+
+# ---------- A budget that is taken back ----------
+
+@pytest.mark.parametrize("text", [
+    "I am not tell you to be budget of 250, I'm just saying I want a masala dosa",
+    "मैंने नहीं कहा कि मुझे budget के अंदर चाहिए, मुझे मसाला डोसा चाहिए, whatever the price", "I never said a budget of 250",
+    "no budget", "I don't have any budget", "forget the budget", "ignore my budget of 250", "without a budget", "budget is not a problem",
+    "the budget doesn't matter", "don't worry about the budget", "any price", "at any price", "whatever the price", "whatever the price is",
+    "price doesn't matter", "price does not matter", "the price is not a problem", "no price limit", "it need not be under 250",
+    "budget नहीं", "बजट नहीं है", "मेरा बजट 250 नहीं है", "250 का बजट नहीं चाहिए", "250 के अंदर नहीं चाहिए", "कितने का भी", "कितने का भी चलेगा",
+    "budget की चिंता मत करो", "बजट की चिंता मत करो", "पैसे की टेंशन नहीं", "budget छोड़ो, जो भी price हो", "बजट छोड़ो", "जो भी कीमत हो",
+    "paise ki tension nahi", "paise ki chinta mat karo", "budget nahi hai", "budget ki tension mat lo", "kitne ka bhi", "budget chhodo",
+    "jo bhi price ho", "bina budget ke",
+])
+def test_a_budget_can_be_taken_back(text):
+    assert stated_budget(text) == ANY_PRICE
+
+
+@pytest.mark.parametrize("text, budget", [
+    ("not more than 250", 250), ("no more than 250", 250), ("250 se zyada nahi", 250), ("250 से ज़्यादा नहीं", 250), ("budget 250 se zyada nahi", 250),
+    ("don't go over my budget of 250", 250), ("not 250, my budget is 300", 300), ("budget 250 नहीं, 300 के अंदर", 300), ("under 250. No, under 300", 300),
+    ("not spicy, budget 300", 300), ("nothing spicy under 300", 300), ("I don't want spicy food, budget 300", 300), ("no onion, 300 ke andar", 300),
+    ("why not something under 250", 250), ("any dosa under 250", 250), ("budget 300 hai, spicy nahi", 300),
+    ("this is not in my budget", None), ("यह मेरे budget में नहीं है", None), ("yeh budget mein nahi hai", None), ("it does not fit my budget", None),
+    ("what is the price", None), ("मुझे यह नहीं चाहिए", None), ("no", None), ("nahi", None), ("not that one", None),
+])
+def test_these_words_do_not_take_a_budget_back(text, budget):
+    assert stated_budget(text) == budget
+
+
+# ---------- Money in the chat ----------
+
+@pytest.mark.parametrize("language, question", [
+    ("English", "Total ₹3,430. Shall I place the order?"), ("Hinglish", "Total ₹3,430 hai. Order kar doon?"), (HINDI, "Total ₹3,430 है। Order कर दूँ?"),
+])
+def test_the_bill_in_the_chat_is_one_total_and_one_question(language, question):
+    bill = {**BILL, "total": 3430, "budget": None}
+    assert bill_text(bill, language) == question
+    assert asks_for_yes(question, 3430) and not asks_for_yes(question, 343) and not asks_for_yes(question, 430)
+    assert asks_for_yes(f"It is mild.\n\n{question}", 3430)
+
+
+@pytest.mark.parametrize("text, left", [
+    ("Masala Dosa, ₹286. Delivery is free. Want it?", "Masala Dosa, ₹286. Want it?"), ("The tax is Rs 0. It is mild.", " It is mild."),
+    ("Delivery fee: Rs 0, GST: Rs 0.", ""), ("डोसा ₹286 का है। डिलीवरी चार्ज 0 है।", "डोसा ₹286 का है।"), ("Koi delivery charge nahi hai. Order karoon?", " Order karoon?"),
+    ("You can pay cash on delivery.", "You can pay cash on delivery."), ("It is out for delivery.", "It is out for delivery."),
+    ("Delivery takes 20 minutes.", "Delivery takes 20 minutes."),
+])
+def test_charges_are_left_out(text, left):
+    assert remove_charges(text).strip() == left.strip()
+
+
+@pytest.mark.parametrize("text, asks", [
+    ("how much is the delivery fee?", True), ("is delivery free", True), ("GST kitna hai", True), ("टैक्स कितना है", True), ("डिलीवरी चार्ज?", True),
+    ("cash on delivery", False), ("when is the delivery?", False), ("two dosas", False),
+])
+def test_asks_about_charges(text, asks):
+    assert asks_about_charges(text) == asks

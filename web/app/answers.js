@@ -42,3 +42,11 @@ export function dishesUnder(lines, index) {
 
 // With a bill the card shows every number, so only the last sentence, the question, is written big.
 export const shortAnswer = ({ text, bill }) => (bill ? text.trim().split("\n").at(-1) : text.trim());
+
+// The big words of the voice screen. While Genie thinks they are only what she heard now, never an older sentence.
+export function voiceWords(status, turn) {
+  if (!status) return "Voice does not work in this browser. Please type your message.";
+  if (status.problem) return status.problem;
+  if (status.state === "thinking") return status.text && `“${status.text}”`;
+  return shortAnswer(turn) || (status.state === "listening" ? "What are you craving?" : "");
+}

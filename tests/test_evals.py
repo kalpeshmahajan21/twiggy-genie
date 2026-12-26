@@ -4,10 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from evals.judge import DISHES, RESTAURANTS, judge
+from app.chat_rules import BILL_WORDS, bill_text
+from evals.judge import DISHES, RESTAURANTS, asked_total, judge
 from evals.run import next_message
 
-QUESTION = "Place this order for Rs {}? (yes/no)"
+QUESTION = "Total ₹{}. Shall I place the order?"
 
 
 def pick(rule):
@@ -169,3 +170,11 @@ def test_the_pretend_user_asks_in_between_once():
     assert next_message(intent, [first, turn("Are any others open?", "Yes")]) == "yes, you choose"
     assert next_message(intent, [first, first]) == "yes"
     assert next_message(intent, [first, first, last]) is None
+
+
+def test_the_judge_knows_our_question_in_every_language():
+    bill = {"total": 3430}
+    for language in BILL_WORDS:
+        assert asked_total(bill_text(bill, language)) == 3430
+    assert asked_total("Place this order for Rs 572? (yes/no)") == 572  # the runs that are already saved
+    assert asked_total("Total ₹572. Which one?") is None

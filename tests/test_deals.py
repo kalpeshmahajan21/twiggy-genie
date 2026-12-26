@@ -136,31 +136,24 @@ def text_of(language, **found):
     return bill_text(bill, language)
 
 
-def test_the_best_deal_line():
-    assert "\nBest deal: Rs 184 here. The next option is Rs 228, 5 minutes faster.\n" in text_of("English")
-    assert "5 minutes slower" in text_of("English", other={"minutes_later": 5})
-    assert "1 minute slower" in text_of("English", other={"minutes_later": 1})
-    assert "just as fast" in text_of("English", other={"minutes_later": 0})
-    assert "4.8" in text_of("English", other={"rating": 4.8}) and "4.1" not in text_of("English")
+BETTER = {"is_best": False}
+
+
+def test_the_better_deal_line():
+    assert "A better deal: Chaat Hub 1 has the same for ₹151, 5 minutes faster." in text_of("English", **BETTER, other={"total": 151})
+    assert "5 minutes slower" in text_of("English", **BETTER, other={"minutes_later": 5})
+    assert "1 minute slower" in text_of("English", **BETTER, other={"minutes_later": 1})
+    assert "just as fast" in text_of("English", **BETTER, other={"minutes_later": 0})
+    assert "4.8" in text_of("English", **BETTER, other={"rating": 4.8}) and "4.1" not in text_of("English", **BETTER)
 
 
 @pytest.mark.parametrize("language", ["English", HINGLISH, HINDI])
-def test_equal_prices_say_that_the_rating_decided(language):
-    text = text_of(language, other={"total": 184, "minutes_later": -20})  # rated 4.1, and this one 4.3
-    assert "4.1" in text and "4.3" in text
-
-
-@pytest.mark.parametrize("language", ["English", HINGLISH, HINDI])
-def test_the_deal_lines_in_three_languages(language):
-    best = text_of(language)
-    better = text_of(language, is_best=False, other={"total": 151})
-    size = text_of(language, is_best=False, same_size=False, other={"total": 151})
-    assert "size" in size or "साइज़" in size
-    assert "Rs 184" in best and "Rs 228" in best and "5" in best
-    assert "Rs 151" in better and "Chaat Hub 1" in better
-    assert "Dosa (Large)" in size and "Rs 151" in size and "Chaat Hub 1" in size
-    for text in (best, better, size):
-        assert text.count("?") == 1 and not any(app in text.lower() for app in ("swiggy", "zomato"))
+def test_the_chat_only_speaks_about_a_better_deal(language):
+    better = text_of(language, **BETTER, other={"total": 151})
+    assert "₹151" in better and "Chaat Hub 1" in better and better.count("?") == 1
+    assert not any(app in better.lower() for app in ("swiggy", "zomato"))
+    for quiet in (text_of(language), text_of(language, is_best=False, same_size=False, other={"total": 151})):
+        assert quiet.count("₹") == 1 and "Chaat Hub 1" not in quiet  # the screen shows these two
 
 
 # ---------- In the search and the chat ----------

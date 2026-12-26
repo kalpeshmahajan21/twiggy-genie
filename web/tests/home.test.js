@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { dishesUnder, lastTurn, mentionedDishes, shortAnswer } from "../app/answers.js";
+import { dishesUnder, lastTurn, mentionedDishes, shortAnswer, voiceWords } from "../app/answers.js";
 import { greeting, titleOf } from "../app/greeting.js";
 import { dealLine, rupees } from "../app/money.js";
 import { photoOf } from "../app/photos.js";
@@ -84,4 +84,18 @@ test("the light follows the loudness and stays between 0 and 1", () => {
   assert.equal(loudnessOf([0.5, -0.5]), 0.5);
   assert.ok(glow(0) > 0 && glow(0.05) > glow(0.01) && glow(1) === 1);
   for (const level of [0, 0.5, 1]) assert.ok(pieceSizes(level, 1.3).length === 8 && pieceSizes(level, 1.3).every((size) => size >= 0.5 && size <= 1));
+});
+
+test("voiceWords: while a recording is read, the screen never shows an older sentence", () => {
+  const before = { heard: "one dosa", text: "Which one?" };
+  assert.equal(voiceWords({ state: "thinking", text: "", problem: "" }, before), ""); // the new words are not known yet
+  assert.equal(voiceWords({ state: "thinking", text: "two dosas", problem: "" }, before), "“two dosas”");
+  assert.equal(voiceWords({ state: "speaking", text: "You can talk over me.", problem: "" }, before), "Which one?");
+  assert.equal(voiceWords({ state: "listening", text: "", problem: "" }, { heard: "", text: "" }), "What are you craving?");
+  assert.equal(voiceWords({ state: "off", text: "", problem: "No microphone" }, before), "No microphone");
+});
+
+test("the photos keep their full strength while Genie thinks", () => {
+  const css = readFileSync(new URL("../app/style.css", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /^button:disabled \{[^}]*opacity/m);
 });

@@ -13,8 +13,8 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from app import catalog, chat_store, learned, llm, location, mood, no_ai, suggestions, wallet
-from app.chat_rules import (WALLET_WORDS, bill_text, deal_line, genie_is_female, is_clear_yes, is_question, money_back_text, only_about_payment, payment_wish,
-                            placed_text, remove_bill, remove_health_claims, remove_questions)
+from app.chat_rules import (ANY_PRICE, WALLET_WORDS, asks_about_charges, bill_text, deal_line, genie_is_female, is_clear_yes, is_question, money_back_text,
+                            only_about_payment, payment_wish, placed_text, remove_bill, remove_charges, remove_health_claims, remove_questions)
 from app.errors import ServiceError
 from app.quantity import ASK, Wish
 from app.safety import KNOWN_ALLERGENS
@@ -45,7 +45,9 @@ PROMPT = """You are CraveGenie, the AI ordering assistant for Twiggy, a food del
 STYLE
 - Always write in the reply language given at the end. Hinglish means Hindi in English letters. Be warm and short.
 - You are a woman. In Hindi and Hinglish use female forms for yourself: "सकती हूँ", "रही हूँ", "karti hoon".
-- Use only facts from tool results. Never invent dishes, prices or times. Prices are in rupees (Rs).
+- Use only facts from tool results. Never invent dishes, prices or times. Prices are in rupees: "Masala Dosa, ₹286".
+- Say one price for a dish. Never speak about delivery fees, tax or GST, unless the user asks. The bill on the screen shows them.
+- If the user corrects themselves, only the newest dish, number or restaurant counts: "one dosa, no sorry, two" is two.
 - Never show ids such as D0001 or confirmation ids.
 
 DECIDE: ASK OR ACT
@@ -98,8 +100,8 @@ def system_prompt(user, cart_is_empty, budget, language, suggested):
         f"Diet: {user['diet']}",
         f"Allergies: {', '.join(user['allergens']) or 'none'}",
         f"City: {user['city']}",
-        f"Budget in the profile: {user['budget'] or 'none'}",
-        f"Total budget the user gave in this chat: {budget or 'none'}",
+        f"Budget in the profile: {user['budget'] or 'none'}" if budget != ANY_PRICE else "The user has NO budget now. Any price is fine",
+        f"Total budget the user gave in this chat: {budget if budget and budget != ANY_PRICE else 'none'}",
         "The cart is empty" if cart_is_empty else "The cart is not empty",
         f"Reply language: {language}. Use it even if your earlier replies used another language or script",
         suggestions.usual_fact(suggested["usual"]),
@@ -217,7 +219,8 @@ async def call_tool(turn, name, args):
     if turn.payment and name == "preview_order":
         args = {**args, "payment": turn.payment}
     if turn.budget and name == "search_restaurants":
-        args = {**args, "max_price": lower_price(args.get("max_price"), turn.budget)}
+        # The model can still remember an old budget that the user took back.
+        args = {**args, "max_price": ANY_PRICE if turn.budget == ANY_PRICE else lower_price(args.get("max_price"), turn.budget)}
     result = await turn.mcp.call_tool(name, args)
     if result.is_error:
         return False, result.content[0].text.removeprefix(f"Error executing tool {name}: ")
@@ -278,10 +281,10 @@ def after_adding(turn, args, name, cart):
 
 
 def say_once(turn, bill):
-    """Drop the line about an offer elsewhere if the user already heard it. "Best deal here" stays on every bill."""
-    if not bill["deal"] or bill["deal"]["is_best"]:
+    """Drop the line about a better offer elsewhere if the user already heard it."""
+    if not bill["deal"] or bill["deal"]["is_best"] or not bill["deal"]["same_size"]:
         return bill
-    line = deal_line(bill["deal"], turn.language).split("Rs")[0]  # without the price, which changes with the quantity
+    line = deal_line(bill["deal"], turn.language).split("₹")[0]  # without the price, which changes with the quantity
     return {**bill, "deal": None} if chat_store.already_said(turn.user["id"], line) else bill
 
 
@@ -342,9 +345,16 @@ def complete_sentences(text):
     return text[:end], text[end:]
 
 
-def send_text(emit, text):
+def clean(text, message):
+    """The model's words without what it must not say. message is what the user asked."""
+    text = remove_health_claims(text)
+    return genie_is_female(text if asks_about_charges(message) else remove_charges(text))
+
+
+def send_text(emit, text, message):
+    text = clean(text, message)
     if text:
-        emit({"type": "text", "text": genie_is_female(remove_health_claims(text))})
+        emit({"type": "text", "text": text})
 
 
 async def finish(turn, text, *earlier):
@@ -383,7 +393,7 @@ async def place_agreed(turn, bill_id):
     if result["status"] == "needs_second_confirmation":
         text = bill_text(result["cart"], turn.language, second=True)
     else:
-        text = placed_text(result["order"], turn.language, result["wallet_left"])
+        text = placed_text(result["order"], turn.language)
         question = await in_thread(learned.question, turn.user, result["order"]["id"], turn.language) if learned.is_on(turn.user) else None
         if question is None:
             await finish(turn, text, *saved)
@@ -511,6 +521,8 @@ async def answer(user, message, token, port, emit, usage, deadline):
                                suggested=suggested)
         mood_fact = await in_thread(mood.fact, user, message)
         location_fact = await in_thread(location.fact, user, message)
+        if asks_about_charges(message):
+            system += f"\n- Delivery on the bill: ₹{cart['delivery_fee']}. Tax: ₹{cart['tax']}. Our data has no GST, so never invent one"
         if location_fact:
             system += f"\n- {location_fact}"
         if mood_fact:
@@ -530,13 +542,13 @@ async def answer(user, message, token, port, emit, usage, deadline):
                             waiting += value
                             if "?" not in waiting:  # a question waits until we know that no tool call follows it
                                 ready, waiting = complete_sentences(waiting)
-                                send_text(emit, ready)
+                                send_text(emit, ready, message)
                         elif kind == "usage":
                             usage.append(value)
                         elif kind == "parts":
                             parts = value
                             acts = any("functionCall" in part for part in parts)
-                            send_text(emit, remove_questions(waiting) if acts else waiting)
+                            send_text(emit, remove_questions(waiting) if acts else waiting, message)
             except (llm.LLMError, TimeoutError) as error:
                 too_slow = isinstance(error, TimeoutError)
                 log.warning("LLM failed: %s", "no answer in time" if too_slow else error)
@@ -548,7 +560,7 @@ async def answer(user, message, token, port, emit, usage, deadline):
                 await finish(turn, mood.WORDS[language]["care"])
                 return
             if not calls or not may_call_tools:
-                text = genie_is_female(remove_health_claims(chat_store.message_text(parts))).strip()
+                text = clean(chat_store.message_text(parts), message).strip()
                 if side_question and not bill and not cart_changed:
                     # The model only answered. Show the bill again, so the user can still say yes to it.
                     ok, result = await run_tool(turn, "preview_order", {})

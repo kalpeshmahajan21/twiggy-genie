@@ -251,7 +251,7 @@ def test_stated_budget_is_for_the_total(chat, script):
     assert options and all(o["price"] <= 400 for o in options)
     preview = of_type(events, "preview")[0]["preview"]
     assert preview["total"] == 686 and "400" in preview["budget_warning"]
-    assert "Rs 286 over your budget of Rs 400" in reply(events)
+    assert "₹286 over your budget of ₹400" in reply(events)
 
 
 @pytest.mark.parametrize("max_price, highest", [("300", 300), ("900", 400), ("cheap", 400), (None, 400)])
@@ -329,8 +329,8 @@ def test_yes_to_two_dosas_over_budget_is_exactly_clear(chat, script):
            "Crisp and spicy. Do you want a cheaper one? Or shall I order?", place_newest, "Ordered!")
     user, say = chat()
     text = reply(say("two mysore dosas under 400"))
-    assert text.count("?") == 1 and text.endswith("Place this order for Rs 686? (yes/no)")
-    assert "2 x Mysore Masala Dosa" in text and "Rs 286 over your budget of Rs 400" in text
+    assert text.count("?") == 1 and text.endswith("Total ₹686. Shall I place the order?")
+    assert "₹286 over your budget of ₹400" in text
     assert user.get("/api/chat").json()["messages"][-1]["text"] == text  # saved exactly as shown
     say("yes")
     order = user.track("latest").json()
@@ -345,7 +345,7 @@ def test_a_side_question_brings_the_bill_back(chat, script):
     assert tool_ends(events) == [("preview_order", True)]
     assert of_type(events, "preview")[0]["preview"]["confirmation_id"] != old
     text = reply(events)
-    assert text.startswith("It is medium spicy.") and text.endswith("Place this order for Rs 343? (yes/no)")
+    assert text.startswith("It is medium spicy.") and text.endswith("Total ₹343. Shall I place the order?")
     assert text.count("?") == 1  # "Want it?" is gone, so a yes can only answer our question
     assert user.get("/api/chat").json()["messages"][-1]["text"] == text
     say("yes")
@@ -357,7 +357,7 @@ def test_the_bill_is_shown_once_if_the_model_shows_it_too(chat, script):
     _, say = chat()
     say("order a dosa")
     events = say("is it spicy?")
-    assert tool_ends(events) == [("preview_order", True)] and reply(events).count("Place this order") == 1
+    assert tool_ends(events) == [("preview_order", True)] and reply(events).count("Shall I place the order?") == 1
 
 
 @pytest.mark.parametrize("answer", ["no", "nahi", "leave it"])
@@ -418,7 +418,7 @@ def test_the_bill_is_shown_even_if_the_llm_fails_after_it(chat, monkeypatch):
         yield "parts", steps.pop(0)
     monkeypatch.setattr(llm, "stream", fails_later)
     events = chat()[1]("order a dosa, is it good?")
-    assert not of_type(events, "error") and reply(events).endswith("Place this order for Rs 343? (yes/no)")
+    assert not of_type(events, "error") and reply(events).endswith("Total ₹343. Shall I place the order?")
 
 
 def test_second_question_is_also_ours(chat, script):
@@ -426,12 +426,12 @@ def test_second_question_is_also_ours(chat, script):
     _, say = chat()
     say("order 10 dosas")
     text = reply(say("yes"))
-    assert "2,000" in text and text.count("?") == 1 and text.endswith("Place this order for Rs 3430? (yes/no)")
+    assert "2,000" in text and text.count("?") == 1 and text.endswith("Total ₹3,430. Shall I place the order?")
 
 
 def test_question_is_in_the_users_language(chat, script):
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Accha hai.")
-    assert reply(chat()[1]("bhai ek dosa order karo")).endswith("Rs 343 ka yeh order place kar doon? (haan/nahi)")
+    assert reply(chat()[1]("bhai ek dosa order karo")).endswith("Total ₹343 hai. Order kar doon?")
 
 
 def test_done_event_has_the_token_count(chat, monkeypatch):
@@ -460,9 +460,9 @@ def test_an_allergy_we_cannot_check_is_explained(chat, script):
 
 def test_a_bill_copied_by_the_model_is_shown_only_once(chat, script):
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")],
-           "Crispy and rated 4.1.\nYour bill from Chaat Hub 1:\n1 x Mysore Masala Dosa: Rs 343\nPlace this order for Rs 343? (yes/no)")
+           "Crispy and rated 4.1.\nYour bill from Chaat Hub 1:\n1 x Mysore Masala Dosa: Rs 343\nTotal ₹343. Shall I place the order?")
     text = reply(chat()[1]("order a dosa, is it good?"))
-    assert text.startswith("Crispy and rated 4.1.") and text.count("Your bill from") == text.count("(yes/no)") == 1
+    assert text.startswith("Crispy and rated 4.1.") and "Your bill from" not in text and text.count("?") == 1
 
 
 def test_a_bill_in_the_models_own_words_is_removed_too(chat, script):
@@ -502,7 +502,7 @@ def test_a_whole_order_in_spoken_hindi(chat, script):
     user, say = chat()
     events = say("तीन सौ के अंदर डोसा ऑर्डर करो")
     assert of_type(events, "preview")[0]["preview"]["budget"] == 300
-    assert reply(events).endswith("(हाँ/नहीं)")
+    assert reply(events).endswith("Order कर दूँ?")
     assert ("place_order", False) in tool_ends(say("हम्म"))  # not clear, so only a new bill
     assert user.get("/api/orders/latest").status_code == 404
     assert ("place_order", True) in tool_ends(say("यस"))
@@ -531,7 +531,7 @@ def test_my_usual_is_ordered_like_everything_else(chat, script):
     order_twice(user)
     events = say("my usual please")
     assert f"dish_id {DISH}" in seen[0]["system"]
-    assert reply(events).endswith("(yes/no)")  # still a bill and a question, nothing is placed by itself
+    assert reply(events).endswith("Shall I place the order?")  # still a bill and a question, nothing is placed by itself
     assert user.cart()["items"]
     say("yes")
     assert user.cart()["items"] == []
@@ -580,21 +580,21 @@ def test_a_clear_yes_places_the_order_without_the_model(chat, script, no_ai):
     events = say("yes")
     assert asked == []
     assert [e["type"] for e in events] == ["tool_start", "tool_end", "cart", "text", "done"]  # the tool step is still shown
-    assert tool_ends(events) == [("place_order", True)] and "343" in reply(events)
+    assert tool_ends(events) == [("place_order", True)] and reply(events).startswith("Your order is placed!")
     assert count_orders(user) == 1
     assert user.get("/api/chat").json()["messages"][-1]["text"] == reply(events)
 
 
 def test_the_reply_after_a_yes_is_in_the_users_language(chat, script):
     _, say = order_a_dosa(chat, script, "मुझे डोसा चाहिए")
-    assert "ऑर्डर" in reply(say("हाँ मंगवा दो"))
+    assert "Order हो गया" in reply(say("हाँ मंगवा दो"))
 
 
 def test_two_yeses_above_2000_work_without_the_model(chat, script, no_ai):
     user, say = order_a_dosa(chat, script, "order 10 dosas", quantity=10)
     asked = no_ai()
     text = reply(say("yes"))
-    assert "2,000" in text and text.endswith("Place this order for Rs 3430? (yes/no)")
+    assert "2,000" in text and text.endswith("Total ₹3,430. Shall I place the order?")
     assert count_orders(user) == 0
     say("yes")
     assert count_orders(user) == 1 and asked == []
@@ -636,7 +636,7 @@ def test_when_the_order_is_refused_the_model_takes_over(chat, script):
     events = say("yes")
     assert tool_ends(events) == [("place_order", False), ("preview_order", True)]
     assert "error" in last_result(seen[0]["contents"], "place_order")
-    assert count_orders(user) == 0 and reply(events).endswith("Place this order for Rs 686? (yes/no)")
+    assert count_orders(user) == 0 and reply(events).endswith("Total ₹686. Shall I place the order?")
 
 
 # ---------- Without AI ----------
@@ -668,7 +668,7 @@ def test_a_whole_order_without_ai(chat, no_ai):
     dish = line.removeprefix("- ").split(":")[0]  # the user copies what we told them to write
     events = say("2 " + dish)
     assert tool_ends(events)[-2:] == [("add_to_cart", True), ("preview_order", True)]
-    assert reply(events).endswith("(yes/no)")
+    assert reply(events).endswith("Shall I place the order?")
     assert [item["quantity"] for item in user.cart()["items"]] == [2]
     assert "2 x" in reply(say("show my cart"))
     before = len(asked)
@@ -706,7 +706,7 @@ def test_an_ai_failure_after_adding_does_not_add_twice(chat, monkeypatch):
     user, say = chat()
     events = say("a mysore masala dosa")
     assert user.cart()["items"][0]["quantity"] == 1
-    assert reply(events).endswith("Place this order for Rs 343? (yes/no)")
+    assert reply(events).endswith("Total ₹343. Shall I place the order?")
 
 
 # ---------- 100 messages a day ----------
@@ -769,13 +769,13 @@ def test_the_bill_comes_without_another_model_call(chat, script):
     seen = script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Never asked for.")
     events = chat()[1]("order a dosa")
     assert len(seen) == 2
-    assert reply(events).startswith("Your bill from") and reply(events).endswith("(yes/no)")
+    assert reply(events).startswith("Total ₹") and reply(events).endswith("Shall I place the order?")
 
 
 def test_a_question_next_to_an_order_is_answered_before_the_bill(chat, script):
     seen = script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "It is medium spicy.")
     text = reply(chat()[1]("order a dosa, is it spicy?"))
-    assert len(seen) == 3 and text.startswith("It is medium spicy.") and text.endswith("(yes/no)")
+    assert len(seen) == 3 and text.startswith("It is medium spicy.") and text.endswith("Shall I place the order?")
 
 
 @pytest.fixture
@@ -817,7 +817,7 @@ def test_a_slow_message_never_loses_the_cart(chat, slow_model):
     user, say = chat()
     text = reply(say("order a dosa"))
     assert [item["dish_id"] for item in user.cart()["items"]] == [DISH]
-    assert text.endswith("Place this order for Rs 343? (yes/no)")
+    assert text.endswith("Total ₹343. Shall I place the order?")
     say("yes")
     assert count_orders(user) == 1
 
@@ -831,7 +831,7 @@ def test_a_tool_that_is_running_is_never_cut_off(chat, slow_model, monkeypatch):
         return await real(*args)
     monkeypatch.setattr(agent, "call_tool", slow_tool)
     user, say = chat()
-    assert reply(say("order a dosa")).endswith("(yes/no)")
+    assert reply(say("order a dosa")).endswith("Shall I place the order?")
     assert [item["dish_id"] for item in user.cart()["items"]] == [DISH]
 
 
@@ -862,7 +862,7 @@ def test_a_replacement_dish_keeps_the_quantity(chat, script, first, second):
     say(first)
     events = say(second)
     assert [item["quantity"] for item in user.cart()["items"]] == [10]
-    assert reply(events).splitlines()[1].startswith("10 x ")
+    assert of_type(events, "preview")[0]["preview"]["items"][0]["quantity"] == 10
     assert of_type(events, "tool_start")[0]["args"]["quantity"] == 10  # the screen shows what really happens
     assert "10" in last_result(seen[3]["contents"], "add_to_cart")["note"]
 
@@ -946,3 +946,38 @@ def test_without_ai_an_unclear_quantity_is_asked(chat, no_ai):
     assert "How many" in answer and user.cart()["items"] == []
     say(answer.split(": ")[1])  # the user copies our example
     assert [item["quantity"] for item in user.cart()["items"]] == [2]
+
+
+# ---------- A budget that is taken back, and money in the chat ----------
+
+def test_a_budget_that_is_taken_back_is_gone(chat, script):
+    seen = script("Which dish?", [call("search_restaurants", query="mysore masala dosa", max_price=200)], [call("add_to_cart", dish_id=DISH)], [call("preview_order")])
+    user, say = chat(budget=150)  # the profile has a budget too
+    say("200 के अंदर")
+    events = say("budget छोड़ो, जो भी price हो, mysore masala dosa order करो")
+    assert last_result(seen[2]["contents"], "search_restaurants")["options"]  # the model still sent 200
+    assert of_type(events, "preview")[0]["preview"]["budget_warning"] is None
+    assert "NO budget" in seen[1]["system"] and "200" not in seen[1]["system"].split("THIS USER")[1]
+
+
+def test_a_new_budget_after_that_counts_again(chat, script):
+    seen = script("Okay", "Okay", [call("search_restaurants", query="dosa")], "Done")
+    user, say = chat()
+    for message in ("under 300", "any price", "under 280, a dosa"):
+        say(message)
+    assert all(option["price"] <= 280 for option in last_result(seen[3]["contents"], "search_restaurants")["options"])
+
+
+def test_the_model_cannot_speak_about_charges_unless_the_user_asks(chat, script):
+    seen = script("Masala Dosa, ₹286. Delivery is free. It is mild.", "The delivery fee is ₹0.")
+    user, say = chat()
+    assert reply(say("tell me about the masala dosa")) == "Masala Dosa, ₹286. It is mild."
+    assert reply(say("what is the delivery fee?")) == "The delivery fee is ₹0."
+    assert "GST" not in seen[0]["system"].split("THIS USER")[1] and "Our data has no GST" in seen[1]["system"]
+
+
+def test_a_correction_in_one_sentence_gives_the_last_number(chat, script):
+    script([call("add_to_cart", dish_id=DISH, quantity=1)], [call("preview_order")])
+    user, say = chat()
+    say("मेरे लिए एक मैसूर मसाला डोसा, एक नहीं, दो मैसूर मसाला डोसा")
+    assert user.cart()["items"][0]["quantity"] == 2

@@ -412,9 +412,8 @@ test("a very long recording is cut, so it always fits the server's limit", () =>
 });
 
 test("speakable: prices and the bill sound natural", () => {
+  assert.equal(speakable("Total ₹1,572 है। Order कर दूँ?"), "Total 1572 रुपये है। Order कर दूँ?");
   assert.equal(speakable("2 x Masala Dosa: Rs 1,686"), "2 Masala Dosa: 1686 rupees");
-  assert.equal(speakable("Rs 343 का यह ऑर्डर कर दूँ? (हाँ/नहीं)"), "343 रुपये का यह ऑर्डर कर दूँ? हाँ या नहीं");
-  assert.equal(speakable("Place this order for Rs 343? (yes/no)"), "Place this order for 343 rupees? yes or no");
   assert.equal(speakable("**Great** choice 🍛"), "Great choice");
 });
 

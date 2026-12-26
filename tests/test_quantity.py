@@ -175,3 +175,47 @@ def test_a_swap_with_its_own_quantity():
     result.added(BIRYANI)
     result.hear("swap them for 4 masala dosas")
     assert result.quantity_of(DOSA, replaced=10) == 4
+
+
+# ---------- The person corrects themselves ----------
+
+@pytest.mark.parametrize("message", [
+    "मेरे लिए एक मसाला डोसा, एक नहीं, दो मसाला डोसा", "मेरे लिए एक मसाला डोसा एक नहीं दो मसाला डोसा", "एक मसाला डोसा नहीं, दो मसाला डोसा",
+    "order one masala dosa, no sorry, two masala dosa", "one masala dosa. actually make it two", "one masala dosa, no, two", "one masala dosa no two masala dosa",
+    "1 masala dosa, sorry, 2", "one masala dosa, I mean two", "one masala dosa, wait, two masala dosa", "one masala dosa, not one, two", "ek masala dosa, ek nahi, do masala dosa",
+    "ek masala dosa nahi do masala dosa", "teen masala dosa, nahi nahi, do", "एक मसाला डोसा, नहीं नहीं, दो मसाला डोसा", "एक मसाला डोसा, मतलब दो", "a masala dosa, no, two masala dosas",
+    "one masala dosa, two masala dosa", "three masala dosa, no, one masala dosa, sorry, two masala dosa",
+])
+def test_the_last_number_wins_in_a_correction(message):
+    assert quantity(DOSA, message) == 2
+
+
+@pytest.mark.parametrize("message, number", [
+    ("masala dosa, no, idli", None), ("two masala dosa, no, idli", 2), ("one masala dosa, sorry, two idli", 2), ("दो मसाला डोसा नहीं, इडली", 2),
+    ("ek masala dosa nahi, do idli", 2), ("2 masala dosa, actually 3 idli", 3),
+])
+def test_a_corrected_dish(message, number):
+    result = wish(message)
+    assert result.quantity_of(IDLI) == number
+    assert not any("dosa" in item.food for item in result.items)
+
+
+def test_a_correction_changes_only_what_it_is_about():
+    result = wish("2 masala dosa and 3 idli, no sorry, 4 idli")
+    assert result.quantity_of(DOSA) == 2 and result.quantity_of(IDLI) == 4
+
+
+@pytest.mark.parametrize("message", [
+    "one masala dosa and two idli", "एक मसाला डोसा और दो इडली", "one masala dosa, two idli", "one masala dosa, not spicy, and two idli",
+    "one masala dosa, no onion, two idli", "one masala dosa, actually also two idli", "1 masala dosa spicy nahi, 2 idli",
+])
+def test_two_dishes_are_not_a_correction(message):
+    result = wish(message)
+    assert result.quantity_of(DOSA) == 1 and result.quantity_of(IDLI) == 2
+
+
+@pytest.mark.parametrize("message", [
+    "two masala dosa from Tiffin Cafe 71, no, from Tadka Junction 29", "Tiffin Cafe 71 se do masala dosa, nahi, Tadka Junction 29 se", "two masala dosa to flat no 12",
+])
+def test_a_corrected_restaurant_keeps_the_quantity(message):
+    assert quantity(DOSA, message) == 2

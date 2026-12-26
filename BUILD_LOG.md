@@ -273,3 +273,15 @@
 - What broke: on the live site Genie said "Butter Chicken isn't available at Grill Co 43", but it was. The model searched only the
   restaurant, saw its two best dishes and guessed the rest. For a message that is exactly "dish from restaurant", as every tap sends
   it, our code now searches for both names.
+
+**Round 2, step A: what I found when I recorded the site (26 Dec)**
+
+- I found it: Genie kept an old budget of Rs 250, although I took it back twice. The code only looked for the newest number. Now "no
+  budget" and "जो भी price हो" are read too, and they also beat the budget of the profile and what the model still remembers.
+- I found it: "एक, एक नहीं, दो मसाला डोसा" gave one. The message is now split where the person corrects themselves, and the newest
+  part wins. "One dosa and two idli" is still two dishes.
+- I decided: the chat says one total and asks. The bill on the screen shows delivery and tax. If the model speaks about them although
+  nobody asked, our code drops that sentence.
+- I found it: while my recording was read, the screen showed my older sentence. Now it shows nothing until the new words are known.
+- The question before a yes is new, so many old tests of the bill text now check the bill data instead. The eval judge knows the new
+  question too. No expectation changed.

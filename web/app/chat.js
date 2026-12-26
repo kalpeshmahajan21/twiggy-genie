@@ -58,6 +58,7 @@ export default function Chat({ onOpenProfile, onLogOut }) {
   const box = useRef(null); // the text field
   const voiceArea = useRef(null);
   const focusNext = useRef(null);
+  const voiceIsOpen = useRef(false); // for the browser's back button
   const level = useRef(0.2); // loudness for the voice screen
   const voice = useRef(null); // made when the user first presses Speak
   const follower = useRef(null); // pushes order updates into the chat
@@ -115,9 +116,12 @@ export default function Chat({ onOpenProfile, onLogOut }) {
     panel.current.scrollTop = panel.current.scrollHeight;
   }, [lines, busy, chatOpen]);
 
-  // The browser's own back button also closes the chat.
+  // The browser's own back button also closes the chat or the voice screen.
   useEffect(() => {
-    const close = () => setChatOpen(false);
+    const close = () => {
+      if (voiceIsOpen.current) leaveVoice();
+      else setChatOpen(false);
+    };
     window.addEventListener("popstate", close);
     return () => window.removeEventListener("popstate", close);
   }, []);
@@ -209,6 +213,8 @@ export default function Chat({ onOpenProfile, onLogOut }) {
     setVoiceFrom({ x: button.x + button.width / 2 - area.x, y: button.y + button.height / 2 - area.y, line: lines.length });
     focusNext.current = event.currentTarget;
     setVoiceOpen(true);
+    voiceIsOpen.current = true;
+    window.history.pushState(null, "");
     startVoice();
   }
 
@@ -220,20 +226,25 @@ export default function Chat({ onOpenProfile, onLogOut }) {
     voice.current.start();
   }
 
-  function closeVoice() {
+  function leaveVoice() {
     voice.current?.stop();
+    voiceIsOpen.current = false;
     setVoiceOpen(false);
   }
+
+  const closeVoice = () => window.history.back(); // the same way as the browser's back button
 
   // When the voice screen is gone, the keyboard goes on where the user was, or in the text field.
   useEffect(() => {
     if (!voiceOpen) focusNext.current?.focus({ preventScroll: true });
   }, [voiceOpen]);
 
+  // The chat takes over the step in the browser's history that the voice screen made.
   function typeInstead() {
     focusNext.current = box.current;
-    closeVoice();
-    openChat();
+    if (chatOpen || isLaptop()) return closeVoice();
+    leaveVoice();
+    setChatOpen(true);
   }
 
   async function newChat() {

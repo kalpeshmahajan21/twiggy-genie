@@ -7,7 +7,7 @@
 html { -webkit-text-size-adjust: 100%; }
 body { font: 400 16px/1.42 var(--latin), var(--hindi), sans-serif; color: var(--ink); background: #fff; }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; min-height: 44px; cursor: pointer; text-align: inherit; }
-button:disabled { opacity: .55; cursor: default; }
+button:disabled { cursor: default; }
 a { color: inherit; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 b, strong, h1, h2, h3 { font-weight: 600; }

@@ -276,11 +276,10 @@ BILL = {"restaurant": {"name": "Chaat Hub 1"}, "eta_minutes": 17, "item_total": 
         "wallet": {"payment": "wallet", "balance": 2000, "balance_after": 1728, "enough": True, "limit": 2000}}
 
 
-@pytest.mark.parametrize("language, demo_money", [("English", "demo money"), (HINGLISH, "demo money"), (HINDI, "डेमो मनी")])
-def test_the_bill_text_shows_all_charges_and_both_balances(language, demo_money):
+@pytest.mark.parametrize("language", ["English", HINGLISH, HINDI])
+def test_the_chat_says_only_the_total(language):  # the screen shows the charges and both balances
     text = bill_text(BILL, language)
-    assert text.count("Rs 0") == 2 and text.count("Rs 272") >= 3  # delivery and tax, item total and final total
-    assert "Rs 2,000" in text and "Rs 1,728" in text and demo_money in text and text.count("?") == 1
+    assert "₹272" in text and text.count("₹") == text.count("?") == 1
 
 
 @pytest.mark.parametrize("language", ["English", HINGLISH, HINDI])
@@ -293,16 +292,10 @@ def test_low_balance_text_does_not_ask_for_a_yes(language):
     assert text != too_big and "200" in too_big  # filling up would not be enough, so we do not offer it
 
 
-@pytest.mark.parametrize("language, text", [
-    ("English", "Your order is placed. Rs 272 paid from your demo wallet. Rs 1,728 left."),
-    (HINGLISH, "Aapka order ho gaya. Rs 272 aapke demo wallet se pay hue. Rs 1,728 bache hain."),
-    (HINDI, "आपका ऑर्डर हो गया। Rs 272 आपके डेमो वॉलेट से दिए गए। Rs 1,728 बचे हैं।"),
-])
-def test_placed_text(language, text):
-    order = {"total": 272, "eta_minutes": 17, "payment": "wallet"}
-    assert placed_text(order, language, 1728).startswith(text)
-    assert "wallet" not in placed_text({**order, "payment": None}, language, None)
-    assert "272" in placed_text({**order, "payment": "cash"}, language, None)
+@pytest.mark.parametrize("language", ["English", HINGLISH, HINDI])
+def test_placed_text_is_short(language):
+    text = placed_text({"total": 272, "eta_minutes": 17, "payment": "wallet"}, language)
+    assert "17" in text and "272" not in text
 
 
 @pytest.mark.parametrize("text, wish", [
@@ -322,10 +315,11 @@ def test_payment_wish(text, wish):
 def test_chat_pays_after_a_clear_yes(demo_chat, script):
     user, say = demo_chat
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")])
-    text = reply(say("a mysore masala dosa"))
-    assert "Rs 2,000" in text and "Rs 1,657" in text and text.endswith("(yes/no)") and balance(user) == 2000
-    text = reply(say("yes"))
-    assert text.startswith("Your order is placed. Rs 343 paid from your demo wallet. Rs 1,657 left.")
+    events = say("a mysore masala dosa")
+    paid = of_type(events, "preview")[0]["preview"]["wallet"]
+    assert (paid["balance"], paid["balance_after"]) == (2000, 1657) and reply(events) == "Total ₹343. Shall I place the order?"
+    assert balance(user) == 2000
+    assert reply(say("yes")).startswith("Your order is placed!")
     say("yes")
     assert balance(user) == 1657 and count_orders(user) == 1
 
@@ -339,7 +333,7 @@ def test_low_balance_then_cash(demo_chat, script, answer):
     events = say(answer)  # no step in the script: our code answers
     assert tool_ends(events) == [("preview_order", True)] and "343" in reply(events) and reply(events).count("?") == 1
     assert count_orders(user) == 0
-    assert "343" in reply(say("yes"))
+    assert tool_ends(say("yes")) == [("place_order", True)]
     assert count_orders(user) == 1 and balance(user) == 100
 
 
@@ -358,8 +352,10 @@ def test_low_balance_then_add_demo_money(demo_chat, script, answer):
     set_balance(user, 100)
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")])
     say("a mysore masala dosa")
-    text = reply(say(answer))
-    assert balance(user) == 2000 and "Rs 1,657" in text and text.count("?") == 1 and count_orders(user) == 0
+    events = say(answer)
+    text = reply(events)
+    assert of_type(events, "preview")[0]["preview"]["wallet"]["balance_after"] == 1657
+    assert balance(user) == 2000 and "Total ₹343" in text and text.count("?") == 1 and count_orders(user) == 0
     say("yes")
     assert balance(user) == 1657 and count_orders(user) == 1
 
@@ -385,7 +381,7 @@ def test_two_yeses_above_2000_in_the_chat(demo_chat, script):
     script([call("add_to_cart", dish_id=DISH, quantity=6)], [call("preview_order")])
     say("6 mysore masala dosa")
     text = reply(say("yes"))
-    assert "Rs 5,000" in text and "Rs 2,942" in text and text.count("?") == 1 and balance(user) == 5000
+    assert "₹2,000 need a second yes" in text and "Total ₹2,058" in text and text.count("?") == 1 and balance(user) == 5000
     say("yes")
     assert balance(user) == 2942
 

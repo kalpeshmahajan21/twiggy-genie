@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { shortAnswer } from "./answers";
+import { voiceWords } from "./answers";
 import { BillCard, DishCards } from "./cards";
 import Genie, { Slice } from "./genie";
 import { Keyboard, Mic } from "./icons";
@@ -45,9 +45,8 @@ export default function VoiceMode({ open, from, status, level, turn, busy, hasAl
     return () => cancelAnimationFrame(frame);
   }, [open, state]);
 
-  const answer = shortAnswer(turn);
-  const problem = status ? status.problem : "Voice does not work in this browser. Please type your message.";
-  const words = problem || (state === "thinking" ? turn.heard && `“${turn.heard}”` : answer) || (state === "listening" ? "What are you craving?" : "");
+  const problem = !status || status.problem;
+  const words = voiceWords(status, turn);
   const mood = turn.placed && state !== "thinking" ? "done" : MOODS[state];
   const showCard = state !== "thinking" && !problem;
   return (

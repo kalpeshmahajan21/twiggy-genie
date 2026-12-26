@@ -22,7 +22,6 @@ export function speakable(text) {
   return text
     .replace(/(?:Rs\.?|₹)\s*([\d,]*\d)/g, (_, number) => `${number.replaceAll(",", "")} ${rupees}`)
     .replace(/(\d+) x /g, "$1 ")
-    .replace("(yes/no)", "yes or no").replace("(haan/nahi)", "haan ya nahi").replace("(हाँ/नहीं)", "हाँ या नहीं")
     .replace(/[*_#`]|\p{Extended_Pictographic}/gu, "")
     .trim();
 }
