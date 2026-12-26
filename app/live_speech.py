@@ -34,7 +34,7 @@ def understood(text):
     for item in quantity.read(text):
         if not isinstance(item.quantity, int) or not item.food:
             return ""
-        lines.append(f"{item.quantity} " + quantity.dish_name(item, text).title())
+        lines.append(f"{item.quantity} " + quantity.in_order(item.food, text).title())
     return ", ".join(lines)
 
 
