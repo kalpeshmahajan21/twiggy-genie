@@ -105,6 +105,9 @@ h2 { font-size: 19px; letter-spacing: -.01em; }
 .view .note { margin-top: 26px; }
 
 /* ---------- What a search found ---------- */
+.kinds { display: grid; gap: 12px; }
+.dish-kind strong { font-size: 20px; line-height: 1.2; }
+.dish-kind .price { margin-top: 8px; }
 .title { display: flex; align-items: center; gap: 6px; margin: 0 0 12px -12px; }
 .title h1 { margin: 0; }
 .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(var(--side) * -1); padding: 3px var(--side); scrollbar-width: none; }
@@ -166,7 +169,7 @@ button.deal { text-decoration: underline; text-underline-offset: 3px; }
 .on-tracking .view { padding: 0; overflow: hidden; background: #eceef0; }
 .on-tracking .page-text { height: 100%; padding: 6px var(--side); background: #fff; }
 .town { position: absolute; inset: 0 0 270px; width: 100%; height: calc(100% - 270px); overflow: visible; }
-.town text { font: 600 13px var(--latin), sans-serif; text-anchor: middle; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.town text { font: 600 17px var(--latin), sans-serif; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
 .town polyline { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
 .town .road-left { stroke-width: 4; stroke-dasharray: 1 10; }
 .town .road-done { stroke-width: 5; }
@@ -323,7 +326,7 @@ button.deal { text-decoration: underline; text-underline-offset: 3px; }
   .row:not(.all) > :nth-child(5) { display: flex; }
   .row.wide:not(.all) > :nth-child(-n + 4) { display: flex; }
   .walker { bottom: 0; width: 150px; }
-  .found-list { grid-template-columns: 1fr 1fr; }
+  .found-list, .kinds { grid-template-columns: 1fr 1fr; }
   .found { grid-template-columns: 132px 1fr; padding: 14px; }
   .found strong { font-size: 21px; }
   .pay { grid-template-columns: minmax(0, 1fr) minmax(0, 460px); align-items: start; gap: clamp(28px, 3vw, 64px); padding-top: 4px; }
@@ -344,7 +347,7 @@ button.deal { text-decoration: underline; text-underline-offset: 3px; }
   .host .my-words { min-height: 2.6em; font-size: clamp(23px, 1.7vw, 31px); }
 }
 @media (min-width: 1100px) and (max-width: 1400px) {
-  .found-list { grid-template-columns: 1fr; }
+  .found-list, .kinds { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

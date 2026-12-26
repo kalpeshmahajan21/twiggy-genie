@@ -234,7 +234,8 @@ def test_several_dishes_are_searched_alone(pune):
     assert sorted(kind["name"] for kind in of_type(events, "dishes")[-1]["kinds"]) == ["Chilli Paneer", "Veg Hakka Noodles", "Veg Manchurian"]
     for name in ("Chilli Paneer", "Veg Hakka Noodles", "Veg Manchurian"):
         assert name in reply(events)
-    assert "Close to" not in str(events)
+    assert "Close to" not in str(events) and len(of_type(events, "dishes")) == 1
+    assert all(kind["count"] >= kind["places"] >= 1 for kind in of_type(events, "dishes")[-1]["kinds"])
 
 
 def test_a_dish_that_does_not_exist_here_is_named(pune):

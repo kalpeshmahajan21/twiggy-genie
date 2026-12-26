@@ -12,11 +12,12 @@ import { Mic, Send, Stop } from "./icons";
 import { createOrderFollower } from "./order_updates";
 import OrderPage from "./order_page";
 import { pathOf } from "./pages";
-import Results from "./results";
+import Results, { Kinds } from "./results";
 import { shareLocation } from "./share_location";
 import TopBar from "./top_bar";
 import TrackingPage from "./tracking_page";
 import { useWake } from "./use_wake";
+import { withHerName } from "./wake";
 import { canUseVoice, createBrowserVoice } from "./voice_browser";
 import { forgetChat, rememberChat, startVisit } from "./visit";
 import VoiceLight from "./voice_light";
@@ -189,6 +190,7 @@ export default function Chat({ page, onLogOut }) {
         if (now.current.page !== "chat" || now.current.talking || isLaptop()) go("results");
       }
     }
+    if (event.type === "bill_refused") setBill(null); // the user said no. The page shows the cart
     if (event.type === "error") setLines((old) => [...old, { role: "error", text: event.message }]);
   }
 
@@ -234,7 +236,7 @@ export default function Chat({ page, onLogOut }) {
   function prepareVoice() {
     voice.current ||= createBrowserVoice({
       onHeard: (text, understood, interruptedAt) => now.current.send(text, undefined, understood, undefined, interruptedAt),
-      onPartial: setPartial,
+      onPartial: (words) => setPartial(withHerName(words)),
       onSaid: setSaid,
       onLoudness: (loud) => { loudness.current = loud; },
       onChange: (next) => {
@@ -341,7 +343,8 @@ export default function Chat({ page, onLogOut }) {
       <main className={`stage on-${left}`}>
         <div className="view" key={left} ref={slip}>
           {left === "home" && <Home home={home} suggested={suggested} name={profile?.name} problem={homeProblem} busy={busy} onAsk={send} onLocate={locate} locating={locating} />}
-          {left === "results" && <Results key={list.id} list={list} busy={busy} onLocate={locate} locating={locating} hasAllergy={hasAllergy} onAsk={send} onBack={() => go("home")} />}
+          {left === "results" && list.kinds && <Kinds list={list} busy={busy} hasAllergy={hasAllergy} onAsk={(name) => send(name)} onBack={() => go("home")} />}
+          {left === "results" && !list.kinds && <Results key={list.id} list={list} busy={busy} onLocate={locate} locating={locating} hasAllergy={hasAllergy} onAsk={send} onBack={() => go("home")} />}
           {left === "order" && <OrderPage yes={yesWord(lines.findLast((line) => line.role === "assistant")?.text ?? "")} bill={bill} cart={cart} order={orders.at(-1)} city={profile?.city} busy={busy} onSend={send} onTrack={() => go("tracking")} />}
           {left === "tracking" && <TrackingPage orders={orders} />}
           {left === "history" && <History busy={busy} onAgain={(order) => send("Order again", undefined, undefined, order.id)} onContinue={continueChat} onDeleted={afterDelete} />}

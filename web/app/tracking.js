@@ -48,6 +48,13 @@ export function streets({ restaurant, home }) {
 // A pin stands on the pavement at the end of the road, so the rider never covers it. next is the corner after this end.
 export const beside = (end, next) => ({ x: end.x + (next.x > end.x ? -66 : 66), y: end.y - 20 });
 
+// The name of a pin goes away from the road, so neither the road nor the rider is ever on it. A letter is about 10 wide.
+export function nameBeside(end, next, name) {
+  const pin = beside(end, next);
+  const width = 10 * name.length;
+  return pin.x < end.x ? { left: pin.x + 14 - width, right: pin.x + 14, y: pin.y + 17, anchor: "end" } : { left: pin.x - 14, right: pin.x - 14 + width, y: pin.y + 17, anchor: "start" };
+}
+
 // The point of the road where this share of the way is done
 export function placeOn(road, share) {
   const lengths = road.slice(1).map((point, i) => Math.hypot(point.x - road[i].x, point.y - road[i].y));

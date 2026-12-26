@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Rider from "./rider";
-import { beside, BLOCK, facesLeft, kmBetween, minutesLeft, placeOn, riderStart, rideTo, shareOfWay, stepStates, streets } from "./tracking";
+import { beside, BLOCK, facesLeft, kmBetween, minutesLeft, nameBeside, placeOn, riderStart, rideTo, shareOfWay, stepStates, streets } from "./tracking";
 
 const TILT = "skewY(-9) skewX(7)"; // the whole town is drawn a little from the side
 const time = (at) => new Date(at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
@@ -43,12 +43,15 @@ function useRide(real, preview, onPreviewEnd) {
   return share;
 }
 
-function Pin({ at, name, children }) {
+// end: this end of the road. next: the corner after it.
+function Pin({ end, next, name, children }) {
+  const at = tilt(beside(end, next));
+  const { anchor } = nameBeside(end, next, name);
   return (
     <g className="pin" transform={`translate(${at.x} ${at.y})`}>
       <path d="M0,0C-5,-9 -15,-16 -15,-27A15,15 0 0 1 15,-27C15,-16 5,-9 0,0Z" />
       {children}
-      <text y="17">{name}</text>
+      <text x={anchor === "end" ? 14 : -14} y="17" textAnchor={anchor}>{name}</text>
     </g>
   );
 }
@@ -63,9 +66,11 @@ function Town({ order, preview, onPreviewEnd }) {
   const behind = road.filter((_, i) => (i ? (walked += lengthOf(i - 1)) : 0) <= share * all);
   const corners = road.map(tilt);
   const here = tilt(rider);
-  const left = Math.min(...corners.map((c) => c.x)) - 120;
+  const names = [nameBeside(road[0], road[1], order.restaurant), nameBeside(road.at(-1), road.at(-2), "Home")];
+  const sides = [...names.flatMap(({ left, right, y }) => [tilt({ x: left, y }).x, tilt({ x: right, y }).x]), ...corners.map((c) => c.x)];
+  const left = Math.min(...sides) - 40;
   const top = Math.min(...corners.map((c) => c.y)) - 90;
-  const box = [left, top, Math.max(...corners.map((c) => c.x)) + 120 - left, Math.max(...corners.map((c) => c.y)) + 70 - top];
+  const box = [left, top, Math.max(...sides) + 40 - left, Math.max(...corners.map((c) => c.y)) + 70 - top];
   return (
     <svg className="town" viewBox={box.join(" ")} role="img" aria-label="Map with the restaurant, your home and the rider with the food. It is simulated">
       <defs>
@@ -81,8 +86,8 @@ function Town({ order, preview, onPreviewEnd }) {
       <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#streets)" />
       <polyline points={line(corners)} className="road-left" mask="url(#drawn)" />
       {share > 0 && <polyline points={line([...behind.map(tilt), here])} className="road-done" />}
-      <Pin at={tilt(beside(road[0], road[1]))} name={order.restaurant}><path className="sign" d="M-4,-35v5a3,3 0 0 0 6,0v-5M-1,-35v16M6,-19v-16c-3,2 -3,8 0,9" /></Pin>
-      <Pin at={tilt(beside(road.at(-1), road.at(-2)))} name="Home"><path className="sign" d="M-8,-27L0,-34L8,-27M-5,-29v9h10v-9" /></Pin>
+      <Pin end={road[0]} next={road[1]} name={order.restaurant}><path className="sign" d="M-4,-35v5a3,3 0 0 0 6,0v-5M-1,-35v16M6,-19v-16c-3,2 -3,8 0,9" /></Pin>
+      <Pin end={road.at(-1)} next={road.at(-2)} name="Home"><path className="sign" d="M-8,-27L0,-34L8,-27M-5,-29v9h10v-9" /></Pin>
       <g transform={`translate(${here.x} ${here.y})`}><g className="rider"><Rider left={facesLeft(road, share)} /></g></g>
     </svg>
   );

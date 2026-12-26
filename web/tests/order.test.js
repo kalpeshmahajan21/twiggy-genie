@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { billAfterAnswer, billAfterCart, isNews, payChoices, platesLine, waits, yesWord } from "../app/bill.js";
 import { awayLine } from "../app/dish_sort.js";
-import { beside, facesLeft, rideTo, riderStart } from "../app/tracking.js";
+import { beside, facesLeft, nameBeside, placeOn, rideTo, riderStart, streets } from "../app/tracking.js";
 
 const BILL = { total: 572, items: [{ dish_id: "A", quantity: 2 }], eta_minutes: 30, wallet: null };
 const EMPTY = { total: 0, items: [] };
@@ -90,4 +90,20 @@ test("a pin stands beside its end of the road, never on it", () => {
   assert.ok(beside({ x: 0, y: 0 }, { x: 120, y: 0 }).x < 0);
   assert.ok(beside({ x: 0, y: 0 }, { x: -120, y: 0 }).x > 0);
   assert.notEqual(beside({ x: 0, y: 0 }, { x: 0, y: 104 }).x, 0);
+});
+
+test("in every direction neither the rider nor the road is on the name of the restaurant or of home", () => {
+  const name = "Tadka Junction 29";
+  for (const [lat, lng] of [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0.2], [-1, -0.2], [0.2, 1]]) {
+    const road = streets({ restaurant: { lat: 18.5, lng: 73.8 }, home: { lat: 18.5 + lat / 50, lng: 73.8 + lng / 50 } });
+    for (const [end, next] of [[road[0], road[1]], [road.at(-1), road.at(-2)]]) {
+      const { left, right, y } = nameBeside(end, next, name);
+      assert.ok(right - left > 100);
+      for (let share = 0; share <= 1; share += 0.01) { // he is 58 wide and 110 high, and his wheels are on the road
+        const rider = placeOn(road, share);
+        const touches = rider.x + 29 > left && rider.x - 29 < right && rider.y + 5 > y - 14 && rider.y - 110 < y + 5;
+        assert.equal(touches, false, `to ${lat}, ${lng}, share ${share}`);
+      }
+    }
+  }
 });

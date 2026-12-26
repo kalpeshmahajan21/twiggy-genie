@@ -32,9 +32,10 @@ export default function Walker({ mood, disabled, onTalk }) {
   mayWalk.current = mood === "hello";
 
   useEffect(() => {
-    const { style, parentElement, offsetWidth } = button.current;
-    const isFree = (x) => isFreeOf(isAnything, button.current, x);
-    const isClear = (x) => isFreeOf(isPrice, button.current, x);
+    const genie = button.current; // React empties button.current before the timer below ends
+    const { style, parentElement, offsetWidth } = genie;
+    const isFree = (x) => isFreeOf(isAnything, genie, x);
+    const isClear = (x) => isFreeOf(isPrice, genie, x);
     const place = (x) => style.setProperty("--x", `${x.toFixed(1)}px`);
     const widest = () => parentElement.clientWidth - offsetWidth;
 

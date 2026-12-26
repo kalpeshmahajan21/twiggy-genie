@@ -17,5 +17,10 @@ export const awayLine = ({ eta_minutes, km }) => `${eta_minutes} min${km == null
 
 const count = (number, one, many) => `${number} ${number === 1 ? one : many}`;
 
+// "22 choices, 5 restaurants" of one dish, and "4 dishes, 85 choices from 5 restaurants" of the whole list
+export const choicesLine = (kind) => `${count(kind.count, "choice", "choices")}, ${count(kind.places, "restaurant", "restaurants")}`;
+export const kindsLine = ({ kinds, places }) =>
+  `${count(kinds.length, "dish", "dishes")}, ${count(kinds.reduce((sum, kind) => sum + kind.count, 0), "choice", "choices")} from ${count(places, "restaurant", "restaurants")}`;
+
 export const countLine = (dishes) =>
   `${count(dishes.length, "dish", "dishes")} from ${count(new Set(dishes.map((dish) => dish.restaurant)).size, "restaurant", "restaurants")}`;

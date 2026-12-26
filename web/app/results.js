@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { arrange, awayLine, countLine, tagOf } from "./dish_sort";
+import { arrange, awayLine, choicesLine, countLine, kindsLine, tagOf } from "./dish_sort";
 import { Back } from "./icons";
 import { rupees } from "./money";
 import Photo from "./photo";
@@ -19,6 +19,25 @@ function Result({ dish, tag, first, busy, onAsk }) {
         <span className="ends"><b className="price">{rupees(dish.price)}</b><b>{dish.rating} ★</b></span>
       </span>
     </button>
+  );
+}
+
+// Several different dishes, such as "Chinese food". A tap says the name, and then Genie asks which one of that dish.
+export function Kinds({ list, busy, hasAllergy, onAsk, onBack }) {
+  return (
+    <>
+      <div className="title"><button className="round plain" onClick={onBack} aria-label="Back to the home page"><Back /></button><h1>{list.title}</h1></div>
+      <p className="grey count" role="status">{kindsLine(list)}</p>
+      <div className="kinds">
+        {list.kinds.map((kind) => (
+          <button key={kind.name} className="found dish-kind" disabled={busy} onClick={() => onAsk(kind.name)}>
+            <Photo dish={kind.name} />
+            <span><strong>{kind.name}</strong><span className="grey">{choicesLine(kind)}</span><b className="price">from {rupees(kind.price)}</b></span>
+          </button>
+        ))}
+      </div>
+      {hasAllergy && <p className="note grey">{PHOTO_NOTE}</p>}
+    </>
   );
 }
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { withHerName } from "../app/wake.js";
 import { createEndOfSpeech, createInterruption, createSpeaker, createVoice, firstSentence, isEcho, speakable, toWav } from "../app/voice.js";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -578,7 +579,7 @@ test("if the loudspeaker is heard as a person, her own words are not sent", asyn
   await t.record("sound");
   await t.hears("masala dosa");
   assert.deepEqual(t.sent, []);
-  assert.equal(t.last().state, "listening");
+  assert.equal(t.last().state, "speaking"); // she goes on
 });
 
 test("with a loud echo a person has to be louder than the echo, and with no echo a normal voice is enough", () => {
@@ -618,4 +619,91 @@ test("nothing heard for 5 seconds: the screen says so, until somebody speaks", a
   quick.begins();
   await quick.fiveSeconds();
   assert.equal(quick.last().text, "");
+});
+
+// ---------- A stop that brings no words ----------
+
+const ANSWER = "I found 6 dishes for you. Best rated is 272 rupees from Tiffin Cafe 71. Which one?";
+
+// She is in the middle of the second sentence when something stops her.
+async function stopped(options, text = ANSWER, share = 0.5) {
+  const t = setup(options);
+  await t.voice.start();
+  await t.record("sound");
+  await t.hears("masala dosa");
+  t.voice.speak(text);
+  t.soundStarts();
+  t.says(share);
+  t.talksOver();
+  return t;
+}
+
+test("after a stop without words she goes on from the start of that sentence", async () => {
+  const t = await stopped();
+  await t.record(null);
+  assert.equal(t.log.at(-1), "say Best rated is 272 rupees from Tiffin Cafe 71. Which one?");
+  assert.equal(t.last().state, "speaking");
+  assert.equal(t.sent.length, 1);
+});
+
+test("unclear sound after a stop never makes her say \"please say that again\"", async () => {
+  const t = await stopped();
+  await t.record("noise");
+  await t.hears("", false);
+  assert.equal(t.log.at(-1), "say Best rated is 272 rupees from Tiffin Cafe 71. Which one?");
+  assert.equal(t.log.some((line) => /say that again|फिर से/.test(line)), false);
+});
+
+test("her own sentence from the loudspeaker is no message", async () => {
+  const t = await stopped();
+  await t.record("noise");
+  await t.hears("Best rated is 272 rupees from");
+  assert.equal(t.sent.length, 1);
+  assert.equal(t.log.at(-1), "say Best rated is 272 rupees from Tiffin Cafe 71. Which one?");
+});
+
+test("a short answer with her own words is still an answer", async () => {
+  const t = await stopped();
+  await t.record("sound");
+  await t.hears("Best rated.");
+  assert.deepEqual(t.sent, ["masala dosa", "Best rated."]);
+});
+
+test("after going on, the share is still of the whole answer", async () => {
+  const t = await stopped();
+  await t.record(null);
+  t.soundStarts();
+  t.says(0);
+  assert.ok(Math.abs(t.shares.at(-1) - ANSWER.indexOf("Best") / ANSWER.length) < 0.01);
+  t.says(1);
+  assert.equal(t.shares.at(-1), 1);
+});
+
+test("noise that stops her twice in one answer cannot stop her a third time", async () => {
+  const t = await stopped();
+  await t.record(null);
+  t.soundStarts();
+  t.talksOver();
+  await t.record(null);
+  const watched = t.count("watch");
+  t.soundStarts();
+  assert.equal(t.count("watch"), watched);
+  await t.spoken();
+  assert.equal(t.last().state, "listening");
+});
+
+test("a tap is on purpose, so she stays quiet and listens", async () => {
+  const t = await stopped();
+  await t.record(null);
+  const said = t.count("say");
+  t.voice.interrupt();
+  await t.record(null);
+  assert.equal(t.count("say"), said);
+});
+
+test("her misheard name is written as Genie", () => {
+  for (const [heard, shown] of [["Hey Jenny, a dosa", "Hey Genie, a dosa"], ["Hygiene, can you order", "Hey Genie, can you order"], ["He jeanni a dosa", "He Genie a dosa"],
+    ["हे जेनी, डोसा", "हे Genie, डोसा"], ["jeera rice", "jeera rice"], ["I met Jenny", "I met Jenny"], ["Hey Jenny", "Hey Genie"]]) {
+    assert.equal(withHerName(heard), shown);
+  }
 });

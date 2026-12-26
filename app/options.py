@@ -74,7 +74,8 @@ def grouped(dishes):
 
 def cards(groups):
     """One card for each dish: its best rated version, with the lowest price of all."""
-    return [{**group[0], "name": base_name(group[0]["name"]), "price": by("cheapest", group)["price"], "count": len(group)} for group in groups]
+    return [{**group[0], "name": base_name(group[0]["name"]), "price": by("cheapest", group)["price"], "count": len(group),
+             "places": len({dish["restaurant"] for dish in group})} for group in groups]
 
 
 def question(groups, language, cuisine=None, missing=()):

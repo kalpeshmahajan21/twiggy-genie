@@ -364,3 +364,14 @@
   answer, and 2 to 4 s to making the sound. A shorter first piece would save only 0.5 s and leave a gap in her speech, so it stays.
 - Tests on Neon: with 20 groups side by side 1,847 of 1,867 passed and 20 failed, with time-outs, one deadlock, and tests that change the same
   restaurant at the same time. The same tests, run one after the other, all passed.
+
+## 27 December: last bugs, the entrance and the profile (round 4)
+
+- Two live recordings showed eight bugs. Every one got a failing test first (`tests/test_live_bugs.py`, `web/tests/voice.test.js`, `web/tests/order.test.js`).
+- A clear no after a bill was a message for the model, and without a model our food search answered it. Now `app/refusal.py` reads it, and the
+  bill is marked as used, so no later yes can order it. A second no, or "cancel it", empties the cart.
+- One unknown word sends a sentence to the model. "Hey Jenny" was that word. `app/hearing.py` takes the greeting away for our rules only.
+- "No restaurant in Pune has chinese food" was false: the word "food" is in the name of the cuisine Street Food, so our search looked for both words.
+- She stopped herself because the microphone heard the loudspeaker. A stop without words now goes on with the same sentence.
+- Decided: a tap on Genie is on purpose, so after a tap she stays quiet, also if nothing is said.
+- Two old tests described the old answers to "no" and to a slow model. They now describe the new ones, because the wish changed.

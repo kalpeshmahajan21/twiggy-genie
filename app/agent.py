@@ -286,6 +286,7 @@ class Turn:
     removed: int | None = None  # how many of a dish were just taken out of the cart
     fitting: list | None = None  # what the newest search in this answer found. None: there was no search
     shown: dict | None = None  # the list on the screen
+    holds_list: bool = False  # several searches make one list, so it is shown at the end
     fixed: dict = field(default_factory=dict)  # dish id -> the quantity our code set in this answer
 
 
@@ -355,7 +356,7 @@ async def run_tool(turn, name, args, refused=None):
                             for dish in shown["dishes"]]
         result["fitting"] = shown.pop("fitting")  # for choices.py
         turn.fitting, turn.shown = result["fitting"], shown
-        if shown["dishes"]:
+        if shown["dishes"] and not turn.holds_list:
             turn.emit({"type": "dishes", **shown})
     if ok and name == "add_to_cart":
         turn.emit({"type": "cart", "cart": await with_km(turn.user, result)})
@@ -671,10 +672,13 @@ async def ask_which_dish(turn, dishes, title, query, cuisine=None, missing=()):
     """Several different dishes: one card for each on the screen, and "Which one?". With only one it is the normal question about it."""
     groups = options.grouped(dishes)
     if len(groups) == 1:
+        if turn.holds_list:
+            turn.emit({"type": "dishes", **turn.shown, "dishes": dishes[:dish_list.SHOWN]})
         text = options.about_missing(missing, turn.language) + choices.question(dishes, turn.language)
         await ask_which(turn, dishes, options.base_name(dishes[0]["name"]), False, text=text)
         return
-    turn.emit({"type": "dishes", **turn.shown, "title": title, "query": query, "pick": None, "dishes": dishes[:dish_list.SHOWN], "kinds": options.cards(groups)})
+    turn.emit({"type": "dishes", **turn.shown, "title": title, "query": query, "pick": None, "dishes": dishes[:dish_list.SHOWN], "kinds": options.cards(groups),
+               "places": len({dish["restaurant"] for dish in dishes})})
     text = options.question(groups, turn.language, cuisine, missing)
     await finish(turn, text, choice=options.choice(groups, text))
 
@@ -682,6 +686,7 @@ async def ask_which_dish(turn, dishes, title, query, cuisine=None, missing=()):
 async def answer_options(turn, message, no_model=False):
     """A cuisine without conditions, or options of several dishes. True if our code answered."""
     cuisine, names = options.cuisine_of(message), options.dishes_of(message, always=no_model)
+    turn.holds_list = bool(names)
     if cuisine:
         ok, _, _ = await search_and_save(turn, {"cuisine": cuisine})
         if ok and turn.fitting:
