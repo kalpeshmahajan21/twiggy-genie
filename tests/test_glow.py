@@ -15,6 +15,19 @@ def test_a_list_of_dishes_names_every_card_in_order(pune):
     assert named_words(text) == [(kind["dish_id"], kind["name"]) for kind in shown[:options.NAMED]]
 
 
+def test_a_long_list_names_the_first_two_cards_in_every_language():
+    dishes = [{"dish_id": name, "name": name, "price": price, "restaurant": "Cafe", "restaurant_rating": 4, "rating": rating, "eta_minutes": 30, "km": 2}
+              for name, price, rating in [("Poha", 200, 4.9), ("Upma", 150, 4.5), ("Idli", 90, 4.1), ("Vada", 120, 4.4), ("Dosa", 180, 4.6)]]
+    groups = options.grouped(dishes)
+    for language in options.TEXTS:
+        text, named = choices.said(options.question(groups, language, "South Indian"))
+        assert [text[one["from"]:one["to"]] for one in named] == ["Poha", "Idli"] == [card["name"] for card in options.cards(groups)[:2]]
+        assert "₹90" in text and "5" in text and len(text) < 120
+    dishes[0]["price"] = 80  # the best rated one is also the cheapest
+    text, named = choices.said(options.question(options.grouped(dishes), "English", "South Indian"))
+    assert [one["dish_id"] for one in named] == ["Poha"] and "₹80" in text
+
+
 def test_which_one_names_best_cheapest_and_fastest(pune):
     events = pune[1]("mysore masala dosa")
     text, dishes = of_type(events, "text")[-1], {dish["dish_id"]: dish for dish in of_type(events, "dishes")[-1]["dishes"]}

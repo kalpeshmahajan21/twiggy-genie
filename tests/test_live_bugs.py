@@ -161,13 +161,16 @@ def test_every_dish_shows_its_lowest_price(pune):
         assert not same or kind["price"] <= min(same)
 
 
-def test_more_than_four_dishes(chat, script):
+def test_of_more_than_four_dishes_only_the_best_and_the_cheapest_are_spoken(chat, script):
     asked = script()
     _, say = chat(city="Pune", diet="nonveg")
     events = say("north indian food")
     kinds = of_type(events, "dishes")[-1]["kinds"]
     assert asked == [] and len(kinds) == 8
-    assert sum(kind["name"] in reply(events) for kind in kinds) == 4 and "4 more are on the screen" in reply(events)
+    best, cheapest = max(kind["rating"] for kind in kinds), min(kind["price"] for kind in kinds)
+    assert kinds[0]["rating"] == best and cheapest in (kinds[0]["price"], kinds[1]["price"])  # the first cards are the spoken ones
+    assert reply(events).startswith("I found 8 North Indian dishes. ") and reply(events).endswith("Which one?") and f"₹{cheapest}" in reply(events)
+    assert sum(kind["name"] in reply(events) for kind in kinds) <= 2 and len(reply(events)) < 140
 
 
 def test_a_dish_of_the_cuisine_opens_its_own_question(pune):
