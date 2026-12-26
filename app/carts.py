@@ -37,6 +37,11 @@ def view_cart(user):
         return read_cart(conn, user)
 
 
+def clear_cart(user):
+    with transaction() as conn:
+        empty_cart(conn, user)
+
+
 def remove_item(conn, user, dish_id):
     conn.execute("DELETE FROM cart_items WHERE user_id = %s AND dish_id = %s", (user["id"], dish_id))
     conn.execute("UPDATE carts SET restaurant_id = NULL WHERE user_id = %s "

@@ -4,6 +4,7 @@ read() finds the numbers of one message. Wish remembers them over several messag
 ratings are removed first, so they are never read as a quantity. If a number is not clear, the answer is ASK."""
 import re
 from dataclasses import dataclass, field
+from itertools import takewhile
 
 from app.catalog import name_words
 from app.chat_rules import BUDGET_AFTER, BUDGET_BEFORE, HINGLISH_WORDS, normal
@@ -239,7 +240,7 @@ def said_twice(items):
 
 def read(text):
     """The dishes and quantities of one message, as a list of items. After a correction only the newest words count."""
-    tokens = split_words(text)
+    tokens = split_words(without_dropped(text)[0])
     if QUESTION.fullmatch(" ".join(tokens)):
         return []
     items = []
@@ -331,6 +332,28 @@ def only_polite(text):
 def has_number(text):
     """True for "2 dosa" and "one dosa", but not for "a dosa": then Genie names a dish and asks first."""
     return any(isinstance(item.quantity, int) and not item.soft for item in read(text))
+
+
+# ---------- "Forget about the veg biryani, order a mutton biryani" ----------
+
+DROP_BEFORE = words(r"(?:(?:forget|leave|skip|drop)(?: about)?|instead of)(?: (?:the|a|an|that|my))*")
+DROP_AFTER = words(r"(?:(?:ko|को) )?(?:ch+od(?:o|ke|kar)?|छोड़(?:ो|के|कर|िए)?|छोड(?:ो|के|कर)?|(?:ki|की) (?:jagah|jagha|जगह)|(?:ke|के) (?:badle|बदले)|rehne do|रहने दो)(?: (?:do|दो|kar|कर|par|पर))?")
+
+
+def without_dropped(text):
+    """(the message without the dish that the user no longer wants, the words of that dish). Unchanged if no other dish is left."""
+    said = " ".join(split_words(text))
+    for pattern, is_after in ((DROP_BEFORE, False), (DROP_AFTER, True)):
+        found = pattern.search(said)
+        if not found:
+            continue
+        before, after = said[:found.start()].split(), said[found.end():].split()
+        side = before[::-1] if is_after else after  # the dish is right next to these words
+        dropped = list(takewhile(is_food, side))
+        rest = [*before[:len(before) - len(dropped)], *after] if is_after else [*before, *after[len(dropped):]]
+        if dropped and any(is_food(word) for word in rest):
+            return " ".join(rest), {word.removesuffix("s") for word in dropped}
+    return text, set()
 
 
 # ---------- Remembering it ----------

@@ -18,8 +18,7 @@ WORDS = {
     "English": {
         "no_ai": "The AI is not available right now: every model is busy or has reached its limit. "
                  "Your cart is safe, and I can still search, show your bill, place your order and track it.",
-        "too_slow": "This is taking too long, so I stopped waiting for the AI. Your cart is safe, and here is what I can "
-                    "do without it.",
+        "too_slow": "Sorry, that took too long. Please try again.",
         "found": "I found these. To order one, write it like this: {example}",
         "no_match": "No restaurant in {city} has {food}, at any price.",
         "close": "These are close to it, and safe for you. To order one, write it like this: {example}",
@@ -35,8 +34,7 @@ WORDS = {
     "Hinglish": {
         "no_ai": "AI abhi available nahi hai: saare models busy hain ya unki limit khatam ho gayi hai. "
                  "Aapka cart safe hai. Main ab bhi search, bill, order aur tracking kar sakti hoon.",
-        "too_slow": "AI ko bahut zyada time lag raha hai, isliye maine uska intezaar band kar diya. Aapka cart safe hai. "
-                    "AI ke bina main itna kar sakti hoon:",
+        "too_slow": "Sorry, bahut time lag gaya. Phir se try kijiye.",
         "found": "Yeh mila. Order karne ke liye aise likhiye: {example}",
         "no_match": "{city} mein kisi bhi restaurant ke paas {food} nahi hai, kisi bhi daam par.",
         "close": "Yeh usse milte-julte hain aur aapke liye safe hain. Order karne ke liye aise likhiye: {example}",
@@ -53,8 +51,7 @@ WORDS = {
     "Hindi in Devanagari script": {
         "no_ai": "AI अभी उपलब्ध नहीं है: सभी मॉडल व्यस्त हैं या उनकी सीमा पूरी हो गई है। "
                  "आपका कार्ट सुरक्षित है। मैं अब भी खोज, बिल, ऑर्डर और ट्रैकिंग कर सकती हूँ।",
-        "too_slow": "AI को बहुत ज़्यादा समय लग रहा है, इसलिए मैंने उसका इंतज़ार बंद कर दिया। आपका कार्ट सुरक्षित है। "
-                    "AI के बिना मैं इतना कर सकती हूँ:",
+        "too_slow": "Sorry, बहुत समय लग गया। फिर से कोशिश कीजिए।",
         "found": "यह मिला। ऑर्डर करने के लिए ऐसे लिखिए: {example}",
         "no_match": "{city} में किसी भी रेस्टोरेंट के पास {food} नहीं है, किसी भी दाम पर।",
         "close": "ये उससे मिलते-जुलते हैं और आपके लिए सुरक्षित हैं। ऑर्डर करने के लिए ऐसे लिखिए: {example}",
@@ -78,7 +75,10 @@ def food_words(message, user):
         dishes = conn.execute("SELECT DISTINCT name FROM dishes").fetchall()
     known = set().union(*(name_words(dish["name"]) for dish in dishes),
                         *(name_words(place["cuisine"]) for place in restaurants.values()))
-    return " ".join(word for word in re.findall(r"[a-z]+", to_english(message).lower()) if word.removesuffix("s") in known)
+    said = re.findall(r"[a-z]+", to_english(message).lower())
+    if "street" not in said:
+        known -= {"food"}  # else "Chinese food" would look for a dish with "food" in its name, because of Street Food
+    return " ".join(word for word in said if word.removesuffix("s") in known)
 
 
 async def reply(message, food, city, language, suggested, run, cart_changed=False):

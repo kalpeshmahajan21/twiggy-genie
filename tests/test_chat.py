@@ -380,11 +380,11 @@ def test_the_bill_is_shown_once_if_the_model_shows_it_too(chat, script):
 
 @pytest.mark.parametrize("answer", ["no", "nahi", "leave it"])
 def test_a_no_does_not_bring_the_bill_back(chat, script, answer):
-    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "Okay, no order.")
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")])
     _, say = chat()
     say("order a tasty dosa")
-    events = say(answer)
-    assert tool_ends(events) == [] and reply(events) == "Okay, no order."
+    events = say(answer)  # our own code answers, see test_live_bugs.py
+    assert tool_ends(events) == [] and of_type(events, "preview") == [] and "343" not in reply(events)
 
 
 def test_a_question_without_an_open_bill_gets_only_an_answer(chat, script):
@@ -821,14 +821,14 @@ def test_the_limit_for_one_message_is_twelve_seconds():
     assert agent.AI_SECONDS == 12
 
 
-@pytest.mark.parametrize("message, words", [("a tasty masala dosa", "too long"), ("bhai tasty masala dosa chahiye", "zyada time"),
-                                            ("टेस्टी मसाला डोसा चाहिए", "ज़्यादा समय")])
-def test_a_slow_message_ends_honestly_without_ai(chat, slow_model, message, words):
+@pytest.mark.parametrize("message, words", [("a tasty masala dosa", "Which one?"), ("bhai tasty masala dosa chahiye", "Kaun sa chahiye?"),
+                                            ("टेस्टी मसाला डोसा चाहिए", "कौन सा चाहिए?")])
+def test_a_slow_message_ends_with_what_our_code_can_do(chat, slow_model, message, words):
     waited = slow_model()
     events = chat()[1](message)
     assert sum(waited) < 2  # only the model. A database far away makes the rest slower
-    assert words in of_type(events, "error")[0]["message"]
-    assert "Masala Dosa" in reply(events)
+    assert of_type(events, "error") == [] and reply(events).endswith(words)
+    assert "Masala Dosa" in str(of_type(events, "dishes"))
 
 
 def test_a_slow_message_never_loses_the_cart(chat, slow_model):

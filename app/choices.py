@@ -121,8 +121,6 @@ def answer(message, choice):
     """The dishes that the user can mean. One: that is it. Several: ask again. None of them: we did not understand it."""
     dishes, named = choice["dishes"], [dish for dish in choice["dishes"] if dish["dish_id"] in choice["spoken"]]
     text = re.sub(r"(\d) point (\d)", r"\1.\2", " ".join(split_words(message)))
-    if len(dishes) == 1 or not dishes:
-        return dishes
     kind, rest = wish(text)
     said = rest.split()
     numbers = {word for word in said if re.fullmatch(r"\d+(\.\d+)?", word)}

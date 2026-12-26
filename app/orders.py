@@ -35,6 +35,12 @@ def check_cart(conn, user, cart):
         check_can_order(user, dish, cart["restaurant"])
 
 
+def refuse_bills(user):
+    """The user said no, so no bill that they have seen can place an order any more."""
+    with transaction() as conn:
+        conn.execute("UPDATE confirmations SET used_at = now() WHERE user_id = %s AND used_at IS NULL", (user["id"],))
+
+
 def new_confirmation(conn, user, cart, is_second, payment):
     return conn.execute(
         "INSERT INTO confirmations (id, user_id, cart_hash, total, is_second, payment, expires_at) "

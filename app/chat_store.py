@@ -7,6 +7,7 @@ from psycopg.types.json import Jsonb
 from app.chat_rules import asks_for_yes, is_other_script, is_clear_yes, is_question, payment_wish, reply_language, stated_budget
 from app.db import transaction
 from app.errors import ServiceError
+from app.hearing import without_name
 from app.quantity import Wish
 
 HISTORY_ROWS = 24  # how much of the conversation the model sees
@@ -218,7 +219,7 @@ def language_of_chat(user):
         chat_id = user.get("chat_id") or newest_chat(conn, user)
         rows = conn.execute("SELECT parts FROM chat_messages WHERE chat_id = %s AND role = 'user' "
                             "ORDER BY id DESC LIMIT 5", (chat_id,)).fetchall()
-    return reply_language([row["parts"][0]["text"] for row in rows])
+    return reply_language([without_name(row["parts"][0]["text"]) for row in rows])
 
 
 def why_not_place(user, confirmation_id):
@@ -263,6 +264,13 @@ def agreed_bill(user):
     with transaction() as conn:
         bill = newest_bill(conn, user)
     return bill["id"] if bill and why_not_place(user, bill["id"]) is None else None
+
+
+def bill_was_asked(user):
+    """True if our last message was "Shall I place the order?" for the newest bill."""
+    with transaction() as conn:
+        bill = newest_bill(conn, user)
+    return bill is not None and asks_for_yes(last_reply(user), bill["total"])
 
 
 def asked_beside_bill(user):

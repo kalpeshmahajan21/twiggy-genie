@@ -12,13 +12,14 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import catalog, chat_store, choices, dish_list, learned, llm, location, mood, no_ai, not_possible, orders, own_data, shortcuts, suggestions, wallet
+from app import carts, catalog, chat_store, choices, dish_list, learned, llm, location, mood, no_ai, not_possible, options, orders, own_data, refusal, shortcuts, suggestions, wallet
 from app.catalog import name_words
 from app.chat_rules import (ANY_PRICE, OTHER_SCRIPT, WALLET_WORDS, asks_about_charges, asks_again, bill_text, genie_is_female, in_one_language, is_clear_yes, is_other_script, is_question, money_back_text,
                             only_about_payment, payment_wish, placed_text, remove_bill, remove_charges, remove_health_claims, remove_questions,
                             stated_budget, without_budget)
 from app.errors import ServiceError
-from app.quantity import ASK, Wish, has_number, in_order, one_dish, only_dish, only_polite
+from app.hearing import without_name
+from app.quantity import ASK, Wish, has_number, in_order, one_dish, only_dish, only_polite, without_dropped
 from app.safety import KNOWN_ALLERGENS
 from app.timing import timed
 
@@ -284,6 +285,7 @@ class Turn:
     cart_items: list = field(default_factory=list)
     removed: int | None = None  # how many of a dish were just taken out of the cart
     fitting: list | None = None  # what the newest search in this answer found. None: there was no search
+    shown: dict | None = None  # the list on the screen
     fixed: dict = field(default_factory=dict)  # dish id -> the quantity our code set in this answer
 
 
@@ -352,7 +354,7 @@ async def run_tool(turn, name, args, refused=None):
         result["screen"] = [{**{key: dish[key] for key in ("dish_id", "name", "price")}, "pick": dish["dish_id"] == shown["pick"]}
                             for dish in shown["dishes"]]
         result["fitting"] = shown.pop("fitting")  # for choices.py
-        turn.fitting = result["fitting"]
+        turn.fitting, turn.shown = result["fitting"], shown
         if shown["dishes"]:
             turn.emit({"type": "dishes", **shown})
     if ok and name == "add_to_cart":
@@ -478,7 +480,7 @@ async def offer_dessert(turn):
 
 async def answer_learned(turn, message):
     """The user answered one of our offers or questions, or asked for their usual place. True if our code answered."""
-    agreed, refused = is_clear_yes(message), mood.is_no(message)
+    agreed, refused = is_clear_yes(message), mood.is_no(message) or bool(refusal.kind(message))
     offer = await in_thread(chat_store.offered_dish, turn.user)
     if offer and refused:
         await finish(turn, learned.WORDS[turn.language]["fine"])
@@ -633,13 +635,18 @@ async def order_from_screen(turn, message):
     return bool(dish_id) and await add_tapped(turn, dish_id)
 
 
+async def search_and_save(turn, args, dish=""):
+    """Returns (worked, the result, our sentence if this dish is not possible). The model can read the search later."""
+    call = {"name": "search_restaurants", "args": args}
+    ok, result = await run_tool(turn, call["name"], call["args"])
+    sorry = instead(turn, result, dish) if ok and dish else ""
+    await in_thread(chat_store.save, turn.user, ("model", [{"functionCall": call}]), ("tool", [tool_answer(call, ok, result)]))
+    return ok, result, sorry
+
+
 async def search_first(turn, dish):
     """Do the search that the model would ask for. Returns (every dish that fits, the best one for this wish first, and our sentence if it is not possible)."""
-    call = {"name": "search_restaurants", "args": {"query": dish}}
-    ok, result = await run_tool(turn, call["name"], call["args"])
-    sorry = instead(turn, result, dish) if ok else ""
-    parts, answers = [{"functionCall": call}], [tool_answer(call, ok, result)]
-    await in_thread(chat_store.save, turn.user, ("model", parts), ("tool", answers))
+    ok, result, sorry = await search_and_save(turn, {"query": dish}, dish)
     if not ok or any(result[key] for key in ("no_match", "over_limit", "similar", "close_dishes")):
         return [], sorry  # without our sentence the model has to explain it
     fitting = result["fitting"]
@@ -655,15 +662,86 @@ async def ask_which(turn, dishes, query, replace, *earlier, text=None):
     await finish(turn, text, *earlier, choice=choice)
 
 
+async def ask_again(turn, choice):
+    """The same question once more."""
+    await finish(turn, choice["text"], choice={key: value for key, value in choice.items() if key != "just_asked"})
+
+
+async def ask_which_dish(turn, dishes, title, query, cuisine=None, missing=()):
+    """Several different dishes: one card for each on the screen, and "Which one?". With only one it is the normal question about it."""
+    groups = options.grouped(dishes)
+    if len(groups) == 1:
+        text = options.about_missing(missing, turn.language) + choices.question(dishes, turn.language)
+        await ask_which(turn, dishes, options.base_name(dishes[0]["name"]), False, text=text)
+        return
+    turn.emit({"type": "dishes", **turn.shown, "title": title, "query": query, "pick": None, "dishes": dishes[:dish_list.SHOWN], "kinds": options.cards(groups)})
+    text = options.question(groups, turn.language, cuisine, missing)
+    await finish(turn, text, choice=options.choice(groups, text))
+
+
+async def answer_options(turn, message, no_model=False):
+    """A cuisine without conditions, or options of several dishes. True if our code answered."""
+    cuisine, names = options.cuisine_of(message), options.dishes_of(message, always=no_model)
+    if cuisine:
+        ok, _, _ = await search_and_save(turn, {"cuisine": cuisine})
+        if ok and turn.fitting:
+            await ask_which_dish(turn, turn.fitting, turn.shown["title"], f"{cuisine} food", cuisine)
+        return bool(ok and turn.fitting)
+    found, missing = [], []
+    for name in names:
+        fitting, _ = await search_first(turn, name)
+        found += [dish for dish in fitting if dish not in found]
+        missing += [] if fitting else [name]
+    if found:
+        await ask_which_dish(turn, found, f"{', '.join(names).title()} in {turn.user['city']}", f"{' or '.join(names)}?", missing=missing)
+    elif names:
+        await finish(turn, choices.TEXTS[turn.language]["nothing"])
+    return bool(names)
+
+
+async def open_dish(turn, message, choice, agreed):
+    """The answer to a list of different dishes. A name opens the question about that dish. "You choose" makes the bill."""
+    if has_number(message):
+        return False  # "2 Veg Manchurian" is a normal order
+    if agreed or choices.wish(message)[0]:
+        found = choices.answer(message, choice) or (choice["dishes"][:1] if agreed else [])
+        return bool(found) and await add_chosen(turn, found[0], False)
+    names = {options.base_name(dish["name"]) for dish in choices.answer(message, choice)}
+    if len(names) != 1:
+        return False
+    fitting, _ = await search_first(turn, names.pop())
+    if len(fitting) > 1:
+        await ask_which(turn, fitting, options.base_name(fitting[0]["name"]), False)
+        return True
+    return bool(fitting) and await add_chosen(turn, fitting[0], False)
+
+
+async def answer_refusal(turn, message):
+    """A clear no to a bill. That bill can place no order any more. True if our code answered."""
+    said = refusal.kind(message)
+    asked_again = said and refusal.asked_what_to_change(await in_thread(chat_store.last_reply, turn.user))
+    if not said or not (asked_again or await in_thread(chat_store.bill_was_asked, turn.user)):
+        return False
+    await in_thread(orders.refuse_bills, turn.user)
+    if said == "cancel" or asked_again:
+        await in_thread(carts.clear_cart, turn.user)
+        turn.emit({"type": "cart", "cart": await with_km(turn.user, await in_thread(carts.view_cart, turn.user))})
+    turn.emit({"type": "bill_refused"})
+    await finish(turn, refusal.WORDS[turn.language]["empty" if said == "cancel" or asked_again else "change"])
+    return True
+
+
 async def answer_choice(turn, message, choice, interrupted):
     """The user answers "Which one?". It makes a bill and never an order. True if our code answered."""
     agreed = choice["just_asked"] and is_clear_yes(message)
     if agreed and interrupted:  # the microphone could have heard Genie herself
-        await ask_which(turn, choice["dishes"], choice["query"], choice["replace"], text=choice["text"])
+        await ask_again(turn, choice)
         return True
-    if choice["just_asked"] and mood.is_no(message):
+    if choice["just_asked"] and refusal.kind(message):
         await finish(turn, learned.WORDS[turn.language]["fine"])
         return True
+    if choice.get("kinds"):
+        return await open_dish(turn, message, choice, agreed)
     found = choices.answer(message, choice) or (choice["dishes"][:1] if agreed else [])
     if len(found) > 1:
         same = len({dish["price"] for dish in found}) == 1
@@ -687,10 +765,13 @@ async def order_dish(turn, message, choice, side_question):
     """The message is only one dish, or a new budget for the same dish. Our code searches, and then asks which one or makes the bill.
 
     Returns (True if our code answered, True if it searched)."""
+    message, dropped = without_dropped(message)
     kind, rest = choices.wish(without_budget(message))
     dish, number, budget = only_dish(rest), has_number(message), stated_budget(message)
     cart = (await turn.mcp.call_tool("view_cart", {})).structured_content
-    replace = choices.corrects(message)
+    replace = choices.corrects(message) or bool(dropped)
+    if dropped and len(cart["items"]) > 1:
+        return False, False  # the model takes out only the dish that they mean
     if not dish and budget and only_polite(rest):  # "so, can you do under 250?"
         items = cart["items"]
         if choice and (choice["just_asked"] or not items):
@@ -735,6 +816,7 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
     interrupted_at is how much of our last answer (0 to 1) was said when the user talked over it.
     deadline is when we stop waiting for the model. A tool that is running is never cut off, so the cart stays right.
     """
+    message = without_name(message)
     if is_other_script(message):  # never search or order something that we did not understand
         await send_and_save(emit, user, OTHER_SCRIPT)
         return
@@ -775,6 +857,8 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
         if interrupted_at is not None and is_clear_yes(message):
             await ask_yes_again(turn)
             return
+        if not tapped and await answer_refusal(turn, message):
+            return
         if await answer_own_data(turn, message, side_question):
             return
         if await answer_learned(turn, message):  # before the bill, so a yes to "your usual?" can never order
@@ -782,6 +866,8 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
         if agreed and await place_agreed(turn, agreed):
             return
         if await order_from_screen(turn, message):
+            return
+        if await answer_options(turn, message):
             return
         answered, searched = await order_dish(turn, message, choice, side_question)
         if answered:
@@ -830,7 +916,10 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
                 too_slow = isinstance(error, TimeoutError)
                 log.warning("LLM failed: %s", "no answer in time" if too_slow else error)
                 if not bill:  # a bill can be shown without the model
-                    await answer_without_ai(turn, message, suggested, cart_changed, "too_slow" if too_slow else "no_ai")
+                    if too_slow:
+                        await answer_too_slow(turn, message, side_question, cart_changed)
+                    else:
+                        await answer_without_ai(turn, message, suggested, cart_changed)
                     return
             calls = [part["functionCall"] for part in parts if "functionCall" in part]
             if any(call["name"] == mood.CARE_TOOL for call in calls):
@@ -898,9 +987,26 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
             history += [{"role": "model", "parts": parts}, {"role": "user", "parts": [chat_store.without_notes(answer) for answer in answers]}]
 
 
-async def answer_without_ai(turn, message, suggested, cart_changed, why):
-    """Every model is out or too slow. Say so, and then do what simple rules can do."""
-    turn.emit({"type": "error", "message": no_ai.WORDS[turn.language][why]})
+async def answer_too_slow(turn, message, side_question, cart_changed):
+    """The model took too long. If our code has something useful, it is said as always. Else one short sentence."""
+    if side_question or cart_changed:
+        ok, result = await run_tool(turn, "preview_order", {})
+        sorry = no_ai.WORDS[turn.language]["too_slow"] if side_question else ""
+        await finish(turn, f"{sorry}\n{bill_text(result, turn.language)}".strip() if ok else no_ai.WORDS[turn.language]["too_slow"])
+        return
+    food = one_dish(message)
+    fitting = turn.fitting or food and (await search_first(turn, in_order(food, message)))[0]
+    if fitting:
+        await ask_which_dish(turn, fitting, turn.shown["title"], turn.shown["query"])
+    else:
+        await finish(turn, no_ai.WORDS[turn.language]["too_slow"])
+
+
+async def answer_without_ai(turn, message, suggested, cart_changed):
+    """Every model is out. Say so, and then do what simple rules can do."""
+    turn.emit({"type": "error", "message": no_ai.WORDS[turn.language]["no_ai"]})
+    if not cart_changed and await answer_options(turn, message, no_model=True):
+        return
     food = await in_thread(no_ai.food_words, message, turn.user)
     text = await no_ai.reply(message, food, turn.user["city"], turn.language, suggested["dishes"], partial(run_tool, turn), cart_changed)
     await finish(turn, text)
