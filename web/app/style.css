@@ -103,6 +103,8 @@ h2 { font-size: 19px; letter-spacing: -.01em; }
 .wide.lemon { background: var(--lemon); box-shadow: none; }
 .wide.black { background: var(--ink); color: #fff; box-shadow: none; }
 .wide:disabled { background: var(--mist); color: #666a70; box-shadow: none; }
+/* The browser paints a field blue that it filled in. This covers the blue. */
+.field input:-webkit-autofill, .field input:-webkit-autofill:hover, .field input:-webkit-autofill:focus { -webkit-text-fill-color: var(--ink); caret-color: var(--ink); box-shadow: 0 0 0 60px #fff inset; clip-path: inset(4px 0); transition: background-color 99999s; }
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .tiles.four { grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .tile { position: relative; display: grid; justify-items: center; align-content: center; gap: 8px; padding: 16px 6px 13px; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 1.5px #dfe1e4; font-size: 15px; font-weight: 600; text-align: center; cursor: pointer; }
@@ -123,7 +125,7 @@ h2 { font-size: 19px; letter-spacing: -.01em; }
 .film, .entrance, .welcome { position: fixed; inset: 0; overflow: hidden; background: #fff; }
 .film > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .film text { font-weight: 600; font-family: var(--latin), var(--hindi), sans-serif; }
-.caption { position: absolute; left: 20px; right: 20px; top: 9vh; text-align: center; font-size: clamp(30px, 4.6vw, 68px); font-weight: 600; letter-spacing: -.035em; line-height: 1.1; text-wrap: balance; }
+.caption { position: absolute; left: 20px; right: 20px; top: 9vh; text-align: center; font-size: clamp(23px, 3.45vw, 51px); font-weight: 600; letter-spacing: -.035em; line-height: 1.1; text-wrap: balance; }
 .skip { position: absolute; z-index: 2; right: 24px; top: 20px; padding: 0 20px; border-radius: 22px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); font-weight: 600; }
 .entrance { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 46fr) minmax(0, 54fr); }
 .side { position: relative; overflow: hidden; background: var(--lemon); }
@@ -133,7 +135,23 @@ h2 { font-size: 19px; letter-spacing: -.01em; }
 .say .logo { display: flex; align-items: center; gap: 12px; margin: 0; font-size: clamp(34px, 4vw, 60px); font-weight: 600; letter-spacing: -.03em; }
 .side .on-white { position: absolute; left: 50%; bottom: 7vh; width: min(50%, 43vh); transform: translateX(-50%); }
 .pane { position: relative; display: grid; place-items: center; padding: 24px; overflow: hidden; background: #fff; }
-.pane .food-pattern { opacity: .055; mask: radial-gradient(ellipse 52% 56% at 50% 50%, #0000 70%, #000); }
+/* Genie lives: her eyes follow (live_genie.js), she blinks, she breathes, and now and then she waves */
+.live .eyes { translate: var(--eyes-x, 0) var(--eyes-y, 0); transform-origin: 0 -190px; transition: translate .25s ease-out; animation: blink 4.3s infinite; }
+.live .genie-body { animation: sway 4.8s ease-in-out infinite alternate; }
+.live .away .eyes, .live .done .eyes { translate: none; animation: none; }
+.live .done .genie-body { animation: jump .5s cubic-bezier(.2, .8, .3, 1) 3 alternate; }
+.live .arm-right { transform-origin: 78px -118px; animation: greet 11s 3s infinite; }
+.live .hello { --raise: 0deg; }
+.live .point { --raise: -45deg; }
+.live .wait { --raise: -105deg; }
+.live .away .arm-right, .live .done .arm-right { animation: none; }
+@keyframes sway { from { transform: rotate(-.7deg); } to { transform: rotate(.7deg); } }
+@keyframes greet {
+  0%, 82%, 100% { transform: none; }
+  85%, 89%, 93% { transform: rotate(calc(var(--raise) - 9deg)); }
+  87%, 91%, 95% { transform: rotate(calc(var(--raise) + 9deg)); }
+}
+.pane .food-pattern { opacity: .1; mask: radial-gradient(ellipse 52% 56% at 50% 50%, #0000 70%, #000); }
 .stepbar { position: absolute; z-index: 1; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 22px 28px; }
 .stepbar button { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .stepbar span { padding: 0 8px; border-radius: 8px; background: #fff; }
@@ -157,7 +175,8 @@ h2 { font-size: 19px; letter-spacing: -.01em; }
 @media (max-width: 760px) {
   .entrance { grid-template: minmax(180px, 33dvh) minmax(0, 1fr) / 1fr; }
   .say { left: 22px; top: 22px; }
-  .say .logo { font-size: 33px; }
+  .say .logo { gap: 8px; font-size: 30px; }
+  .say .logo svg { width: 38px; height: 38px; }
   .say p { max-width: 10.5em; margin-top: 8px; font-size: 18px; }
   .side .food-pattern { opacity: .07; mask: none; }
   .side .on-white { left: auto; right: 34px; bottom: 38px; width: 112px; transform: none; }

@@ -88,7 +88,7 @@ export function Logo({ size = 30 }) {
 
 // The feet, the face and the mouth move with the CSS variables --step, --look and --mouth. filled: how many pieces of the slice have their colour.
 // place is for the svg element.
-export default function Genie({ mood = "hello", filled = mood === "think" ? 5 : 8, ...place }) {
+export default function Genie({ mood = "hello", filled = mood === "think" ? 5 : 8, shutEyes = false, ...place }) {
   const shape = useId();
   const { arms, eyes, mouth } = MOODS[mood];
   const [left, right] = ARMS[arms];
@@ -99,7 +99,7 @@ export default function Genie({ mood = "hello", filled = mood === "think" ? 5 : 
       <ellipse cx="6" cy="2" rx="108" ry="12" fill={INK} opacity=".1" />
       <g className="genie-body">
         <path d={left} {...limb} />
-        <path d={right} {...limb} />
+        <path className="arm-right" d={right} {...limb} />
         <g stroke={SHADE} strokeWidth="50" strokeLinecap="round"><path className="foot-left" d="M-44,-22v10" /><path className="foot-right" d="M44,-22v10" /></g>
         <path d="M4,-256C10,-284 34,-292 52,-284C48,-264 28,-252 4,-256Z" fill={SHADE} />
         <path d={BODY} fill={LEMON} />
@@ -107,7 +107,7 @@ export default function Genie({ mood = "hello", filled = mood === "think" ? 5 : 
           <path d="M130,-250V20H-110V-44C-60,-20 40,-20 66,-64C86,-98 84,-168 66,-232Z" fill={SHADE} opacity=".5" />
         </g>
         <g className="face">
-          <g className="eyes"><Eye kind={eyes} x={-21} /><Eye kind={eyes} x={21} /></g>
+          <g className="eyes"><Eye kind={shutEyes ? "shut" : eyes} x={-21} /><Eye kind={shutEyes ? "shut" : eyes} x={21} /></g>
           {MOUTHS[mouth]}
         </g>
         <g transform="translate(0 -84)">

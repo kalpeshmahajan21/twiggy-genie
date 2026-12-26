@@ -418,3 +418,13 @@
 - **Genie stood on names on the home page**, because she only looked for prices, buttons and bold text. Now she avoids all words. If the whole floor is
   full of names, she stands a little higher, in front of the photos. On a phone she stands small in the corner and does not walk.
 - One old test changed: the first three cards are not sorted by rating any more, by decision.
+
+## Round 5, part C: the entrance and the film (27 December)
+
+- **On a phone the second scooter came while the camera was still at the first person.** Now it waits for the camera, and the film is 16 seconds long.
+  A test checks for every moment that both scooters are inside the picture.
+- **Genie lives without a drawing loop.** Two CSS variables move her eyes to the mouse, the field or the last letter. CSS does the blinking and the waving,
+  so the browser stops it by itself when the page is hidden. With reduced motion nothing moves. Her eyes are closed in every password field.
+- **Autofill:** the blue box is covered with white, and the password step tells the browser which email belongs to it. I could not test the real
+  "Save password?" window of Chrome, because an automatic browser does not show it.
+- The address fields have no examples any more, also in the profile.

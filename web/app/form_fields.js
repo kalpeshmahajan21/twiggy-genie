@@ -50,10 +50,10 @@ export function Allergies({ chosen = [] }) {
 export function AddressFields({ saved, pinRequired, autoFocus, children }) {
   return (
     <>
-      <Field label="Flat, house, building" icon="house"><input name="address" required autoFocus={autoFocus} maxLength={300} autoComplete="address-line1" placeholder="Flat 12, Modern Colony" defaultValue={saved.address} /></Field>
-      <Field label="Street, area, landmark" icon="map"><input name="address_line2" maxLength={140} autoComplete="address-line2" placeholder="Shivajinagar, near the station" defaultValue={saved.address_line2 ?? ""} /></Field>
+      <Field label="Flat, house, building" icon="house"><input name="address" required autoFocus={autoFocus} maxLength={300} autoComplete="address-line1" defaultValue={saved.address} /></Field>
+      <Field label="Street, area, landmark" icon="map"><input name="address_line2" maxLength={140} autoComplete="address-line2" defaultValue={saved.address_line2 ?? ""} /></Field>
       <div className="two pin-row">
-        <Field label="PIN code" icon="num"><input name="pincode" required={pinRequired} inputMode="numeric" pattern={PIN} title="6 digits, the first is not 0" maxLength={6} autoComplete="postal-code" placeholder="411005" defaultValue={saved.pincode ?? ""} /></Field>
+        <Field label="PIN code" icon="num"><input name="pincode" required={pinRequired} inputMode="numeric" pattern={PIN} title="6 digits, the first is not 0" maxLength={6} autoComplete="postal-code" defaultValue={saved.pincode ?? ""} /></Field>
         {children}
       </div>
     </>

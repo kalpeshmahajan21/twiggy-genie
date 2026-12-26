@@ -36,6 +36,20 @@ test("on a phone the camera shows the person who speaks", () => {
   assert.deepEqual([1, 6.5, 8.5, 10.5].map((t) => Math.round(middle(t))), [800, 335, 1300, 800]);
 });
 
+test("on a phone both scooters are seen, and the second person gets the food after that", () => {
+  const view = (t) => Number(filmAt(t, 360, 656).viewBox.split(" ")[0]);
+  const rider = (t, side) => filmAt(t, 360, 656).drawing.match(new RegExp(`translate\\(([\\d.]+) 764\\) scale\\(${side}1.7 1.7\\)`))?.[1];
+  for (const [side, from, to] of [["-", 12.5, 12.8], ["", 13.7, 14.4]]) {
+    for (let t = from; t <= to; t += 0.05) {
+      const x = Number(rider(t, side));
+      assert.ok(x > view(t) && x < view(t) + 660, `second ${t}: the scooter is at ${x}, the picture begins at ${view(t)}`);
+    }
+  }
+  assert.equal(END, 16);
+  assert.equal(filmAt(14.4, 360, 656).drawing === filmAt(14.4, 1536, 730).drawing, false); // on a laptop the second plate is there at 13.6
+  assert.equal(filmAt(15.5, 360, 656).drawing, filmAt(15.5, 1536, 730).drawing);
+});
+
 test("the film is only for the first visit in this browser, and a browser without storage has no film", () => {
   const kept = {};
   const store = { getItem: (key) => kept[key] ?? null, setItem: (key, value) => { kept[key] = value; } };

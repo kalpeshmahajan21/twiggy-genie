@@ -1,7 +1,7 @@
 import { bubble, ease, fill, genie, INK, LEMON, line, man, mix, plate, RIDER, soundWave, at, woman } from "./film_drawings.js";
 
-// The opening film: 15 seconds, and one function of time. filmAt(t) gives the whole picture for second t, so there is nothing to remember.
-export const END = 15;
+// The opening film: 16 seconds, and one function of time. filmAt(t) gives the whole picture for second t, so there is nothing to remember.
+export const END = 16;
 const FLOOR = 760;
 const SCREEN = "M622,290a34,34 0 0 1 34,-34H944a34,34 0 0 1 34,34V640a34,34 0 0 1 -34,34H656a34,34 0 0 1 -34,-34z";
 
@@ -13,7 +13,7 @@ const CAPTIONS = [ // [from, to, words]
 ];
 
 // A phone cannot show all three at once, so the camera moves from one to the other: [second, x]
-const CAMERA = [[0, 800], [3.8, 800], [5, 335], [7.2, 335], [7.9, 1300], [8.9, 1300], [9.5, 800], [11.7, 800], [12.5, 350], [13.1, 350], [13.7, 1270], [14.3, 1270], [14.9, 800]];
+const CAMERA = [[0, 800], [3.8, 800], [5, 335], [7.2, 335], [7.9, 1300], [8.9, 1300], [9.5, 800], [11.7, 800], [12.5, 350], [13.05, 350], [13.6, 1210], [15.9, 1240]];
 
 function cameraX(t) {
   const next = CAMERA.findIndex(([second]) => second > t);
@@ -58,6 +58,8 @@ function riderAt(t, from, to, x0, x1) {
 
 // Returns {drawing, viewBox, fit, caption, captionShown}
 export function filmAt(t, width, height) {
+  const isTall = width / height < 0.95;
+  const second = isTall ? [13.3, 14.6] : [11.8, 13.3]; // the ride of the second scooter. On a phone it waits for the camera
   const screen = ease(3.3, 4.6, t);
   const drawn = ease(3.9, 5.4, t); // the lines of the people, then their colours
   const filled = ease(5, 5.7, t);
@@ -67,7 +69,7 @@ export function filmAt(t, width, height) {
     `<path d="M-900,${FLOOR}H2500" stroke="${INK}" stroke-width="6" opacity="${ease(3.3, 4.2, t)}"/>`,
     at(205, FLOOR, 1, woman(drawn, filled, sheSpeaks ? mouth : 0, t > 12.9)),
     line("M1090,602H1256M1112,602V760M1234,602V760", drawn), // his table
-    at(1410, FLOOR, 1, man(drawn, filled, heSpeaks ? mouth : 0, t > 13.3)),
+    at(1410, FLOOR, 1, man(drawn, filled, heSpeaks ? mouth : 0, t > second[1])),
     fill(SCREEN, "#fff6c9", screen) + line(SCREEN, screen, 9) + line("M800,674V756M700,757H900", screen, 9),
     genieAt(t, sheSpeaks || heSpeaks),
     dishesAt(t),
@@ -78,12 +80,11 @@ export function filmAt(t, width, height) {
     bubble(235, 300, 130, "Yes", comesAndGoes(10.3, 11.9, t), LEMON),
     bubble(1375, 262, 130, "हाँ", comesAndGoes(10.7, 11.9, t), LEMON),
     riderAt(t, 11.6, 13, 720, 560),
-    riderAt(t, 11.8, 13.3, 880, 1130),
+    riderAt(t, ...second, 880, 1130),
     plate(308, 548, 0.66, 0, ease(12.7, 13.2, t)), // the food is there
-    plate(1173, 572, 0.8, 1, ease(13.1, 13.6, t)),
+    plate(1173, 572, 0.8, 1, ease(second[1] - 0.2, second[1] + 0.3, t)),
   ].join("");
 
-  const isTall = width / height < 0.95;
   const half = (330 * height) / width;
   const [from, to, caption] = CAPTIONS.find(([begin, end]) => t >= begin && t < end) ?? [0, 0, ""];
   return {

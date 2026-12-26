@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { call, forgetToken, saveToken } from "./api";
 import { AddressFields, Allergies, Diets, Field, ONLY_EIGHT, PasswordField, Tiles } from "./form_fields";
-import Genie, { Logo } from "./genie";
+import { Logo } from "./genie";
 import { Back } from "./icons";
 import { CityIcon, FoodPattern } from "./line_drawings";
+import LiveGenie from "./live_genie";
 import { CITIES } from "./profile";
 import { callName, firstNameFrom, pageForError, passwordHint, readStep, slicesFor, STATES, STEPS, toSignup } from "./steps";
 import { isFirstVisit, markVisited } from "./visit";
@@ -56,6 +57,7 @@ function Question({ step, answers, problem }) {
     return (
       <>
         <h1>Choose a password.</h1>
+        <input type="text" autoComplete="username" value={answers.email} readOnly hidden /> {/* so "Save password?" in the browser knows the email */}
         <PasswordField minLength={8} maxLength={128} autoFocus autoComplete="new-password" defaultValue={answers.password} onChange={read} />
         <p className={`hint ${password.length >= 8 ? "good" : ""}`} aria-live="polite">{passwordHint(password)}</p>
       </>
@@ -162,7 +164,7 @@ export default function Entrance({ onLogIn }) {
       <section className="side">
         <FoodPattern width={900} height={1000} />
         <div className="say"><p className="logo"><Logo size={58} />CraveGenie</p><p>Say what you crave. Genie finds it, you say yes.</p></div>
-        <div className="on-white"><Genie mood={isQuestion ? MOODS[view] : "hello"} filled={isQuestion ? slicesFor(view) : 8} /></div>
+        <LiveGenie mood={isQuestion ? MOODS[view] : "hello"} filled={isQuestion ? slicesFor(view) : 8} />
       </section>
       <section className="pane">
         <FoodPattern width={1100} height={1000} seed={11} />
