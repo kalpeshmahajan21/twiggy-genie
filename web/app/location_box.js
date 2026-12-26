@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { call } from "./api";
-import { findPlace } from "./location";
+import { shareLocation } from "./share_location";
 
 // Says why, and asks the browser only after a press. onChange: the place on the server is new or gone.
 export default function LocationBox({ located, onChange }) {
@@ -21,10 +21,7 @@ export default function LocationBox({ located, onChange }) {
     setBusy(false);
   }
 
-  async function share() {
-    const place = await findPlace(navigator.geolocation);
-    return (await call("/api/me/location", "PUT", place)).message;
-  }
+  const share = async () => (await shareLocation()).message;
 
   async function remove() {
     await call("/api/me/location", "DELETE");

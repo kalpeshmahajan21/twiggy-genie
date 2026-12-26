@@ -1,6 +1,7 @@
 // The microphone and the loudspeaker. The logic that uses them is in voice.js.
 import { hearSound, speakText } from "./api";
 import { createEndOfSpeech, createInterruption, createSpeaker, createVoice, toWav } from "./voice";
+import { loudnessOf } from "./voice_level";
 
 const RATE = 16000; // samples per second. Enough for speech, and small to send
 const BEFORE = 500; // milliseconds that are kept from before Genie noticed the person
@@ -8,7 +9,7 @@ const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, mill
 
 export const canUseVoice = () => Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 
-function createRecorder(context) {
+function createRecorder(context, onLoudness) {
   let stream = null;
   let stopRunning = () => {};
 
@@ -31,7 +32,8 @@ function createRecorder(context) {
       let isOver = onTalk ? null : createEndOfSpeech();
       const timer = setInterval(() => {
         meter.getFloatTimeDomainData(wave);
-        const loudness = Math.sqrt(wave.reduce((sum, value) => sum + value * value, 0) / wave.length);
+        const loudness = loudnessOf(wave);
+        if (isOver) onLoudness(loudness); // while Genie speaks, the screen follows her voice instead
         if (!isOver) {
           const background = isTalking(loudness);
           if (background === null) return;
@@ -69,7 +71,9 @@ function createRecorder(context) {
   return { record, close };
 }
 
-function createLoudspeaker(context) {
+function createLoudspeaker(context, onLoudness) {
+  const meter = context.createAnalyser();
+  meter.connect(context.destination);
   let playing = null;
   let backup = null; // the text that the browser reads now
   const waitLines = {}; // saved sounds, so they play at once. Until they are loaded we wait quietly
@@ -82,8 +86,17 @@ function createLoudspeaker(context) {
     return new Promise((resolve) => {
       playing = context.createBufferSource();
       playing.buffer = sound;
-      playing.connect(context.destination);
-      playing.onended = resolve;
+      playing.connect(meter);
+      const wave = new Float32Array(meter.fftSize);
+      const timer = setInterval(() => {
+        meter.getFloatTimeDomainData(wave);
+        onLoudness(loudnessOf(wave));
+      }, 50);
+      playing.onended = () => {
+        clearInterval(timer);
+        onLoudness(0);
+        resolve();
+      };
       playing.start();
     });
   }
@@ -100,6 +113,10 @@ function createLoudspeaker(context) {
         playing = new SpeechSynthesisUtterance(piece); // kept, or Chrome can forget it and never call onend
         playing.lang = language;
         if (best) playing.voice = best;
+        playing.onboundary = () => { // the browser hides the loudness of its own voice, but says when a word starts
+          onLoudness(0.12);
+          setTimeout(() => onLoudness(0.03), 120);
+        };
         playing.onend = resolve;
         playing.onerror = resolve;
         speechSynthesis.speak(playing);
@@ -142,10 +159,11 @@ function createEars() {
   return { listen, stop: () => running?.abort() };
 }
 
+// onLoudness gets the loudness (0 to 1) of the person, or of Genie while she speaks, 20 times a second.
 // Call this when the user presses the button: browsers allow sound only after a press.
-export function createBrowserVoice({ onHeard, onChange }) {
+export function createBrowserVoice({ onHeard, onChange, onLoudness }) {
   const context = new AudioContext();
   return createVoice({
-    recorder: createRecorder(context), speaker: createLoudspeaker(context), ears: createEars(), hear: hearSound, onHeard, onChange,
+    recorder: createRecorder(context, onLoudness), speaker: createLoudspeaker(context, onLoudness), ears: createEars(), hear: hearSound, onHeard, onChange,
   });
 }

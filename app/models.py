@@ -398,3 +398,35 @@ class ChatLine(BaseModel):
 
 class ChatHistory(BaseModel):
     messages: list[ChatLine]
+
+
+# ---------- Home page ----------
+
+class HomeDish(BaseModel):
+    dish_id: str
+    name: str
+    restaurant: str
+    veg_type: Literal["veg", "egg", "nonveg"]
+    price: int
+    rating: float
+    eta_minutes: int
+    distance_km: float | None = Field(description="Only for a user who shared a location")
+
+
+class BestPrice(HomeDish):
+    saving: int = Field(description="Rupees less than the next cheapest restaurant, for the same dish and size")
+    other_restaurant: str
+
+
+class HomeRestaurant(Restaurant):
+    photo_dishes: list[str] = Field(description="One or two of its own dishes that this user can order")
+
+
+class Home(BaseModel):
+    city: str
+    located: bool
+    best_price: BestPrice | None
+    dishes: list[HomeDish]
+    dishes_within_km: int | None = Field(description="The distance that was really used. null without a location")
+    restaurants: list[HomeRestaurant]
+    restaurants_within_km: int | None

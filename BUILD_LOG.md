@@ -258,3 +258,15 @@
 - A test failed because the rounded test place had the same latitude as the centre of Bengaluru. The test place moved, the check stayed.
 - The map of an order shows the home. Our website may see it, but we now remove it for other AI assistants if it is a real location.
 - Evals on Sarvam, once: 39 of 40 with no violation, and 8 of 8. The one failure is the dessert under Rs 150, which does not exist.
+
+**Design, part 1: home, chat and voice (26 Dec)**
+
+- I decided: the look, the Genie character, the photos and the three layouts, in a design pack. Claude built it from that pack.
+- Claude decided: "best price" shows the difference to the next cheapest restaurant. The difference to the dearest one would look
+  better, but it would be an exaggeration.
+- Claude decided: photos in the chat only for dishes that the answer names. The search finds more, and a photo of a dish that Genie
+  does not talk about would confuse.
+- What broke: the website tests could not load `api.js` after it got an import. The new function moved to its own file.
+- What changed: the bill was shown twice, as a card and as text. In a running chat the card now has the numbers, and the text under it
+  is only the question. The spoken answer is unchanged.
+- The voice screen was checked with a fake microphone and a fake answer sound, so it used no voice credit.

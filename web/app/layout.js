@@ -1,13 +1,19 @@
+import { IBM_Plex_Sans, IBM_Plex_Sans_Devanagari } from "next/font/google";
 import "./style.css";
+
+const latin = IBM_Plex_Sans({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600"], variable: "--latin" });
+const hindi = IBM_Plex_Sans_Devanagari({ subsets: ["devanagari"], weight: ["400", "500", "600"], variable: "--hindi" });
 
 export const metadata = {
   title: "CraveGenie",
   description: "CraveGenie, the AI ordering assistant for Twiggy",
 };
 
+export const viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#ffffff" };
+
 export default function Layout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${latin.variable} ${hindi.variable}`}>
       <body>{children}</body>
     </html>
   );

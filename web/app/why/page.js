@@ -26,7 +26,7 @@ export default function WhyPage() {
 
   return (
     <main className="why">
-      <Link href="/">Back to the chat</Link>
+      <Link href="/">Back to the home page</Link>
       <h1>Why Engine: why were dishes left out?</h1>
       <p><strong>Simulated data.</strong> These searches come from tests and demo users, not from real customers.</p>
       {problem && <p className="error" role="alert">{problem}</p>}

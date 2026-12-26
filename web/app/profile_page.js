@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { call } from "./api";
 import Learned from "./learned_list";
@@ -95,7 +96,9 @@ export default function ProfilePage({ onClose, onLogOut }) {
       {profile && <Learned onProblem={showProblem} />}
       {message && <p role="status">{message}</p>}
       {error && <p role="alert" className="error">{error}</p>}
-      <button className="link" onClick={onClose}>Back to the chat</button>
+      <p><Link href="/why">Why Engine: why dishes were left out</Link></p>
+      <button className="link" onClick={onClose}>Back to the home page</button>
+      <button className="link" onClick={onLogOut}>Log out</button>
     </main>
   );
 }

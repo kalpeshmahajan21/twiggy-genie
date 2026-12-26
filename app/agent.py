@@ -300,6 +300,9 @@ async def run_tool(turn, name, args, refused=None):
     if not ok:
         log.warning("%s refused: %s", name, result.split("\n")[0])  # the next lines can repeat the user's words
     turn.emit({"type": "tool_end", "name": name, "ok": ok, "note": "" if ok else REFUSED_LINES.get(name, "Trying another way")})
+    if ok and name in ("search_restaurants", "get_menu"):
+        found = shorten(name, result)
+        show_dishes(turn.emit, found.get("options") or found.get("dishes", []), found.get("restaurant"))
     if ok and name == "add_to_cart":
         turn.emit({"type": "cart", "cart": result})
         result = after_adding(turn, args, dish_name, result)
@@ -313,6 +316,13 @@ async def run_tool(turn, name, args, refused=None):
         turn.emit({"type": "cart", "cart": result["cart"]})
         result["cart"] = {**result["cart"], "wallet": result["wallet"]}  # for the second question above Rs 2,000
     return ok, result
+
+
+def show_dishes(emit, dishes, restaurant=None):
+    """Send the found dishes to the screen, for their photos. The screen shows those that the answer mentions."""
+    if dishes:
+        emit({"type": "dishes", "dishes": [{"dish_id": dish["dish_id"], "name": dish["name"], "price": dish["price"],
+                                            "restaurant": restaurant or dish["restaurant"]} for dish in dishes]})
 
 
 def tool_answer(call, ok, result):
@@ -348,6 +358,7 @@ async def answer_mood(user, emit, text, dishes):
     if dishes:
         call = {"name": "search_restaurants", "args": {"query": dishes[0]["name"]}}
         options = [{**short_dish(dish), "restaurant": dish["restaurant"], "restaurant_id": dish["restaurant_id"]} for dish in dishes]
+        show_dishes(emit, options)
         note = "We offered these because the user feels low. Add one only after the user chose it. If a yes is unclear, ask which one"
         saved = [("model", [{"functionCall": call}]),
                  ("tool", [{"functionResponse": {"id": None, "name": call["name"], "response": {"options": options, "note": note}}}])]
@@ -382,6 +393,7 @@ async def place_agreed(turn, bill_id):
 
 async def offer_dish(turn, text, dish):
     """Offer one dish. It is saved like a search, with "offer", so a yes adds exactly this dish. A yes here only makes a bill."""
+    show_dishes(turn.emit, [dish])
     call = {"name": "search_restaurants", "args": {"query": dish["name"]}}
     response = {"offer": {"dish_id": dish["dish_id"], "quantity": dish["quantity"]},
                 "options": [{key: dish[key] for key in ("dish_id", "name", "price", "restaurant", "restaurant_id")}],

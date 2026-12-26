@@ -26,6 +26,16 @@ Press "Try as a regular customer" to see what Genie learns. It is the same demo 
 made-up orders, always labelled as such, and never counted in the Why Engine. Open Profile to see what Genie learned. Then say
 "my usual please", answer yes to the bill, and Genie asks if this dish should be your usual.
 
+## The design
+
+- **One character:** Genie, a lemon drawn in code. The lemon slice on the belly is also the logo, the favicon and the voice light.
+- **Calm page:** white, ink black and light grey. Lemon is only for the main button, the voice button and Genie. The font is IBM Plex Sans.
+- **Home:** the best price, top dishes and top restaurants, all from our data and all checked for diet, allergies, budget and opening.
+- **Voice screen:** opens as a circle from the pressed button. The light and the slice move with the real loudness of the voice.
+- **Three layouts:** one column on a phone, wider rows on a tablet, and Genie next to the home page on a laptop.
+
+The dish photos are **AI-made examples**, not photos of the restaurants' food. For allergies, trust the dish details, not the photo.
+
 ## Test logins
 
 These two users are public on purpose, so do not enter a real address. Everyone who logs in shares their cart and chat.
@@ -172,6 +182,8 @@ assistant, so there the assistant itself must wait for the yes.
 | Order updates pushed into the chat by the server (SSE) | Works |
 | "Your usual?" from past orders, with all checks done again | Works |
 | Suggestions by time of day in India | Works |
+| Home page with the best price, top dishes and top restaurants (`GET /api/home`) | Works. The titles name the distance that was really used |
+| Design for phone, tablet and laptop | Part 1 is done: home, chat and voice. The first steps, the bill and tracking design, and the profile design are not done yet |
 | Learning from orders: asks once, saves only after a yes, and can be seen, deleted and turned off in Profile | Works. The 30 days are shown with sample history, because nobody has used the app for a month |
 | Location: nearest city, distance, delivery time, nearest first, and "what is good nearby?" | Works. Tested with set positions, not by walking around with a phone |
 | Mood: a kind sentence, up to two safe dishes, and a saved comfort food | Works in English, Hindi and Hinglish, also without AI |

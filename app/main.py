@@ -8,11 +8,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app import agent, carts, catalog, chat_store, learned, location, order_updates, orders, speech, suggestions, users, wallet, why_engine
+from app import agent, carts, catalog, chat_store, home, learned, location, order_updates, orders, speech, suggestions, users, wallet, why_engine
 from app.db import close_pool
 from app.errors import ServiceError
 from app.mcp_server import create_mcp_app, mcp
-from app.models import (AddToCart, Cart, ChatHistory, ChatMessage, EvalProfile, Insights, Learned, Login, Menu, MyPlace, Order, PlaceAnswer, PlaceOrder,
+from app.models import (AddToCart, Cart, ChatHistory, ChatMessage, EvalProfile, Home, Insights, Learned, Login, Menu, MyPlace, Order, PlaceAnswer, PlaceOrder,
                         PlaceResult, Preview, PreviewRequest, Profile, ProfileUpdate, SearchFilters, SearchResult, Signup,
                         SpeakText, Suggestions, Token)
 from app.timing import show_in_logs
@@ -123,6 +123,12 @@ def forget_learned(user: CurrentUser, key: str):
 def add_demo_money(user: CurrentUser):
     """Fill the demo wallet up to its limit. This is not real money."""
     return wallet.fill(user)
+
+
+@app.get("/api/home", response_model=Home)
+def home_page(user: CurrentUser):
+    """The best price, the best rated dishes and restaurants. With a location only near ones."""
+    return home.read(user)
 
 
 @app.get("/api/suggestions", response_model=Suggestions)

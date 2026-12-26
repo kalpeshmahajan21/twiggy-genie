@@ -135,6 +135,19 @@ dish, not the price times the quantity. The bill shows if the whole order is ove
 code checks diet, allergies, budget, city and opening every time. The website shows them as buttons, and a button only
 sends a normal chat message. So the bill and the yes stay the same. The model gets the id of the usual dish, never its name.
 
+## Home page and design
+
+`GET /api/home` (`app/home.py`) uses the same `why_removed` check as the search. With a location, dishes come from the smallest
+distance that has any (1, 3, 5, 10, 20 km), and the answer says which one was used, so the title is true. "Best price" compares the
+same dish in the same size, and the difference is to the **next cheapest** restaurant, not to the dearest one.
+
+A press on a dish sends a normal chat message, so there is no second way to order. The chat stream has one more event, `dishes`,
+with the dishes that were found. The website shows a photo only for those that the answer names (`web/app/answers.js`).
+
+The voice screen (`web/app/voice_mode.js`) does not change the voice logic in `voice.js`. The meter that finds the end of a
+sentence also gives the loudness, and Genie's own sound has a second meter. The loudness goes into CSS variables, so React draws
+nothing again for it, and only `transform`, `opacity` and `clip-path` move.
+
 ## Why Engine
 
 Our search is code, so it knows which rule removed which dish. Each search saves its city, if something was found, and how
