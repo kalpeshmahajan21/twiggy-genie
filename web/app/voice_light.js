@@ -1,12 +1,15 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Genie from "./genie";
 import { glow, mouthOpen, pieceSizes } from "./voice_level";
+import { voiceNote } from "./voice_words";
 
 const LABELS = { off: "", listening: "Listening", thinking: "One moment", speaking: "Speaking" };
 const MOODS = { off: "hello", listening: "listen", thinking: "think", speaking: "speak" };
 
-// The light at the bottom of the chat and Genie in front of it, while the user talks with her. loudness.current is from 0 to 1.
-export default function VoiceLight({ on, status, loudness, onTap }) {
+// Voice mode: a big Genie in front of the light, and the user's own last words. Her words only come with "Show text".
+// loudness.current is from 0 to 1.
+export default function VoiceLight({ on, status, loudness, mine, hers, onTap }) {
+  const [showText, setShowText] = useState(false);
   const box = useRef(null);
   const state = on ? status?.state ?? "off" : "off";
 
@@ -32,10 +35,15 @@ export default function VoiceLight({ on, status, loudness, onTap }) {
   return (
     <div ref={box} className="voice">
       <div className="sea"><i className="light sky" /><i className="light cloud" /><i className="light lemon" /></div>
-      <div className="host">
-        {on && <button type="button" className="tap" onClick={onTap} disabled={state !== "speaking"} aria-label="Stop Genie and speak"><Genie mood={MOODS[state]} /></button>}
-        <span role="status">{LABELS[state]}{state !== "off" && status.backup && " with the browser’s own voice service"}{["speaking", "listening"].includes(state) && status.text && <small className="grey">{status.text}</small>}</span>
-      </div>
+      {on && (
+        <div className={`host ${showText ? "with-text" : ""}`}>
+          <button type="button" className="tap" onClick={onTap} disabled={state !== "speaking"} aria-label="Stop Genie and speak"><Genie mood={MOODS[state]} /></button>
+          <span className="grey" role="status">{[LABELS[state], voiceNote(status)].filter(Boolean).join(". ")}</span>
+          <p className="my-words">{mine}</p>
+          {showText && <p className="her-words">{hers}</p>}
+          <button type="button" className="show-text" aria-pressed={showText} onClick={() => setShowText(!showText)}>{showText ? "Hide text" : "Show text"}</button>
+        </div>
+      )}
     </div>
   );
 }

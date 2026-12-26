@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import Genie from "./genie";
-import { BLOCK, kmBetween, minutesLeft, placeOn, shareOfWay, stepStates, streets } from "./tracking";
+import Rider from "./rider";
+import { BLOCK, facesLeft, kmBetween, minutesLeft, placeOn, shareOfWay, stepStates, streets } from "./tracking";
 
 const TILT = "skewY(-9) skewX(7)"; // the whole town is drawn a little from the side
 const time = (at) => new Date(at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
@@ -26,7 +26,7 @@ function Town({ order }) {
   const top = Math.min(...corners.map((c) => c.y)) - 90;
   const box = [left, top, Math.max(...corners.map((c) => c.x)) + 90 - left, Math.max(...corners.map((c) => c.y)) + 70 - top];
   return (
-    <svg className="town" viewBox={box.join(" ")} role="img" aria-label="Map with the restaurant, your home and Genie with the food. It is simulated">
+    <svg className="town" viewBox={box.join(" ")} role="img" aria-label="Map with the restaurant, your home and the rider with the food. It is simulated">
       <defs>
         <pattern id="streets" width={BLOCK.x} height={BLOCK.y} patternUnits="userSpaceOnUse" patternTransform={TILT}>
           <rect width={BLOCK.x} height={BLOCK.y} fill="#eceef0" />
@@ -41,7 +41,7 @@ function Town({ order }) {
       <rect x={end.x - 13} y={end.y - 13} width="26" height="26" rx="7" fill="#17181a" /><circle cx={end.x} cy={end.y} r="4" fill="#fff" />
       <text x={start.x} y={start.y + 32}>{order.restaurant}</text>
       <text x={end.x} y={end.y - 24}>Home</text>
-      <g className="rider" style={{ transform: `translate(${here.x}px, ${here.y}px)` }}><Genie mood="carry" x="-32" y="-60" width="64" height="66" /></g>
+      <g className="rider" style={{ transform: `translate(${here.x}px, ${here.y}px)` }}><Rider left={facesLeft(road, share)} /></g>
     </svg>
   );
 }

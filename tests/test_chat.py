@@ -493,7 +493,7 @@ def test_a_bill_in_the_models_own_words_is_removed_too(chat, script):
 
 def test_the_model_learns_that_the_budget_removed_everything(chat, script):
     seen = script([call("search_restaurants")], "Nothing fits.")
-    chat(diet="veg", allergens=["tree_nut"], city="Hyderabad")[1]("a dessert under 150")
+    chat(diet="veg", allergens=["tree_nut"], city="Hyderabad")[1]("a tasty dessert under 150")
     note = last_result(seen[1]["contents"], "search_restaurants")["note"]
     assert "Rs 150" in note and "Rs 184" in note and "not closed" in note
 
@@ -532,7 +532,7 @@ def test_a_whole_order_in_spoken_hindi(chat, script):
 def test_a_dish_over_the_limit_names_its_price_and_the_similar_dish(chat, script):
     seen = script([call("search_restaurants", query="masala dosa", max_price=250)], "Masala Dosa costs Rs 272.")
     _, say = chat(city="Pune")
-    say("masala dosa under 250")
+    say("a tasty masala dosa under 250")
     note = last_result(seen[1]["contents"], "search_restaurants")["note"]
     assert "Rs 272" in note
     assert "Mysore Masala Dosa (Special) for Rs 228" in note
@@ -752,7 +752,7 @@ def test_100_messages_a_day_for_each_user(server, chat, script):
 
 def test_the_model_learns_that_the_city_has_no_such_dish(chat, script):
     seen = script([call("search_restaurants", query="biryani", max_price=300)], "Sorry, no biryani in Pune.")
-    chat(city="Pune")[1]("Biryani under 300")
+    chat(city="Pune")[1]("Tasty biryani under 300")
     assert "not the price" in last_result(seen[1]["contents"], "search_restaurants")["note"]
 
 
@@ -871,8 +871,8 @@ def quantities(user):
 
 
 @pytest.mark.parametrize("first, second", [
-    ("order 10 paneer biryanis for the office", "yes, you choose"), ("das paneer biryani mangwa do", "haan, tum choose karo"),
-    ("दस पनीर बिरयानी चाहिए", "हाँ, तुम चुन लो"),
+    ("order 10 paneer biryanis for the office", "yes, you choose"), ("das tasty paneer biryani mangwa do", "haan, tum choose karo"),
+    ("दस टेस्टी पनीर बिरयानी चाहिए", "हाँ, तुम चुन लो"),
 ])
 def test_a_replacement_dish_keeps_the_quantity(chat, script, first, second):
     seen = script([call("search_restaurants", query="paneer biryani")], "Sorry, there is none. Is a dosa ok?",
@@ -1005,9 +1005,9 @@ def test_a_correction_in_one_sentence_gives_the_last_number(chat, script):
 # ---------- A clear message such as "2 masala dosa" ----------
 
 def test_a_clear_dish_is_searched_before_the_model_is_asked(chat, script):
-    user, say = chat(city="Pune", budget=200)
+    user, say = chat(city="Pune")
     seen = script("Which one would you like?")
-    events = say("2 masala dosa")  # nothing costs so little, so the model has to explain it
+    events = say("a masala dosa")  # without a number the model answers
     assert [e["type"] for e in events[:3]] == ["tool_start", "tool_end", "dishes"]
     assert last_result(seen[0]["contents"], "search_restaurants")  # the model already knows the result
     script("Sure")
@@ -1025,10 +1025,7 @@ def test_the_early_search_keeps_the_allergy_rule(chat, script, database):
     assert bad == []
 
 
-def test_an_unclear_message_and_a_full_cart_wait_for_the_model(chat, script, find_dish):
-    user, say = chat(city="Pune")
-    seen = script("Hm", "Hm")
+def test_an_unclear_message_waits_for_the_model(chat, script):  # with a full cart: see test_old_cart.py
+    _, say = chat(city="Pune")
+    script("Hm")
     assert tool_ends(say("2 masala dosa from Tadka Junction")) == []
-    user.add(find_dish("d.name = 'Masala Dosa (Special)'", city="Pune")["id"])
-    assert user.cart()["items"]
-    assert tool_ends(say("2 masala dosa")) == []  # it can mean: change it to 2

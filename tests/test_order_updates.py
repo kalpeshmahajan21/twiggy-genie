@@ -187,6 +187,7 @@ def test_the_screen_gets_the_whole_slip_and_the_four_times(order, clock):
     event = read_all(user)[0]
     shown = event["order"]
     assert shown["id"] == placed["id"] == event["id"] and shown["total"] == placed["total"] and shown["restaurant"] == placed["restaurant_name"]
+    assert shown["items"][0]["rating"] > 0 and shown["eta_minutes"] > 0
     assert shown["items"][0]["unit_price"] * shown["items"][0]["quantity"] == shown["items"][0]["line_total"]
     times = [datetime.fromisoformat(step["at"]) for step in shown["steps"]]
     assert [step["name"] for step in shown["steps"]] == ["Order placed", "Preparing", "Out for delivery", "Delivered"] and times == sorted(times)

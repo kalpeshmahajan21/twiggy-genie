@@ -34,6 +34,7 @@ made-up orders, always labelled as such, and never counted in the Why Engine. Op
 - **Calm page:** white, ink black and light grey. Lemon is only for the main button, the voice button and Genie. The font is IBM Plex Sans.
 - **Home:** the best price, top dishes and top restaurants, all from our data and all checked for diet, allergies, budget and opening.
 - **The page follows Genie:** a search opens the list of dishes, a bill opens the paper slip, and a placed order opens the map.
+- **Voice mode shows only your own words**, with a big Genie. "Show text" shows her words too, for people who cannot hear.
 - **Voice:** a part of the chat. The light moves with the loudness, Genie's mouth moves with her sound, and her words appear while she says them.
 - **Three layouts:** tabs at the bottom on a phone and a tablet, and on a laptop the pages on the left with the chat always on the right.
 
@@ -110,6 +111,8 @@ The next option is Rs 228, 5 minutes faster." If you name a restaurant, we stay 
 only restaurants in our own dataset, never prices of other apps.
 
 **Demo wallet.** This is demo money. There is no real payment, and we never ask for a card.
+"Pay with" is always on the Order page. If the wallet is off, "Turn on" or saying "Demo wallet से pay करो" turns it on with Rs 2,000
+and makes a new bill. "how did I pay?" is answered from the last order.
 
 - Each "Try the demo" user starts with Rs 2,000. With your own account, turn it on in Profile and choose a limit.
 - The bill shows the demo money now and after the order. We take it only after a clear yes. Cancelling gives it back once.
@@ -196,7 +199,7 @@ assistant, so there the assistant itself must wait for the yes.
 | Search with filters, menus, carts, delivery time | Works |
 | Orders with a calculated status: PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY, DELIVERED | Works |
 | MCP server with 8 typed tools and one token per user | Works. Claude Code placed a complete test order through it |
-| A dish that the city does not have | Works: says so, and offers up to 2 close dishes that pass the diet, allergy and price checks |
+| A dish that the city does not have | Works: says "Sorry, अभी … नहीं मिल रहा", names one close dish and shows all of them. Each one passes the diet, allergy and price checks. Over the budget: the real lowest price |
 | Chat agent with streaming, visible steps and a live cart | Works |
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
 | Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run, with no violation |
@@ -210,7 +213,7 @@ assistant, so there the assistant itself must wait for the yes.
 | "Try the demo": a new private user on each click | Works, up to 10 an hour for one visitor. Eval tokens have no such limit |
 | The quantity is remembered by our code, also for a replacement dish | Works in English, Hindi and Hinglish. If it is unclear, CraveGenie asks |
 | Daily limit in rupees for all users together | Works: Rs 5 for voice, then the browser's voice. Rs 3 for Sarvam chat, then Gemini |
-| Map with a rider | Simulated. The position depends only on our server's clock |
+| Map with a rider | Simulated, with a drawn rider on a scooter. The position depends only on our server's clock |
 | Order updates pushed into the chat by the server (SSE) | Works |
 | "Your usual?" from past orders, with all checks done again | Works |
 | Suggestions by time of day in India | Works |

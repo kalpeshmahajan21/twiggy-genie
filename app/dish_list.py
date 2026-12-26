@@ -4,7 +4,7 @@ The model gets only a few dishes. The screen gets every match that this user may
 Our code chooses the pick, not the model: the best rated one inside the budget, or the cheapest if the user wants that."""
 import re
 
-from app.catalog import add_details, in_a_name, matches_text, name_words, named_dish, nearest_ring, read_city, why_removed
+from app.catalog import add_details, close_dishes, in_a_name, matches_text, name_words, named_dish, nearest_ring, read_city, close_dishes, why_removed
 from app.chat_rules import ANY_PRICE
 from app.models import SearchFilters
 
@@ -40,23 +40,30 @@ def make(title, dishes, places, budget, sort):
     return shown, pick and {**pick, "restaurant": places[pick["restaurant_id"]]["name"]}
 
 
-def search(user, args, message, close=()):
-    """Every match for these search words. close: ids of the dishes we offer because the city has no match."""
+def search(user, args, message, close=False):
+    """Every match for these search words. close: the city has no match, so we show every close dish."""
     filters = SearchFilters(**{key: value for key, value in args.items() if key in SearchFilters.model_fields})
     budget = filters.max_price or user["budget"]
     if budget == ANY_PRICE:
         budget = None
+    wanted = None  # the words of a dish that exists here under exactly this name
     places, rows = read_city(user, None if close else filters.cuisine)
     dishes = [add_details(row, places[row["restaurant_id"]]) for row in rows]
     if close:
-        dishes = [dish for dish in dishes if dish["id"] in close]
+        ids = {dish["id"] for dish in close_dishes(user, filters, budget)}
+        dishes = [dish for dish in dishes if dish["id"] in ids]
     elif filters.query:
         dishes = [dish for dish in dishes if matches_text(filters.query, dish, places[dish["restaurant_id"]])]
         if in_a_name(filters.query, rows):
             dishes = [dish for dish in dishes if name_words(filters.query) <= name_words(dish["name"])]
         wanted = named_dish(filters.query, rows)
-        dishes = [dish for dish in dishes if name_words(dish["name"]) == wanted] or dishes
     dishes = [dish for dish in dishes if not why_removed(user, dish, places[dish["restaurant_id"]], filters, None)]
+    if wanted:
+        named = [dish for dish in dishes if name_words(dish["name"]) == wanted]
+        if not any(budget is None or dish["price"] <= budget for dish in named):  # not possible now, so the similar ones are shown too
+            close = not named
+            named += [dish for dish in dishes if dish not in named and (budget is None or dish["price"] <= budget)]
+        dishes = named
     near = {place["id"] for place in nearest_ring(user, [places[id] for id in {dish["restaurant_id"] for dish in dishes}])[0]}
     dishes = [dish for dish in dishes if dish["restaurant_id"] in near]
     words = (filters.query or filters.cuisine or "dishes").title()

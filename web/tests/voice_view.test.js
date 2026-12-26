@@ -1,0 +1,50 @@
+// What the screen shows while the user talks with Genie: only the user's own words.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createWalk } from "../app/walk.js";
+import { herWords, myWords, voiceNote } from "../app/voice_words.js";
+
+const LINES = [{ role: "user", text: "old" }, { role: "assistant", text: "Old answer" }];
+
+test("only the user's own words, the newest ones", () => {
+  assert.equal(myWords([], ""), "");
+  assert.equal(myWords(LINES, "do masala"), "do masala");
+  assert.equal(myWords([...LINES, { role: "user", text: "2 masala dosa" }, { role: "assistant", text: "₹572. Order?" }], ""), "2 masala dosa");
+});
+
+test("her words are only for the Show text button", () => {
+  assert.equal(herWords(LINES), "Old answer");
+  assert.equal(herWords([...LINES, { role: "user", text: "yes" }]), ""); // she has not answered yet
+  assert.equal(herWords([{ role: "user", text: "hi" }, { role: "error", text: "The connection was lost." }]), "The connection was lost.");
+});
+
+test("two notes stay: a problem with the microphone, and how to stop her in backup mode", () => {
+  assert.equal(voiceNote({ state: "listening", text: "I can't hear you. Check your microphone." }), "I can't hear you. Check your microphone.");
+  assert.equal(voiceNote({ state: "speaking", backup: true, text: "Talk over me, or tap Genie to stop her." }), "Tap Genie to stop her");
+  assert.equal(voiceNote({ state: "speaking", backup: false, text: "You can talk over me." }), "");
+  assert.equal(voiceNote({ state: "thinking", backup: true, text: "" }), "");
+  assert.equal(voiceNote(null), "");
+});
+
+function positions(isFree, { mayWalk = true, seconds = 200 } = {}) {
+  const walk = createWalk(() => 0.5);
+  const seen = [];
+  for (let time = 0; time < seconds; time += 0.05) seen.push({ time, ...walk(time, 600, isFree, mayWalk) });
+  return seen;
+}
+
+test("Genie never stops on a price or a button", () => {
+  const isFree = (x) => x > 300 && x < 400;
+  const stops = positions(isFree).filter(({ time, step }) => time > 1 && step === 0);
+  assert.ok(stops.length > 20);
+  assert.ok(stops.every(({ x }) => isFree(x)));
+});
+
+test("if there is no free place she keeps walking", () => {
+  assert.ok(positions(() => false).filter(({ time, step }) => time > 1 && step === 0).length < 10); // step is also 0 for a moment inside a walk
+});
+
+test("while Genie thinks she stands still, but only on a free place", () => {
+  const seen = positions((x) => x > 200, { mayWalk: false }).filter(({ time }) => time > 20);
+  assert.ok(seen.every(({ x, step }) => x > 200 && step === 0));
+});

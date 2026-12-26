@@ -83,7 +83,7 @@ def test_low_rated_first(chat, script, message):
 
 def test_nothing_inside_the_budget_means_no_pick(chat, script):
     seen = script([call("search_restaurants", query="dosa")], "Nothing")
-    found = the_list(chat(city="Pune")[1]("dosa under 100"))
+    found = the_list(chat(city="Pune")[1]("tasty dosa under 100"))
     assert found["pick"] is None and found["dishes"]
     assert last_result(seen[1]["contents"], "search_restaurants")["options"] == []
 

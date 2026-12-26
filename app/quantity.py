@@ -308,7 +308,13 @@ def dish_name(item, text):
 def clear_dish(text):
     """The dish, if the message is only one dish and its number, such as "2 masala dosa". Else ""."""
     items = read(text)
-    if len(items) != 1 or not isinstance(items[0].quantity, int) or not items[0].food:
+    return only_dish(text) if items and isinstance(items[0].quantity, int) else ""
+
+
+def only_dish(text):
+    """The dish, if the message names one dish and nothing else, with or without a number. Else ""."""
+    items = read(text)
+    if len(items) != 1 or not items[0].food:
         return ""
     known = ORDER_WORDS | NO | SORRY | SIGNS | FILLER | set(SMALL)
     extra = [word for word in split_words(text) if not (is_food(word) or word.isdecimal() or word in known)]

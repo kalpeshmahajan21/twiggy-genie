@@ -120,12 +120,17 @@ def number_in_budget(text):
     return None
 
 
+def without_budget(text):
+    """ "2 masala dosa under 50" becomes "2 masala dosa"."""
+    return re.sub(f"{BUDGET_BEFORE}|{BUDGET_AFTER}", " ", normal(text))
+
+
 # Common Hindi words in English letters. Words that are also English ("me", "do", "hi", "to") are left out.
 HINGLISH_WORDS = {
     "hai", "hain", "haan", "haanji", "hanji", "nahi", "nahin", "kya", "kuch", "koi", "mujhe", "mera", "bhai", "yaar",
     "chahiye", "karo", "kardo", "karna", "kar", "ke", "ki", "ka", "ko", "se", "aur", "lekin", "andar", "kam", "tak",
     "khana", "khane", "accha", "acha", "theek", "thik", "tum", "aap", "mein", "wala", "wali", "bilkul", "abhi", "bhi",
-    "hoon", "hun", "ek", "mangwao", "mangao", "chahta", "chahti", "jeena", "raha", "rahi", "aaj", "jab", "bahut", "kharab", "udaas", "dukhi", "mann", "pasand",
+    "hoon", "hun", "ek", "kaise", "hua", "paise", "diye", "mangwao", "mangao", "chahta", "chahti", "jeena", "raha", "rahi", "aaj", "jab", "bahut", "kharab", "udaas", "dukhi", "mann", "pasand",
 }
 
 
@@ -278,7 +283,7 @@ def payment_wish(text):
         return "cash"
     if words & {normal(word) for word in ADD} and words & MONEY and only_payment_words(words):
         return "add"
-    return "wallet" if words & WALLET and words & PAY else None
+    return "wallet" if words & WALLET and (words & PAY or only_payment_words(words)) else None  # "Demo wallet" is what the button says
 
 
 def only_about_payment(text):

@@ -12,11 +12,11 @@ export default function Slip({ restaurant, city, bill, order }) {
   return (
     <div className="slip-paper">
       <div className="slip">
-        <div className="slip-head"><h2>{restaurant}</h2>{city}<br />via CraveGenie</div>
+        <div className="slip-head"><h2>{restaurant}</h2>{city}</div>
         <hr />
         <Line name="Date">{date.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</Line>
         <Line name="Order ID">{order ? order.id : "after you order"}</Line>
-        {order?.payment && <Line name="Paid by">{PAID[order.payment]}</Line>}
+        {order && <Line name="Paid by">{PAID[order.payment ?? "cash"]}</Line>}
         <hr />
         <div className="slip-item"><span>Item</span><span>Qty</span><span>Price</span><span>Amount</span></div>
         {bill.items.map((item) => (

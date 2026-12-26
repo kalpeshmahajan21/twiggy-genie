@@ -337,3 +337,15 @@
 - First live check: 4.0 seconds from the end of speech to the bill, 2.3 of them on our server, without any AI. The profiler showed that the MCP
   client checked the description of every tool again for each message. I turned that second check off: 0.26 became 0.13 seconds on my
   computer. The allergy, bill and yes checks are in the service layer and did not change.
+
+## 26 December: round 3, part B (voice screen, Order page, rider)
+
+- Built: voice mode with only the user's words, a bigger Genie without the white strip, the new Order page with a photo and "Pay with" for
+  everybody, the rider on a scooter, our own sentence for a dish that is not possible, and orders with an old cart without the model.
+- What broke: I made the dish rating a required field of a cart item. Placed orders use the same model, so placing an order failed in 12 tests.
+  Now the order reads the rating too.
+- What broke: Genie never found a free place to stop, because a dish name counted as wide as its whole card. Now only the words count.
+- Seen in the pictures: on a phone "Place order" is as wide as the page, so walking Genie could take a tap that was for it. Now the tap goes
+  through her.
+- Older tests that check the notes for the model got one more word ("tasty biryani"), because our code now answers "biryani" itself. The test
+  for a full cart moved to test_old_cart.py with the new rule.

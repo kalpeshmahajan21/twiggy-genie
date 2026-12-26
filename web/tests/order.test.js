@@ -1,0 +1,55 @@
+// The Order page, the news about an order, and the rider on the map.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { billAfterCart, isNews, payChoices, platesLine, waits } from "../app/bill.js";
+import { facesLeft } from "../app/tracking.js";
+
+const BILL = { total: 572, items: [{ dish_id: "A", quantity: 2 }], eta_minutes: 30, wallet: null };
+const EMPTY = { total: 0, items: [] };
+
+test("after the yes the bill stays until Tracking is ready, but it cannot be ordered again", () => {
+  const placed = billAfterCart(BILL, EMPTY, true);
+  assert.equal(placed.total, 572);
+  assert.equal(placed.placed, true);
+  assert.equal(waits(placed), false);
+});
+
+test("a changed cart needs a new bill, also right after an order", () => {
+  assert.equal(billAfterCart(BILL, { total: 572, items: BILL.items }, false), BILL);
+  assert.equal(billAfterCart(BILL, { total: 900, items: BILL.items }, false), null);
+  assert.equal(billAfterCart(BILL, { total: 900, items: BILL.items }, true), null);
+  assert.equal(billAfterCart(BILL, EMPTY, false), null);
+  assert.equal(billAfterCart(null, EMPTY, true), null);
+});
+
+test("news about an older order does not come between the bill and the yes", () => {
+  assert.equal(isNews("ACCEPTED", BILL), false);
+  assert.equal(isNews("ACCEPTED", null), true);
+  assert.equal(isNews("ACCEPTED", { ...BILL, placed: true }), true);
+  assert.equal(isNews("PLACED", null), false); // Genie said that herself
+});
+
+test("both ways to pay are always there", () => {
+  const off = payChoices(null);
+  assert.deepEqual(off.map(({ name, chosen }) => [name, chosen]), [["Demo wallet", false], ["Cash on delivery", true]]);
+  assert.match(off[0].note, /off/);
+  assert.equal(off[0].turnOn, true);
+  const on = payChoices({ payment: "wallet", balance: 2000, balance_after: 1428, enough: true });
+  assert.deepEqual(on.map(({ chosen }) => chosen), [true, false]);
+  assert.equal(on[0].note, "₹2,000 now, ₹1,428 after");
+  assert.equal(on[0].turnOn, false);
+});
+
+test("the line under the dish says how many and how long", () => {
+  assert.equal(platesLine(2, 30), "2 plates, about 30 min");
+  assert.equal(platesLine(1, 25), "1 plate, about 25 min");
+  assert.equal(platesLine(3, null), "3 plates");
+});
+
+test("the rider looks to the left when he rides to the left", () => {
+  const west = [{ x: 0, y: 0 }, { x: -120, y: 0 }, { x: -120, y: 208 }, { x: -240, y: 208 }];
+  for (const share of [0, 0.1, 0.5, 0.9, 1]) assert.equal(facesLeft(west, share), true); // also on the street that goes down
+  assert.equal(facesLeft(west.map(({ x, y }) => ({ x: -x, y })), 0.5), false);
+  assert.equal(facesLeft([{ x: 0, y: 0 }, { x: 0, y: 104 }, { x: -120, y: 104 }], 0), true); // down first: he already looks to where he turns
+  assert.equal(facesLeft([{ x: 0, y: 0 }, { x: 0, y: 104 }], 0.5), false);
+});

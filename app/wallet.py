@@ -46,6 +46,13 @@ def give_back(conn, order):
                         (order["total"], order["user_id"])).fetchone()["wallet_balance"]
 
 
+def turn_on(user):
+    """The user chose the demo wallet while it was off. Users of /api/eval/token never get here."""
+    with transaction() as conn:
+        return conn.execute("UPDATE users SET wallet_limit = %s, wallet_balance = %s WHERE id = %s AND NOT is_eval RETURNING wallet_limit, wallet_balance",
+                            (START_LIMIT, START_LIMIT, user["id"])).fetchone()
+
+
 def fill(user):
     """Add demo money up to the limit. A higher balance, after a refund, stays."""
     with transaction() as conn:

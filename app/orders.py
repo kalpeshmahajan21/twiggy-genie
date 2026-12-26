@@ -197,7 +197,7 @@ def history(user, limit=30):
     """The orders of this user, the newest first. Also the finished and the cancelled ones."""
     with transaction() as conn:
         rows = conn.execute(
-            "SELECT o.id, o.restaurant_id, r.name AS restaurant_name, o.placed_at, o.total, o.prep_minutes, o.eta_minutes, o.cancelled_at, "
+            "SELECT o.id, o.restaurant_id, r.name AS restaurant_name, o.placed_at, o.total, o.payment, o.prep_minutes, o.eta_minutes, o.cancelled_at, "
             "o.is_sample, EXTRACT(EPOCH FROM clock_timestamp() - o.placed_at)::float / 60 AS minutes, "
             "(SELECT json_agg(json_build_object('dish_id', i.dish_id, 'name', i.name, 'quantity', i.quantity) ORDER BY i.dish_id) "
             "FROM order_items i WHERE i.order_id = o.id) AS items "
@@ -216,7 +216,8 @@ def read_order(conn, user, order_id):
         "WHERE o.id = %s AND o.user_id = %s FOR UPDATE OF o", (order_id, user["id"])).fetchone()
     if order is None:
         raise ServiceError("not_found", f"You have no order with id {order_id}", 404)
-    items = conn.execute("SELECT *, unit_price * quantity AS line_total FROM order_items "
+    items = conn.execute("SELECT *, unit_price * quantity AS line_total, "
+                         "(SELECT rating FROM dishes WHERE id = dish_id) AS rating FROM order_items "
                          "WHERE order_id = %s ORDER BY dish_id", (order_id,)).fetchall()
     status = order_status(order["minutes"], order["prep_minutes"], order["eta_minutes"], order["cancelled_at"])
     minutes_left = 0 if status == "CANCELLED" else max(0, math.ceil(order["eta_minutes"] - order["minutes"]))

@@ -124,7 +124,7 @@ unclear, such as "2 or 3 dosas", nothing is added and the user is asked. An orde
 
 ## When a city does not have a dish
 
-If no name in the city matches, `close_dishes` in `catalog.py` looks for up to 2 other dishes. A dish is close if it shares a
+If no name in the city matches, `close_dishes` in `catalog.py` looks for other dishes: the screen gets all of them, the model at most 2. A dish is close if it shares a
 word with the wish ("paneer") or is of the same kind ("biryani" and "rice"). The dataset does not say which dishes are alike,
 so the kinds are a short list written by hand. Every offer passes the same rules as a normal search. The price rule checks one
 dish, not the price times the quantity. The bill shows if the whole order is over the budget.
@@ -347,3 +347,20 @@ Users of `/api/eval/token` have `is_eval`, so they can never have a wallet.
 - **Login limit:** someone who knows an email can block its login for 15 minutes. That is the price of a limit for each email.
 - **Demo users are open to everyone:** there is no limit on how many can be made.
 - **No password reset and no email check.**
+
+## When a dish is not possible
+
+`not_possible.py` writes the sentence, not the model: "Sorry, अभी Masala Dosa नहीं मिल रहा। उसकी जगह Mysore Masala Dosa देखेंगे?". Over the
+budget it says the real lowest price. The close dish in it is saved as an offer, so a yes only makes a bill with it. It never orders.
+For a longer message the model answers, and its note begins with the same sentence.
+
+## A cart from an earlier chat
+
+If this chat has not touched the cart, "2 masala dosa" goes to the bill without the model. A cart of another restaurant, or with the same
+dish, is replaced. Other dishes stay. Genie says which of the two happened, and the bill shows everything before the yes.
+
+## Small rules of the Order page
+
+`web/app/bill.js` has them, with tests: after the yes the bill stays, with its button switched off, until the map is ready. While a bill
+waits for a yes, news about an older order is only in Tracking. `walk.js` lets Genie stop only where no price and no button is behind her,
+and over those a tap goes through her.

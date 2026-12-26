@@ -10,7 +10,7 @@ from app.chat_rules import bill_text, payment_wish, placed_text
 from app.db import transaction
 from app.errors import ServiceError
 from tests.conftest import error_code
-from tests.test_chat import DISH, call, chat, of_type, script, tool_ends  # noqa: F401
+from tests.test_chat import DISH, call, chat, of_type, reply, script, tool_ends  # noqa: F401
 from tests.test_orders import count_orders, placed, ready, run_sql, set_price  # noqa: F401
 
 HINGLISH, HINDI = "Hinglish", "Hindi in Devanagari script"
@@ -408,3 +408,60 @@ def test_cancel_in_the_chat_says_the_real_balance(demo_chat, script, message, st
 
 def test_cancel_answers_the_new_balance(demo):
     assert demo.cancel(order_id(demo)).json()["wallet_left"] == 2000
+
+
+# ---------- "Pay with" is there for everybody ----------
+
+@pytest.fixture
+def plain_chat(chat, script, signed_up):
+    """A user with an account: no demo wallet yet, and no eval user."""
+    user, say = chat()
+    user.headers = signed_up.headers
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")])
+    say("a tasty dosa")
+    return user, say
+
+
+@pytest.mark.parametrize("words", ["Demo wallet", "Demo wallet से pay करो", "pay with my demo wallet"])
+def test_choosing_the_wallet_turns_it_on(plain_chat, words):
+    user, say = plain_chat
+    assert user.get("/api/me").json()["wallet_limit"] is None
+    events = say(words)
+    paying = of_type(events, "preview")[0]["preview"]["wallet"]
+    assert (paying["payment"], paying["balance"]) == ("wallet", 2000) and count_orders(user) == 0
+    say("yes")
+    assert count_orders(user) == 1 and balance(user) == 2000 - 343
+
+
+def test_cash_works_without_a_wallet(plain_chat):
+    user, say = plain_chat
+    events = say("cash on delivery")
+    assert of_type(events, "preview") and reply(events).endswith("Shall I place the order?")
+    say("yes")
+    assert count_orders(user) == 1 and user.get("/api/me").json()["wallet_limit"] is None
+
+
+def test_an_eval_user_never_gets_a_wallet(chat, script):
+    user, say = chat()
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], "You pay in cash.")
+    say("a tasty dosa")
+    say("pay with my demo wallet")
+    assert user.get("/api/me").json()["wallet_limit"] is None
+
+
+@pytest.mark.parametrize("question, words", [
+    ("how did I pay?", "Rs 343 from your demo wallet"), ("payment kaise hua?", "demo wallet se Rs 343"), ("पेमेंट कैसे हुआ?", "demo wallet से Rs 343"),
+    ("पैसे कैसे दिए?", "demo wallet से Rs 343"), ("how is it paid?", "Rs 343 from your demo wallet"),
+])
+def test_after_the_order_genie_says_how_it_was_paid(plain_chat, script, question, words):
+    _, say = plain_chat
+    say("Demo wallet")
+    say("yes")
+    assert script() == [] and words in reply(say(question))
+
+
+def test_after_a_cash_order_she_says_cash(plain_chat, script):
+    _, say = plain_chat
+    say("yes")
+    script()
+    assert "Cash on delivery (simulated), Rs 343" in reply(say("how did I pay?"))

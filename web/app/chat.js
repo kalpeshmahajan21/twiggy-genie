@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { lastTurn } from "./answers";
 import { call, followOrders, streamChat } from "./api";
+import { billAfterCart, isNews, waits } from "./bill";
 import Conversation from "./conversation";
 import History from "./history";
 import { wakeGreeting } from "./greeting";
@@ -19,6 +20,7 @@ import { useWake } from "./use_wake";
 import { canUseVoice, createBrowserVoice } from "./voice_browser";
 import { forgetChat, rememberChat, startVisit } from "./visit";
 import VoiceLight from "./voice_light";
+import { herWords, myWords } from "./voice_words";
 import Walker from "./walker";
 
 const TOOL_NAMES = {
@@ -33,14 +35,13 @@ const TOOL_NAMES = {
 };
 
 const isLaptop = () => window.matchMedia("(min-width: 1100px)").matches; // the same number is in style.css
-const sameCart = (bill, cart) => bill && cart.total === bill.total && cart.items.length === bill.items.length;
 
 // The pages on the left and the chat on the right. page is the address, see pages.js. On a phone the chat is a page of its own.
 export default function Chat({ page, onLogOut }) {
   // Each line is {role: "user" | "assistant" | "tool" | "update" | "error" | "dishes", text, ...}
   const [lines, setLines] = useState([]);
   const [list, setList] = useState(null); // what the newest search found
-  const [bill, setBill] = useState(null); // the newest bill that waits for a yes
+  const [bill, setBill] = useState(null); // the newest bill that waits for a yes, see bill.js
   const [cart, setCart] = useState(null);
   const [orders, setOrders] = useState([]); // orders of this visit, oldest first
   const [busy, setBusy] = useState(false);
@@ -61,13 +62,14 @@ export default function Chat({ page, onLogOut }) {
   const voice = useRef(null); // made when the user first talks
   const follower = useRef(null); // pushes order updates into the chat
   const justOrdered = useRef(false);
+  const talkFrom = useRef(0); // the first line of this talk
   const visit = useRef(null); // a promise of {id}: the chat that all messages of this visit go to
   const now = useRef({}); // the newest values, for functions that live longer than one drawing
   const shownPage = useRef("home"); // the page behind the chat on a phone
   if (page !== "chat") shownPage.current = page === "results" && !list ? "home" : page;
 
   useEffect(() => {
-    now.current = { page, talking, send };
+    now.current = { page, talking, send, bill };
   });
 
   // Changes the page and its address. Back in the browser goes to the page before.
@@ -89,10 +91,13 @@ export default function Chat({ page, onLogOut }) {
       .catch(showProblem);
     follower.current = createOrderFollower({
       open: followOrders,
-      onUpdate: (text, status) => { if (status !== "PLACED") setLines((old) => [...old, { role: "update", text }]); }, // Genie said that herself
+      onUpdate: (text, status) => { if (isNews(status, now.current.bill)) setLines((old) => [...old, { role: "update", text }]); },
       onOrder: (order) => {
         setOrders((old) => (old.some((one) => one.id === order.id) ? old.map((one) => (one.id === order.id ? order : one)) : [...old, order]));
-        if (justOrdered.current && order.status === "PLACED") go("tracking");
+        if (justOrdered.current && order.status === "PLACED") {
+          setBill(null);
+          go("tracking");
+        }
         if (order.status === "PLACED") justOrdered.current = false;
       },
       wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
@@ -169,7 +174,8 @@ export default function Chat({ page, onLogOut }) {
     }
     if (event.type === "cart") {
       setCart(event.cart);
-      setBill((old) => (sameCart(old, event.cart) ? old : null)); // a changed cart needs a new bill
+      const ordered = justOrdered.current; // it can change before the next drawing
+      setBill((old) => billAfterCart(old, event.cart, ordered));
     }
     if (event.type === "preview") {
       setBill(event.preview);
@@ -244,6 +250,7 @@ export default function Chat({ page, onLogOut }) {
     if (!canUseVoice()) return showProblem(new Error("Voice does not work in this browser. Please type your message."));
     if (page === "chat" && !isLaptop()) go(shownPage.current); // the chat becomes a sheet over that page
     window.history.pushState(null, ""); // so Back closes the voice and does not leave the page
+    talkFrom.current = lines.length;
     setTalking(true);
     now.current.talking = true; // send() may run before the next drawing
     document.activeElement?.blur(); // else the space bar presses the microphone button again and does not stop Genie
@@ -318,7 +325,8 @@ export default function Chat({ page, onLogOut }) {
   const hasAllergy = Boolean(profile?.allergens.length);
   const left = shownPage.current;
   const news = [];
-  if (bill || cart?.items.length) news.push("order");
+  if (waits(bill) || cart?.items.length) news.push("order");
+  const talk = lines.slice(talkFrom.current);
   if (orders.some((order) => !["DELIVERED", "CANCELLED"].includes(order.status))) news.push("tracking");
   const micButton = (
     <button type="button" className="round" onClick={() => (talking ? stopTalking() : startTalking())} disabled={busy && !talking} aria-label={talking ? "Stop talking" : "Talk to Genie"}>
@@ -351,7 +359,7 @@ export default function Chat({ page, onLogOut }) {
         <div className="log" ref={log}>
           <Conversation lines={lines} name={profile?.name} suggested={suggested} busy={busy} partial={partial} said={said} onSend={send} onSeeAll={() => go("results")} />
         </div>
-        <VoiceLight on={talking} status={status} loudness={loudness} onTap={() => voice.current.interrupt()} />
+        <VoiceLight on={talking} status={status} loudness={loudness} mine={myWords(talk, partial)} hers={herWords(talk)} onTap={() => voice.current.interrupt()} />
         {wake.can && !talking && (
           <label className="wake">
             <input type="checkbox" role="switch" checked={wake.on} onChange={wake.toggle} />

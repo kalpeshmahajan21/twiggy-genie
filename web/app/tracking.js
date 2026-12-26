@@ -52,3 +52,13 @@ export function placeOn(road, share) {
   }
   return road.at(-1);
 }
+
+// Does the rider look to the left here? On a street that only goes down or up he looks to where he turned from or will turn to.
+export function facesLeft(road, share) {
+  const steps = road.slice(1).map((point, i) => ({ x: point.x - road[i].x, length: Math.hypot(point.x - road[i].x, point.y - road[i].y) }));
+  let left = share * steps.reduce((sum, step) => sum + step.length, 0);
+  let at = 0;
+  while (at < steps.length - 1 && left > steps[at].length) left -= steps[at++].length;
+  const across = steps.slice(0, at + 1).findLast((step) => step.x) ?? steps.slice(at).find((step) => step.x);
+  return Boolean(across) && across.x < 0;
+}

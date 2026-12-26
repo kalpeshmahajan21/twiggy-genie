@@ -10,7 +10,7 @@ MAX_QUANTITY = 99
 def read_cart(conn, user):
     """Build the cart with the full bill, always using current prices."""
     items = conn.execute(
-        "SELECT d.id AS dish_id, d.name, d.price AS unit_price, i.quantity, d.price * i.quantity AS line_total, "
+        "SELECT d.id AS dish_id, d.name, d.rating, d.price AS unit_price, i.quantity, d.price * i.quantity AS line_total, "
         "d.prep_minutes, d.restaurant_id FROM cart_items i JOIN dishes d ON d.id = i.dish_id "
         "WHERE i.user_id = %s ORDER BY d.id", (user["id"],)).fetchall()
 

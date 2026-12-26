@@ -113,7 +113,7 @@ def closeness(asked, name):
 
 
 def close_dishes(user, filters, max_price):
-    """For a dish that this city does not have: up to 2 close dishes that pass every rule, the closest first."""
+    """For a dish that this city does not have: the close dishes that pass every rule, the closest first."""
     asked = name_words(f"{filters.query or ''} {filters.cuisine or ''}")
     restaurants, dishes = read_city(user)
     found = []
@@ -126,7 +126,7 @@ def close_dishes(user, filters, max_price):
     different = {}  # the best dish of each name, so we never offer the same dish twice
     for dish in found:
         different.setdefault(dish["name"].split(" (")[0], dish)
-    return list(different.values())[:2]
+    return list(different.values())
 
 
 def why_removed(user, dish, restaurant, filters, max_price):
@@ -228,7 +228,7 @@ def search_restaurants(user, filters):
     shown = dict.fromkeys(dish["name"] for hit in found for dish in hit["matching_dishes"])  # each name once
     return {"restaurants": found, "within_km": within_km, "best_deals": [best[name] for name in shown if name in best], "removed": None if found else removed, "over_limit": over_limit,
             "no_match": no_match(user, filters) if missing else None,
-            "close_dishes": close_dishes(user, filters, max_price) if missing else [],
+            "close_dishes": close_dishes(user, filters, max_price)[:2] if missing else [],
             "similar": None if found else min(similar, key=lambda dish: dish["price"], default=None)}
 
 

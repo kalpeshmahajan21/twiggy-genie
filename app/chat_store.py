@@ -110,6 +110,13 @@ def read_chat(user):
     return {"messages": messages}
 
 
+def cart_is_old(user):
+    """True if this chat has not touched the cart yet, so what is in it comes from an earlier chat."""
+    with transaction() as conn:
+        return conn.execute("SELECT 1 FROM chat_messages WHERE chat_id = %s AND role = 'model' AND "
+                            "(parts::text LIKE '%%add_to_cart%%' OR parts::text LIKE '%%preview_order%%') LIMIT 1", (user["chat_id"],)).fetchone() is None
+
+
 def last_reply(user):
     """The last thing we wrote in this chat, or ""."""
     return next((text for row in reversed(newest_rows(user, 10)) if row["role"] == "model" and (text := message_text(row["parts"]))), "")

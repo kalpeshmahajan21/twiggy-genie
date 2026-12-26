@@ -1,19 +1,30 @@
 // Genie's walk along the bottom of the page: slow steps, a stop, a look to both sides, and back at the end.
 const SPEED = 46; // pixels per second
+const LOOK_AGAIN = 0.25; // seconds. The page can scroll under her
 
-// Returns walk(time in seconds, widest x) => {x, step, look}. step is -1 to 1 for the feet, look moves her face.
+// Returns walk(time in seconds, widest x, isFree, mayWalk) => {x, step, look}. step is -1 to 1 for the feet, look moves her face.
+// isFree(x): is there no price and no button where she would stand? She never stops on one. mayWalk is false while she thinks.
 export function createWalk(random = Math.random) {
   let x = 24;
   let direction = 1;
   let walking = false;
   let until = 2.5;
   let last = 0;
-  return (time, widest) => {
+  let nextLook = 0;
+  let free = true;
+  return (time, widest, isFree = () => true, mayWalk = true) => {
     const passed = Math.min(0.05, Math.max(0, time - last)); // after a break she does not jump
     last = time;
-    if (time > until) {
-      walking = !walking;
+    const wantsToStand = walking ? time > until || !mayWalk : time <= until || !mayWalk;
+    if (wantsToStand && time >= nextLook) {
+      free = isFree(x);
+      nextLook = time + LOOK_AGAIN;
+    }
+    const walksNow = !wantsToStand || !free;
+    if (walksNow !== walking) {
+      walking = walksNow;
       until = time + (walking ? 4 + random() * 4 : 2.6);
+      if (walking && wantsToStand) until = time; // she only looks for a free place
     }
     if (walking) x += direction * passed * SPEED;
     if (x >= widest) direction = -1;

@@ -71,12 +71,12 @@ def test_no_offer_when_the_dish_exists_in_the_city(make_user):
 
 # ---------- In the chat ----------
 
-ORDERS = [("order 10 biryanis", "has biryani"), ("das biryani chahiye", "biryani nahi hai"), ("मुझे दस बिरयानी चाहिए", "biryani नहीं है")]
+ORDERS = [("order 10 tasty biryanis", "has biryani"), ("das tasty biryani chahiye", "biryani nahi hai"), ("मुझे दस टेस्टी बिरयानी चाहिए", "biryani नहीं है")]
 
 
 def test_the_model_gets_only_the_close_dishes(chat, script):
     seen = script([call("search_restaurants", query="biryani")], "Sorry.")
-    chat(city="Pune", diet="veg")[1]("biryani")
+    chat(city="Pune", diet="veg")[1]("tasty biryani")
     result = last_result(seen[1]["contents"], "search_restaurants")
     assert len(result["options"]) == 2 and all(option["dish_id"] and option["restaurant"] for option in result["options"])
     assert "Pune" in result["note"] and "Do not search again" in result["note"]

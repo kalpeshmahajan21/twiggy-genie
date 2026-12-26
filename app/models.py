@@ -217,6 +217,7 @@ class AddToCart(BaseModel):
 class CartItem(BaseModel):
     dish_id: str
     name: str
+    rating: float | None = Field(default=None, description="Rating of this dish.")
     unit_price: int
     quantity: int
     line_total: int

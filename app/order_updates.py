@@ -26,9 +26,9 @@ def for_the_screen(order):
     """What the bill slip and the tracking page show. The times come from the same simulator as the status."""
     def at(minutes):
         return (order["placed_at"] + timedelta(minutes=minutes)).isoformat()
-    keys = ("id", "status", "item_total", "delivery_fee", "tax", "total", "payment", "refunded")
+    keys = ("id", "status", "item_total", "delivery_fee", "tax", "total", "payment", "refunded", "eta_minutes")
     return {**{key: order[key] for key in keys}, "restaurant": order["restaurant_name"], "rider_name": rider_name(order["id"]),
-            "items": [{key: item[key] for key in ("dish_id", "name", "quantity", "unit_price", "line_total")} for item in order["items"]],
+            "items": [{key: item[key] for key in ("dish_id", "name", "quantity", "unit_price", "line_total", "rating")} for item in order["items"]],
             "steps": [{"name": name, "at": at(minutes)} for name, minutes in (
                 ("Order placed", 0), ("Preparing", PREPARING_AT), ("Out for delivery", order["prep_minutes"]), ("Delivered", order["eta_minutes"]))]}
 

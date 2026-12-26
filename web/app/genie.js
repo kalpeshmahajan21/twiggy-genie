@@ -16,7 +16,6 @@ const ARMS = {
   wave: [LEFT, "M76,-122C116,-128 128,-158 126,-190"],
   ear: [LEFT, "M78,-116C124,-122 128,-158 104,-182"],
   stop: [LEFT, "M76,-122C110,-122 122,-150 122,-198"],
-  carry: ["M-80,-120C-116,-104 -112,-70 -84,-58", "M80,-120C116,-104 112,-70 84,-58"],
   up: ["M-76,-122C-116,-130 -128,-160 -124,-192", "M76,-122C116,-130 128,-160 124,-192"],
 };
 
@@ -28,7 +27,6 @@ const MOODS = {
   speak: { arms: "down", eyes: "open", mouth: "talk" },
   stop: { arms: "stop", eyes: "angry", mouth: "sad" },
   done: { arms: "up", eyes: "joy", mouth: "open" },
-  carry: { arms: "carry", eyes: "open", mouth: "smile" }, // brings the food on the map
 };
 
 const line = { stroke: INK, strokeWidth: 4.5, strokeLinecap: "round", fill: "none" };
@@ -111,13 +109,6 @@ export default function Genie({ mood = "hello", ...place }) {
           <circle r="59" cy="3" fill={SHADE} opacity=".5" />
           <Slice r={58} filled={mood === "think" ? 5 : 8} />
         </g>
-        {mood === "carry" && ( // the bag with the food
-          <g transform="translate(0 -34)">
-            <path d="M-40,-52h80l6,72h-92z" fill="#fff" />
-            <path d="M-14,-52c0,-20 28,-20 28,0" stroke={INK} strokeWidth="5" fill="none" />
-            <g transform="translate(0 -12)"><Slice r={17} /></g>
-          </g>
-        )}
       </g>
       {mood === "rest" && <g className="zzz" fill={INK}><text x="78" y="-248">z</text><text x="102" y="-272" fontSize="30">z</text></g>}
     </svg>

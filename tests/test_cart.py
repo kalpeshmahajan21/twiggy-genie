@@ -164,3 +164,9 @@ def test_a_refused_dish_does_not_empty_the_cart(make_user):
     user.add("D0001", quantity=3)
     assert user.add("D9999", replace_cart=True).status_code == 404
     assert user.cart()["items"][0]["quantity"] == 3
+
+
+def test_the_bill_has_the_rating_of_each_dish(make_user, find_dish):
+    user = make_user()
+    user.add("D0001")
+    assert [item["rating"] for item in user.cart()["items"]] == [float(find_dish("d.id = 'D0001'")["rating"])]

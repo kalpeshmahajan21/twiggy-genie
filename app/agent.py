@@ -12,12 +12,13 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import catalog, chat_store, dish_list, learned, llm, location, mood, no_ai, orders, own_data, shortcuts, suggestions, wallet
+from app import catalog, chat_store, dish_list, learned, llm, location, mood, no_ai, not_possible, orders, own_data, shortcuts, suggestions, wallet
 from app.catalog import name_words
 from app.chat_rules import (ANY_PRICE, WALLET_WORDS, asks_about_charges, asks_again, bill_text, genie_is_female, is_clear_yes, is_question, money_back_text,
-                            only_about_payment, payment_wish, placed_text, remove_bill, remove_charges, remove_health_claims, remove_questions)
+                            only_about_payment, payment_wish, placed_text, remove_bill, remove_charges, remove_health_claims, remove_questions,
+                            without_budget)
 from app.errors import ServiceError
-from app.quantity import ASK, Wish, clear_dish, has_number
+from app.quantity import ASK, Wish, clear_dish, has_number, only_dish
 from app.safety import KNOWN_ALLERGENS
 from app.timing import timed
 
@@ -152,6 +153,13 @@ def pick_first(options, result):
     return [{**short_dish(pick), "restaurant": pick["restaurant"], "restaurant_id": pick["restaurant_id"], "pick": True}, *others][:10]
 
 
+def our_sentence(result):
+    """How the model should say that a dish is not possible."""
+    if not result.get("sentence"):
+        return ""
+    return f"Begin with this sentence: \"{result['sentence']}\" Never say that the exact name is not available. "
+
+
 def shorten(tool, result):
     """Keep only what the model needs. This saves tokens on the free plan."""
     if tool == "search_restaurants":
@@ -166,9 +174,8 @@ def shorten(tool, result):
             options = [{**short_dish(dish), "restaurant": dish["restaurant"], "restaurant_id": dish["restaurant_id"]}
                        for dish in result["close_dishes"]]
             return {"options": pick_first(options, result), "note": (
-                f"{result['no_match']}. Say this first, in the reply language: the city does not have it at all, so never "
-                "say 'right now' or 'today'. Then offer only these close dishes, which are safe for this user. Do not search again, and "
-                "do not add one before the user agrees")}
+                f"{result['no_match']}. {our_sentence(result)}Offer only these close dishes, which are safe for this user. "
+                "Do not search again, and do not add one before the user agrees")}
         if result["no_match"]:
             note = f"{result['no_match']}. Tell the user this honestly in your own words. Then you may offer something else"
         if over:
@@ -178,6 +185,7 @@ def shorten(tool, result):
             note += (f". Then offer a different dish with a similar name: {similar['name']} for Rs {similar['price']}. "
                      "Do not search again, and do not add it before the user agrees")
         if note:
+            note += f". {our_sentence(result)}".rstrip()
             return {"options": [], "removed": result["removed"], "note": note.removeprefix(". ")}
         return {"options": pick_first(options, result), "removed": result["removed"], **({"within_km": result["within_km"]} if result["within_km"] else {})}
     if tool == "get_menu":
@@ -335,8 +343,9 @@ async def run_tool(turn, name, args, refused=None):
         if name == "get_menu":
             shown, _ = dish_list.menu({**turn.user, "budget": turn.budget or turn.user["budget"]}, result, turn.message)
         else:
-            close = [dish["id"] for dish in result["close_dishes"]]
-            shown, result["pick"] = await in_thread(dish_list.search, turn.user, search_args(turn, args), turn.message, close)
+            missing = bool(result["close_dishes"])
+            shown, result["pick"] = await in_thread(dish_list.search, turn.user, search_args(turn, args), turn.message, missing)
+            result["sentence"] = not_possible.text(result, args["query"], turn.language) if args.get("query") else ""
         result["screen"] = [{**{key: dish[key] for key in ("dish_id", "name", "price")}, "pick": dish["dish_id"] == shown["pick"]}
                             for dish in shown["dishes"]]
         if shown["dishes"]:
@@ -364,6 +373,8 @@ def show_dishes(emit, dishes):
 def tool_answer(call, ok, result):
     """The answer to a tool call, in the form that the model reads."""
     response = shorten(call["name"], result) if ok else {"error": result}
+    if ok and result.get("offer"):
+        response = {**response, "offer": result["offer"]}  # a yes adds exactly this dish, see offered_dish in chat_store.py
     notes = {"screen": result["screen"]} if ok and result.get("screen") else {}  # only for our code, see shortcuts.py
     return {"functionResponse": {"id": call.get("id"), "name": call["name"], "response": response}, **notes}
 
@@ -455,20 +466,20 @@ async def offer_dessert(turn):
 
 
 async def answer_learned(turn, message):
-    """The user answered one of our questions about what they love, or asked for their usual place. True if our code answered."""
-    if not learned.is_on(turn.user):
-        return False
+    """The user answered one of our offers or questions, or asked for their usual place. True if our code answered."""
     agreed, refused = is_clear_yes(message), mood.is_no(message)
-    if (agreed or refused) and learned.is_question(await in_thread(chat_store.last_reply, turn.user)):
-        await finish(turn, await in_thread(learned.answer_question, turn.user, agreed, turn.language))
-        await offer_dessert(turn)
-        return True
     offer = await in_thread(chat_store.offered_dish, turn.user)
     if offer and refused:
         await finish(turn, learned.WORDS[turn.language]["fine"])
         return True
     if offer and agreed:
         return await add_offered(turn, offer)
+    if not learned.is_on(turn.user):
+        return False
+    if (agreed or refused) and learned.is_question(await in_thread(chat_store.last_reply, turn.user)):
+        await finish(turn, await in_thread(learned.answer_question, turn.user, agreed, turn.language))
+        await offer_dessert(turn)
+        return True
     if learned.asks_for_usual(message):
         usual = await in_thread(suggestions.usual_now, turn.user)
         if usual and usual["learned"] == "place" and usual["can_order"]:
@@ -478,7 +489,27 @@ async def answer_learned(turn, message):
     return False
 
 
-async def add_offered(turn, offer):
+def instead(turn, result, dish):
+    """If this dish is not possible: our sentence about it, with a close dish that a yes puts on the bill. Else ""."""
+    text = not_possible.text(result, dish, turn.language)
+    if text and result["pick"]:
+        result["offer"] = {"dish_id": result["pick"]["id"], "quantity": 1}  # the user's own number is put in later
+    return text
+
+
+async def add_to_old_cart(turn, cart, pick):
+    """The cart still has dishes from an earlier chat. The user hears what happens to them, and sees it on the bill."""
+    same_food = all(name_words(item["name"]) == name_words(pick["name"]) for item in cart["items"])
+    replace = same_food or cart["restaurant"]["id"] != pick["restaurant_id"]  # a cart has one restaurant
+    note = "" if same_food else not_possible.about_old_cart(cart["items"], replace, turn.language)
+    turn.cart_items = [] if replace else cart["items"]
+    added = await add_offered(turn, {"dish_id": pick["id"], "quantity": 1, "mode": "set", "replace_cart": replace}, note)
+    if not added:
+        turn.cart_items = cart["items"]  # nothing changed
+    return added
+
+
+async def add_offered(turn, offer, note=""):
     """Put the offered dish in the cart and show the bill. False if that is not possible: then the model explains it."""
     saved = []
     for name, args in (("add_to_cart", offer), ("preview_order", {})):
@@ -488,7 +519,7 @@ async def add_offered(turn, offer):
         if not ok:
             await in_thread(chat_store.save, turn.user, *saved)
             return False
-    await finish(turn, bill_text(result, turn.language), *saved)
+    await finish(turn, note + bill_text(result, turn.language), *saved)
     return True
 
 
@@ -553,10 +584,10 @@ async def answer_own_data(turn, message, side_question):
     return True
 
 
-async def answer_payment(turn, message):
+async def answer_payment(turn, message, turned_on):
     """The user only spoke about paying: "cash on delivery" or "add demo money". Our code answers and shows the new bill."""
     words, text = WALLET_WORDS[turn.language], ""
-    if payment_wish(message) == "add":
+    if turned_on or payment_wish(message) == "add":
         filled = await in_thread(wallet.fill, turn.user)
         text = words["filled"].format(balance=filled["wallet_balance"])
     call = {"name": "preview_order", "args": {}}
@@ -582,21 +613,25 @@ async def order_from_screen(turn, message):
     dish_id = shortcuts.on_screen(message, await in_thread(chat_store.on_screen, turn.user))
     cart = (await turn.mcp.call_tool("view_cart", {})).structured_content
     if not dish_id and len(cart["items"]) == 1 and shortcuts.wants_cheaper(message):
-        pick = await search_first(turn, " ".join(sorted(name_words(cart["items"][0]["name"]))))
+        pick, sorry = await search_first(turn, " ".join(sorted(name_words(cart["items"][0]["name"]))))
+        if sorry:
+            await finish(turn, sorry)
+            return True
         dish_id = pick and pick["id"]
     return bool(dish_id) and await add_tapped(turn, dish_id)
 
 
 async def search_first(turn, dish):
-    """Do the search that the model would ask for. Returns the dish that our code would order, or None."""
+    """Do the search that the model would ask for. Returns (the dish that our code would order or None, our sentence if it is not possible)."""
     call = {"name": "search_restaurants", "args": {"query": dish}}
     ok, result = await run_tool(turn, call["name"], call["args"])
+    sorry = instead(turn, result, dish) if ok else ""
     parts, answers = [{"functionCall": call}], [tool_answer(call, ok, result)]
     await in_thread(chat_store.save, turn.user, ("model", parts), ("tool", answers))
     if not ok or any(result[key] for key in ("no_match", "over_limit", "similar", "close_dishes")):
-        return None  # the model has to explain it
+        return None, sorry  # without our sentence the model has to explain it
     pick = result["pick"]
-    return pick if pick and name_words(dish) <= name_words(pick["name"]) else None
+    return pick if pick and name_words(dish) <= name_words(pick["name"]) else None, ""
 
 
 async def answer(user, message, token, port, emit, usage, deadline, tapped=None, again=None, interrupted_at=None):
@@ -624,11 +659,15 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
         tools = await list_tools(mcp)
         wish = await in_thread(chat_store.load_wish, user)
         turn = Turn(mcp, user, budget, language, {tool["name"] for tool in tools}, emit, message, wish)
-        if wallet.is_on(user):
-            turn.payment = await in_thread(chat_store.payment_from_chat, user)
+        turned_on = False
+        if payment_wish(message) in ("wallet", "add") and not wallet.is_on(user) and not user["is_eval"]:
+            turn.user = user = {**user, **await in_thread(wallet.turn_on, user)}
+            turned_on = True
+        if not user["is_eval"] or wallet.is_on(user):
+            turn.payment = await in_thread(chat_store.payment_from_chat, user) if wallet.is_on(user) else None
             if only_about_payment(message):
                 turn.cart_items = (await mcp.call_tool("view_cart", {})).structured_content["items"]
-                await answer_payment(turn, message)
+                await answer_payment(turn, message, turned_on)
                 return
         if tapped and await add_tapped(turn, tapped):
             return
@@ -645,12 +684,17 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
             return
         if await order_from_screen(turn, message):
             return
-        dish = "" if (await mcp.call_tool("view_cart", {})).structured_content["items"] or side_question else clear_dish(message)
+        cart = (await mcp.call_tool("view_cart", {})).structured_content
+        is_free = not cart["items"] or has_number(message) and await in_thread(chat_store.cart_is_old, user)
+        dish = clear_dish(message) if is_free and not side_question else ""
         searched = 0
         if dish:  # "2 masala dosa": search now, so the dishes are on the screen at once
-            pick = await search_first(turn, dish)
+            pick, sorry = await search_first(turn, dish)
             searched = 1
-            if pick and has_number(message) and await add_offered(turn, {"dish_id": pick["id"], "quantity": 1}):  # the user's own number is put in there
+            if sorry:
+                await finish(turn, sorry)
+                return
+            if pick and has_number(message) and await add_to_old_cart(turn, cart, pick):  # the user's own number is put in there
                 return
 
         history = await in_thread(chat_store.load_history, user)
@@ -719,7 +763,7 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
                     await in_thread(chat_store.save, user, ("model", [{"text": text}]))  # it was sent while it came
                 return
 
-            answers, money_back = [], ""
+            answers, money_back, sorry = [], "", ""
             for call in calls:
                 name = call["name"]
                 searches += name == "search_restaurants"
@@ -740,8 +784,13 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
                     side_question = True  # no clear yes. Our code shows the bill again and asks, not the model
                 if ok and name == "cancel_order" and result["refunded"]:
                     money_back = money_back_text(result, language)
+                if ok and name == "search_restaurants" and only_dish(without_budget(message)):
+                    sorry = instead(turn, result, only_dish(without_budget(message)))
                 answers.append(tool_answer(call, ok, result))
 
+            if sorry and len(calls) == 1:
+                await finish(turn, sorry, ("model", parts), ("tool", answers))
+                return
             if money_back and len(calls) == 1:  # the model could tell an old balance
                 await finish(turn, money_back, ("model", parts), ("tool", answers))
                 return
