@@ -114,12 +114,13 @@ export default function TrackingPage({ orders }) {
   return (
     <>
       <Town key={order.id} order={order} preview={preview} onPreviewEnd={() => setPreview(false)} />
-      {preview && <p className="preview-sign" role="status">Preview</p>}
+      <div className="track">
       {orders.length > 1 && (
         <div className="chips over-map" role="group" aria-label="Your orders">
           {orders.map((one) => <button key={one.id} aria-pressed={one === order} onClick={() => { setPreview(false); setChosen(one.id); }}>{one.restaurant}</button>)}
         </div>
       )}
+      {preview && <p className="preview-sign" role="status">Preview</p>}
       <div className="track-card">
         <div className="stats">
           <span><b>{minutes ? `${minutes} min` : "Here"}</b><small className="grey">{minutes ? "to arrive" : "enjoy your food"}</small></span>
@@ -134,6 +135,7 @@ export default function TrackingPage({ orders }) {
           <p className="grey">The map and the rider are simulated.</p>
           <button className="ride-button" disabled={preview} onClick={() => setPreview(true)}>Preview the ride</button>
         </div>
+      </div>
       </div>
     </>
   );

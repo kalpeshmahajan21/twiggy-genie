@@ -3,7 +3,7 @@ import "./style.css";
 
 const latin = IBM_Plex_Sans({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600"], variable: "--latin" });
 const hindi = IBM_Plex_Sans_Devanagari({ subsets: ["devanagari"], weight: ["400", "500", "600"], variable: "--hindi" });
-const mono = IBM_Plex_Mono({ subsets: ["latin", "latin-ext"], weight: ["400", "600"], variable: "--mono", preload: false }); // for the bill slip
+const mono = IBM_Plex_Mono({ subsets: ["latin", "latin-ext"], weight: ["400", "600"], variable: "--mono", display: "block", adjustFontFallback: false }); // for the bill. It loads with the page, so the first bill never has another font
 
 export const metadata = {
   title: "CraveGenie",

@@ -1,5 +1,6 @@
 """The page lets the card of the dish glow that Genie is naming. So the answer says which letters are about which dish."""
 from app import choices, options
+from app.dish_list import first_cards
 from tests.test_chat import call, chat, no_ai, of_type, script  # noqa: F401
 from tests.test_choices import pune  # noqa: F401
 
@@ -46,3 +47,24 @@ def test_an_answer_about_no_dish_names_none(pune):
     _, say, _ = pune
     say("best mysore masala dosa")
     assert "named" not in of_type(say("no"), "text")[-1]
+
+
+def test_the_dishes_she_names_are_the_first_cards(pune):
+    events = pune[1]("mysore masala dosa")
+    text, dishes = of_type(events, "text")[-1], of_type(events, "dishes")[-1]["dishes"]
+    named = [dish_id for dish_id, _ in named_words(text)]
+    assert [dish["dish_id"] for dish in dishes][:len(named)] == named
+    fastest = min(dish["eta_minutes"] for dish in dishes)
+    assert fastest in [dish["eta_minutes"] for dish in dishes[:3]]  # it has a tag, so it is near the top too
+
+
+def test_the_first_one_is_the_first_card_also_when_the_list_is_sorted_by_price():
+    dishes = [{"dish_id": i, "name": "Dosa", "price": price, "restaurant": f"Cafe {i}", "rating": rating, "eta_minutes": eta, "km": 2}
+              for i, price, rating, eta in [("a", 100, 3, 40), ("b", 120, 4, 20), ("c", 140, 3.5, 30), ("d", 160, 5, 50)]]  # the lowest price first
+    _, named = choices.said(choices.question(dishes, "English"))
+    assert [one["dish_id"] for one in named] == ["a", "d"]  # said in the order of the cards
+    asked = {"dishes": dishes, "spoken": ["a", "d"], "named": named}
+    assert [dish["dish_id"] for dish in first_cards(dishes)] == ["a", "d", "b", "c"]
+    for word, dish_id in [("the first one", "a"), ("second one", "d"), ("the third one", "b"), ("the fourth one", "c")]:
+        found = choices.answer(word, asked)
+        assert not found and word == "the fourth one" or found[0]["dish_id"] == dish_id, word

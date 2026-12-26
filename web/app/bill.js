@@ -29,8 +29,8 @@ export const isNews = (status, bill) => status !== "PLACED" && !waits(bill); // 
 export function payChoices(wallet) {
   const isWallet = wallet?.payment === "wallet";
   return [
-    { id: "wallet", name: "Demo wallet", note: wallet ? walletLine(wallet) : "It is off. ₹2,000 of demo money", chosen: isWallet, turnOn: !wallet },
-    { id: "cash", name: "Cash on delivery", note: "Simulated", chosen: !isWallet, turnOn: false },
+    { id: "wallet", name: "Demo wallet", say: "Demo wallet", note: wallet ? walletLine(wallet) : "It is off. Tap to turn on", chosen: isWallet },
+    { id: "cash", name: "Cash", say: "Cash on delivery", note: "On delivery, simulated", chosen: !isWallet },
   ];
 }
 

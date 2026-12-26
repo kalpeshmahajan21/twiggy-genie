@@ -144,7 +144,7 @@ export default function Chat({ page, onLogOut }) {
     log.current.scrollTop = 0; // the newest words. The list is upside down in style.css, so it also stays there when the panel changes
   }, [lines, busy, page, talking, said, partial]);
 
-  // On a phone the chat covers the lower half while the user talks. The total must stay above it.
+  // On a phone the light of the voice is over the lower part. The total of a long bill must stay above it.
   useEffect(() => {
     if (page === "order" && bill && talking && !isLaptop()) slip.current.querySelector(".total").scrollIntoView({ block: "end" });
   }, [page, bill, talking]);
@@ -159,6 +159,7 @@ export default function Chat({ page, onLogOut }) {
   // The page on the left follows what Genie does.
   function handle(event) {
     if (event.type === "text") {
+      if (event.named) setList((old) => old && { ...old, named: event.named.map((one) => one.dish_id) }); // these cards go first
       setLines((old) => {
         // An order update may arrive in the middle of an answer. The answer still goes on in its own line.
         const at = old.findLastIndex((line) => line.role !== "update");

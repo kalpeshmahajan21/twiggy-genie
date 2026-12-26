@@ -41,7 +41,8 @@ def test_dosa_finds_every_kind_in_every_restaurant(chat, script):
     assert found["title"] == "Dosa in Pune" and found["sort"] == "top" and found["budget"] is None
     assert len(found["dishes"]) == 14 and len({dish["restaurant"] for dish in found["dishes"]}) == 2
     ratings = [dish["rating"] for dish in found["dishes"]]
-    assert ratings == sorted(ratings, reverse=True) and found["pick"] == found["dishes"][0]["dish_id"]
+    assert ratings[3:] == sorted(ratings[3:], reverse=True) and ratings[0] == max(ratings)  # the best rated, the cheapest and the fastest come first
+    assert found["dishes"][1]["price"] == min(dish["price"] for dish in found["dishes"]) and found["pick"] == found["dishes"][0]["dish_id"]
     first = found["dishes"][0]
     assert (first["name"], first["price"], first["restaurant"], first["rating"]) == ("Masala Dosa (Special)", 286, "Tadka Junction 29", 4.8)
     assert first["restaurant_rating"] and first["eta_minutes"] and first["distance_km"] is None and first["veg_type"] == "veg"

@@ -1,7 +1,7 @@
 // What the screen shows while the user talks with Genie: only the user's own words.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWalk } from "../app/walk.js";
+import { createWalk, liftOver } from "../app/walk.js";
 import { labelOf, herWords, myWords, voiceNote } from "../app/voice_words.js";
 
 const LINES = [{ role: "user", text: "old" }, { role: "assistant", text: "Old answer" }];
@@ -42,6 +42,15 @@ test("Genie never stops on a price or a button", () => {
 
 test("if there is no free place she keeps walking", () => {
   assert.ok(positions(() => false).filter(({ time, step }) => time > 1 && step === 0).length < 10); // step is also 0 for a moment inside a walk
+});
+
+test("if the floor is full of words she stands higher, but only as high as needed", () => {
+  assert.equal(liftOver(() => true, 600), 0);
+  const names = (x, lift) => lift >= 80; // a row of names, 80 pixels high
+  assert.equal(liftOver(names, 600), 80);
+  assert.equal(liftOver((x) => x < 100, 600), 0); // no better place higher up
+  assert.equal(liftOver((x) => x < 300, 600), 0); // half of the floor is free, so she walks there
+  assert.equal(liftOver(() => false, 600), 0);
 });
 
 test("while Genie thinks she stands still, but only on a free place", () => {

@@ -14,6 +14,11 @@ SORTS = {
     "low": lambda dish: (dish["rating"], dish["price"], dish["eta_minutes"], dish["id"]),
     "price": lambda dish: (dish["price"], -dish["rating"], dish["eta_minutes"], dish["id"]),
 }
+KINDS = {  # what the user can ask for instead of naming one, and the tags on the cards
+    "best": SORTS["top"],
+    "cheapest": SORTS["price"],
+    "fastest": lambda dish: (dish["eta_minutes"], *SORTS["top"](dish)),
+}
 LOW_RATED = re.compile(r"\b(low|lowest|worst|kam)[ -](rated|ratings?)\b|कम (rating|रेटिंग)")
 CHEAPEST = re.compile(r"\b(cheap|cheaper|cheapest|sast[aei]|(low|lowest|least|kam) (price|cost|daam|dam|kimat|keemat))\b"
                       r"|सस्त[ाेी]|चीप|कम (price|दाम|कीमत|क़ीमत|प्राइस)")
@@ -31,14 +36,30 @@ def card(dish, place):
             "distance_km": place["distance_km"], "km": place["km"]}
 
 
+def by(kind, dishes):
+    return min(dishes, key=lambda dish: KINDS[kind]({**dish, "id": dish["dish_id"]}))
+
+
+def first_cards(dishes):
+    """The best rated, the cheapest and the fastest dish go first, because Genie names them. Whoever wants the lowest price gets the cheapest one before the best rated one."""
+    if not dishes:
+        return []
+    order = sorted(KINDS, key=lambda kind: by(kind, dishes) is not dishes[0])  # the first dish stays the first
+    first = {dish["dish_id"]: dish for dish in (by(kind, dishes) for kind in order)}
+    return [*first.values(), *(dish for dish in dishes if dish["dish_id"] not in first)]
+
+
 def make(title, dishes, places, budget, sort, wish=None):
     """Returns (what the screen shows, the pick). "fitting" is every dish inside the budget, for choices.py. Dishes over the budget come last, for the button that takes the budget away.
     wish: the city does not have this, so dishes with the same ingredient come first."""
     dishes = sorted(dishes, key=lambda dish: (budget is not None and dish["price"] > budget, ingredient_rank(wish, dish["name"]), SORTS[sort](dish)))
     pick = dishes[0] if dishes and (budget is None or dishes[0]["price"] <= budget) else None
+    fitting = [card(dish, places[dish["restaurant_id"]]) for dish in dishes if budget is None or dish["price"] <= budget]
+    over = [card(dish, places[dish["restaurant_id"]]) for dish in dishes[len(fitting):]]
+    # For "low rated" and for something close, Genie names only the first one.
+    cards = fitting if wish or sort == "low" else first_cards(fitting)
     shown = {"title": title, "budget": budget, "sort": sort, "pick": pick and pick["id"],
-             "dishes": [card(dish, places[dish["restaurant_id"]]) for dish in dishes[:SHOWN]],
-             "fitting": [card(dish, places[dish["restaurant_id"]]) for dish in dishes if budget is None or dish["price"] <= budget]}
+             "dishes": [*cards, *over][:SHOWN], "fitting": fitting}
     return shown, pick and {**pick, "restaurant": places[pick["restaurant_id"]]["name"]}
 
 

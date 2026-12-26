@@ -36,13 +36,11 @@ test("news about an older order does not come between the bill and the yes", () 
 
 test("both ways to pay are always there", () => {
   const off = payChoices(null);
-  assert.deepEqual(off.map(({ name, chosen }) => [name, chosen]), [["Demo wallet", false], ["Cash on delivery", true]]);
+  assert.deepEqual(off.map(({ say, chosen }) => [say, chosen]), [["Demo wallet", false], ["Cash on delivery", true]]);
   assert.match(off[0].note, /off/);
-  assert.equal(off[0].turnOn, true);
   const on = payChoices({ payment: "wallet", balance: 2000, balance_after: 1428, enough: true });
   assert.deepEqual(on.map(({ chosen }) => chosen), [true, false]);
   assert.equal(on[0].note, "₹2,000 now, ₹1,428 after");
-  assert.equal(on[0].turnOn, false);
 });
 
 test("the line under the dish says how many and how long", () => {

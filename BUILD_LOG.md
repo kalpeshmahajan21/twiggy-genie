@@ -404,3 +404,17 @@
 - **"Egg rice" got a Veg Biryani**, because the list was sorted by rating only. An ingredient in the wish now comes first, after the diet and allergy checks.
 - Two old tests changed: her list is shorter by decision (no price range, no fastest one), and one message that had to need the AI no longer needs it.
 - An allergy test in `test_chat.py` used a wrong field name, so it tested nobody with an allergy. It is right now, and it passes.
+
+## Round 5, part B: the phone while talking, and the order page (27 December)
+
+- **The grey sheet is gone.** On a phone only light, Genie and the user's words are over the page. The page behind can be scrolled and tapped.
+  Her own words are on the Chat page.
+- **The cards have the order in which Genie says them.** Our server puts the best rated, the cheapest and the fastest dish first (`dish_list.first_cards`),
+  and "the first one" means the first card. Before, "the third one" could be another dish than the third card. The sort buttons work as before.
+- **Two dishes from the best 30:** the cheapest dish could be missing on the screen if more than 30 dishes were found. Now it is always there.
+- **The order page is one screen** on a phone, with a short bill. The laptop keeps the full bill.
+- **The bill was in Arial at first**, because its font was only requested when the first bill appeared. Now it loads with the page. Tested with a slow
+  connection (50 kB per second): the bill has the same width from the first moment.
+- **Genie stood on names on the home page**, because she only looked for prices, buttons and bold text. Now she avoids all words. If the whole floor is
+  full of names, she stands a little higher, in front of the photos. On a phone she stands small in the corner and does not walk.
+- One old test changed: the first three cards are not sorted by rating any more, by decision.

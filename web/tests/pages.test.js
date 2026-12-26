@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { wordsSaid } from "../app/answers.js";
-import { arrange, countLine, tagOf } from "../app/dish_sort.js";
+import { arrange, countLine, tagOf, tagsOf } from "../app/dish_sort.js";
 import { pageOf, pathOf } from "../app/pages.js";
 import { kmBetween, minutesLeft, placeOn, shareOfWay, stepStates, streets } from "../app/tracking.js";
 import { mouthOpen } from "../app/voice_level.js";
@@ -31,6 +31,22 @@ test("the buttons above the list sort and filter in the browser", () => {
   assert.equal(tagOf("top", null), "Best rated");
   assert.equal(tagOf("price", null), "Lowest price");
   assert.equal(tagOf("top", 250), "Best rated under ₹250");
+});
+
+test("without a button the list keeps Genie's order, and the dishes that she names come first", () => {
+  assert.equal(ids(arrange(DISHES, null, null)), "abcd");
+  assert.equal(ids(arrange(DISHES, null, null, ["c", "b"])), "cbad");
+  assert.equal(ids(arrange(DISHES, null, 280, ["c"])), "cb");
+  assert.equal(ids(arrange(DISHES, "top", null, ["c"])), "abcd"); // a button is stronger
+});
+
+test("the best rated, the cheapest and the fastest card have a tag", () => {
+  const dishes = DISHES.map((dish, i) => ({ ...dish, eta_minutes: 40 - i }));
+  assert.deepEqual(tagsOf(dishes), { a: "Best rated", c: "Cheapest", d: "Fastest" });
+  assert.deepEqual(tagsOf(dishes.slice(0, 1)), {}); // nothing to compare
+  const same = [{ dish_id: "x", rating: 5, price: 90, eta_minutes: 10 }, { dish_id: "y", rating: 4, price: 100, eta_minutes: 20 }];
+  assert.deepEqual(tagsOf(same), { x: "Best rated, cheapest and fastest" });
+  assert.deepEqual(tagsOf(same.map((dish) => ({ ...dish, eta_minutes: 10 }))), { x: "Best rated and cheapest" }); // every dish is equally fast
 });
 
 test("wordsSaid: Genie's words appear while she says them, only whole words", () => {

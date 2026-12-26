@@ -4,6 +4,17 @@ const HURRY = 3; // times faster, if the page scrolled a price under her
 const LOOK_AHEAD = 0.1; // seconds
 const LOOK_AGAIN = 0.25; // seconds. The page can scroll under her
 
+const HIGHEST = 240; // pixels
+
+// How high she stands above the bottom of the page: 0, or just above a row of names. isFree(x, lift): are there no words behind her?
+export function liftOver(isFree, widest) {
+  const places = Array.from({ length: 25 }, (_, i) => (i * widest) / 24);
+  for (let lift = 0; lift <= HIGHEST; lift += 8) {
+    if (places.filter((x) => isFree(x, lift)).length > places.length / 3) return lift;
+  }
+  return 0;
+}
+
 // Returns walk(time in seconds, widest x, isFree, mayWalk, isClear) => {x, step, look}. step is -1 to 1 for the feet, look moves her face.
 // isFree(x): is there no price and no button where she would stand? She never stops on one. mayWalk is false while she thinks.
 // isClear(x): is there no price? While she walks, a price is like a wall: she turns back.

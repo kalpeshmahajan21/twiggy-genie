@@ -4,7 +4,8 @@ Our code lists the dishes, each with its lowest price. A dish that the user name
 import re
 
 from app.catalog import INGREDIENTS, name_words
-from app.choices import KINDS, by, spoken
+from app.choices import by, spoken
+from app.dish_list import KINDS
 from app.quantity import FILLER, NO, ORDER_WORDS, SIGNS, SORRY, is_food, split_words, words
 
 CUISINES = {"Chinese": "chinese", "South Indian": "south indian", "North Indian": "north indian", "Street Food": "street foods?",

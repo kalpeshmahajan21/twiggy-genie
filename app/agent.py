@@ -674,7 +674,7 @@ async def ask_which_dish(turn, dishes, title, query, cuisine=None, missing=()):
     groups = options.grouped(dishes)
     if len(groups) == 1:
         if turn.holds_list:
-            turn.emit({"type": "dishes", **turn.shown, "dishes": dishes[:dish_list.SHOWN]})
+            turn.emit({"type": "dishes", **turn.shown, "dishes": dish_list.first_cards(dishes)[:dish_list.SHOWN]})
         parts = [(options.about_missing(missing, turn.language), None), *choices.question(dishes, turn.language)]
         await ask_which(turn, dishes, options.base_name(dishes[0]["name"]), False, parts=parts)
         return

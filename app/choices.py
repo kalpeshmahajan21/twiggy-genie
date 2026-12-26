@@ -4,15 +4,10 @@ It needs no AI. An answer only makes a bill, and the bill needs its own yes. If 
 import re
 
 from app.catalog import name_words
-from app.dish_list import SORTS
+from app.dish_list import by, first_cards
 from app.quantity import MOST, NO, SORRY, is_food, split_words, words
 from app.shortcuts import ORDER, OTHER, THIS, only
 
-KINDS = {  # what the user can ask for instead of naming one, and the order of the three options
-    "best": SORTS["top"],
-    "cheapest": SORTS["price"],
-    "fastest": lambda dish: (dish["eta_minutes"], *SORTS["top"](dish)),
-}
 YOU, CHOOSE = r"(?:you|tum|tumhi|aap|aaphi|तुम|आप)(?: (?:hi|khud|ही|खुद))?", r"(?:choose|pick|decide|select|chuno|chun|चुनो|चुन|चुनिए|डिसाइड|सिलेक्ट)"
 PATTERNS = {
     "fastest": words(r"(?:the )?(?:fastest|quickest)|(?:sabse )?(?:jaldi|tez) wal[aei]|sabse (?:jaldi|tez)|(?:सबसे )?(?:जल्दी|तेज|तेज़) वाल[ाेी]|सबसे (?:जल्दी|तेज|तेज़)"),
@@ -53,16 +48,13 @@ TEXTS = {
 
 # ---------- The question ----------
 
-def by(kind, dishes):
-    return min(dishes, key=lambda dish: KINDS[kind]({**dish, "id": dish["dish_id"]}))
-
-
 SPOKEN = ("best", "cheapest")  # a long list is hard to listen to, so the fastest one is only on its card
 
 
 def spoken(dishes):
-    """The dishes that Genie names: the best rated and the cheapest one, or one dish if it is both."""
-    return list({dish["dish_id"]: dish for dish in (by(kind, dishes) for kind in SPOKEN)}.values())
+    """The dishes that Genie names, in the order of the cards: the best rated and the cheapest one, or one dish if it is both."""
+    named = [by(kind, dishes) for kind in SPOKEN]
+    return [dish for dish in first_cards(dishes) if any(dish is one for one in named)]
 
 
 def facts(dish, language, with_km, with_name):
@@ -147,7 +139,9 @@ def answer(message, choice):
 
     place = next((PLACES_IN_LIST[word] for word in said if word in PLACES_IN_LIST), None)
     if place is not None:
-        return named[place:place + 1] or dishes[place:place + 1]
+        said_first = {one["dish_id"]: one["from"] for one in choice.get("named") or []}
+        cards = sorted(first_cards(dishes), key=lambda dish: said_first.get(dish["dish_id"], float("inf")))
+        return cards[place:place + 1]
     prices = numbers & {str(dish["price"]) for dish in dishes}
     ratings = numbers & {str(dish["rating"]) for dish in dishes}
     unknown = [number for number in numbers - prices - ratings - asked if "." in number or int(number) > MOST]
