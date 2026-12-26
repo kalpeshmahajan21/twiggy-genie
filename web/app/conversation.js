@@ -2,7 +2,7 @@ import { dishesUnder, wordsSaid } from "./answers";
 import { DishCards } from "./cards";
 import Suggestions from "./suggestions";
 
-const withSign = (text) => text.replace(/\bRs\.? ?(?=\d)/g, "₹");
+export const withSign = (text) => text.replace(/\bRs\.? ?(?=\d)/g, "₹");
 
 // All words of the chat. partial: what the user is saying right now. said: how much of the newest answer Genie has already said, from 0 to 1.
 export default function Conversation({ lines, name, suggested, busy, partial, said, onSend, onSeeAll }) {

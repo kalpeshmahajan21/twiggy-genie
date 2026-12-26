@@ -213,6 +213,7 @@ button.deal { text-decoration: underline; text-underline-offset: 3px; }
 .line > p { align-self: flex-start; max-width: 86%; padding: 11px 16px; border-radius: 20px 20px 20px 6px; background: #fff; }
 .user > p { align-self: flex-end; border-radius: 20px 20px 6px 20px; background: var(--ink); color: #fff; }
 /* History */
+.history section + section { margin-top: 34px; }
 .past { display: grid; grid-template-columns: 76px 1fr; gap: 6px 14px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .past b, .past span:not(.photo) { display: block; line-height: 1.4; }
 .again { grid-column: 2; justify-self: start; min-height: 44px; padding: 0 18px; border: 1px solid var(--ink); border-radius: 22px; font-weight: 600; }
@@ -281,6 +282,7 @@ button.deal { text-decoration: underline; text-underline-offset: 3px; }
   h1 { font-size: clamp(38px, 3vw, 54px); }
   .view { --columns: 5; --places: 4; padding-bottom: 130px; }
   .history { display: grid; grid-template-columns: 3fr 2fr; gap: 44px; }
+  .history section + section { margin-top: 0; }
   .row:not(.all) > :nth-child(5) { display: flex; }
   .row.wide:not(.all) > :nth-child(-n + 4) { display: flex; }
   .stage::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 112px; background: linear-gradient(#fff0, #fff 42%); pointer-events: none; }

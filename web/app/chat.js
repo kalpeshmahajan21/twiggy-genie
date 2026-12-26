@@ -301,7 +301,7 @@ export default function Chat({ page, onLogOut }) {
   );
   return (
     <div className={`app ${page === "chat" ? "in-chat" : ""} ${talking ? "talking" : ""}`}>
-      <TopBar page={isLaptop() && page === "chat" ? left : page} news={news} city={profile?.city} name={profile?.name} onGo={go} />
+      <TopBar page={isLaptop() ? left : page === "history" ? "chat" : page} news={news} city={profile?.city} name={profile?.name} onGo={go} />
       <main className={`stage on-${left}`}>
         <div className="view" key={left} ref={slip}>
           {left === "home" && <Home home={home} suggested={suggested} name={profile?.name} problem={homeProblem} busy={busy} onAsk={send} onLocate={locate} locating={locating} />}

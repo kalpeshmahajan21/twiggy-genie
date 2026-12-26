@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { call } from "./api";
+import { withSign } from "./conversation";
 import { rupees } from "./money";
 import Photo from "./photo";
 import { STATUS, whenText } from "./visit";
@@ -42,7 +43,7 @@ export default function History({ busy, onAgain, onContinue, onDeleted }) {
         <button className="grey back-link" onClick={() => setOpen(null)}>Back to History</button>
         <h1>{open.first_words}</h1>
         <p className="grey">{whenText(open.started_at)}</p>
-        <div className="old-lines">{open.messages.map((line, index) => <div key={index} className={`line ${line.role}`}><p>{line.text}</p></div>)}</div>
+        <div className="old-lines">{open.messages.map((line, index) => <div key={index} className={`line ${line.role}`}><p>{line.role === "user" ? line.text : withSign(line.text)}</p></div>)}</div>
         <div className="choices">
           <button className="main-button" disabled={busy} onClick={() => onContinue(open)}>Continue this chat</button>
           <button className="grey" disabled={busy} onClick={() => remove(open)}>Delete chat</button>
