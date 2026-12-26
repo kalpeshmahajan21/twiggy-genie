@@ -12,7 +12,7 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import catalog, chat_store, dish_list, learned, llm, location, mood, no_ai, suggestions, wallet
+from app import catalog, chat_store, dish_list, learned, llm, location, mood, no_ai, orders, own_data, suggestions, wallet
 from app.catalog import name_words
 from app.chat_rules import (ANY_PRICE, WALLET_WORDS, asks_about_charges, bill_text, genie_is_female, is_clear_yes, is_question, money_back_text,
                             only_about_payment, payment_wish, placed_text, remove_bill, remove_charges, remove_health_claims, remove_questions)
@@ -233,7 +233,7 @@ async def call_tool(turn, name, args):
     if name not in turn.tool_names:
         return False, f"There is no tool called {name}"
     if name == "place_order":
-        problem = await in_thread(chat_store.why_not_place, turn.user["id"], args.get("confirmation_id"))
+        problem = await in_thread(chat_store.why_not_place, turn.user, args.get("confirmation_id"))
         if problem:
             return False, problem
     if turn.budget and name == "preview_order":
@@ -380,7 +380,7 @@ async def finish(turn, text, *earlier):
 
 async def send_and_save(emit, user, text, *earlier):
     emit({"type": "text", "text": text})
-    await in_thread(chat_store.save, user["id"], *earlier, ("model", [{"text": text}]))
+    await in_thread(chat_store.save, user, *earlier, ("model", [{"text": text}]))
 
 
 async def answer_mood(user, emit, text, dishes):
@@ -404,7 +404,7 @@ async def place_agreed(turn, bill_id):
     ok, result = await run_tool(turn, call["name"], call["args"])
     saved = [("model", [{"functionCall": call}]), ("tool", [tool_answer(call, ok, result)])]
     if not ok:
-        await in_thread(chat_store.save, turn.user["id"], *saved)
+        await in_thread(chat_store.save, turn.user, *saved)
         return False
     if result["status"] == "needs_second_confirmation":
         text = bill_text(result["cart"], turn.language, second=True)
@@ -446,12 +446,11 @@ async def answer_learned(turn, message):
     if not learned.is_on(turn.user):
         return False
     agreed, refused = is_clear_yes(message), mood.is_no(message)
-    earlier = await in_thread(chat_store.recent_replies, turn.user["id"])
-    if earlier and learned.is_question(earlier[0]) and (agreed or refused):
+    if (agreed or refused) and learned.is_question(await in_thread(chat_store.last_reply, turn.user)):
         await finish(turn, await in_thread(learned.answer_question, turn.user, agreed, turn.language))
         await offer_dessert(turn)
         return True
-    offer = await in_thread(chat_store.offered_dish, turn.user["id"])
+    offer = await in_thread(chat_store.offered_dish, turn.user)
     if offer and refused:
         await finish(turn, learned.WORDS[turn.language]["fine"])
         return True
@@ -474,7 +473,7 @@ async def add_offered(turn, offer):
         ok, result = await run_tool(turn, name, args)
         saved += [("model", [{"functionCall": call}]), ("tool", [tool_answer(call, ok, result)])]
         if not ok:
-            await in_thread(chat_store.save, turn.user["id"], *saved)
+            await in_thread(chat_store.save, turn.user, *saved)
             return False
     await finish(turn, bill_text(result, turn.language), *saved)
     return True
@@ -504,6 +503,43 @@ async def add_tapped(turn, dish_id):
     return ok
 
 
+async def order_again(turn, order_id):
+    """Put the dishes of an earlier order in the cart and show the bill. Prices are today's, and every check runs again.
+
+    Returns False if nothing of it can be ordered now: then the model explains it."""
+    try:
+        old = await in_thread(orders.track_order, turn.user, order_id)
+    except ServiceError:  # also for an order of somebody else
+        return False
+    turn.fixed = {item["dish_id"]: item["quantity"] for item in old["items"]}  # not a number from earlier in the chat
+    turn.cart_items, added, missing = [], 0, []
+    for item in old["items"]:
+        args = {"dish_id": item["dish_id"], "mode": "set", "replace_cart": added == 0}
+        ok, _ = await run_tool(turn, "add_to_cart", args)
+        added += ok
+        if not ok:
+            missing.append(item["name"])
+    if not added:
+        return False
+    ok, bill = await run_tool(turn, "preview_order", {})
+    if ok:
+        sorry = f"{own_data.WORDS[turn.language]['not_now'].format(items=', '.join(missing))}\n" if missing else ""
+        await finish(turn, sorry + bill_text(bill, turn.language))
+    return ok
+
+
+async def answer_own_data(turn, message, side_question):
+    """The user asked about an order or the wallet. If a bill was waiting for a yes, it is shown again. True if our code answered."""
+    text = await in_thread(own_data.answer, turn.user, message, turn.language)
+    if text is None:
+        return False
+    if side_question:
+        ok, bill = await run_tool(turn, "preview_order", {})
+        text += f"\n{bill_text(bill, turn.language)}" if ok else ""
+    await finish(turn, text)
+    return True
+
+
 async def answer_payment(turn, message):
     """The user only spoke about paying: "cash on delivery" or "add demo money". Our code answers and shows the new bill."""
     words, text = WALLET_WORDS[turn.language], ""
@@ -524,19 +560,19 @@ async def search_first(turn, dish):
     call = {"name": "search_restaurants", "args": {"query": dish}}
     ok, result = await run_tool(turn, call["name"], call["args"])
     parts, answers = [{"functionCall": call}], [tool_answer(call, ok, result)]
-    await in_thread(chat_store.save, turn.user["id"], ("model", parts), ("tool", answers))
+    await in_thread(chat_store.save, turn.user, ("model", parts), ("tool", answers))
     return [{"role": "model", "parts": parts}, {"role": "user", "parts": answers}]
 
 
-async def answer(user, message, token, port, emit, usage, deadline, tapped=None):
+async def answer(user, message, token, port, emit, usage, deadline, tapped=None, again=None):
     """Talk to the model and run its tool calls until it has a final reply.
 
     emit(event) sends an event to the user. usage is a list that collects the tokens of every LLM call.
-    tapped is the id of the dish that the user pressed on the screen.
+    tapped is the id of the dish that the user pressed on the screen. again is the id of an order to repeat.
     deadline is when we stop waiting for the model. A tool that is running is never cut off, so the cart stays right.
     """
-    budget = await in_thread(chat_store.budget_from_chat, user["id"])
-    language = await in_thread(chat_store.language_of_chat, user["id"])
+    budget = await in_thread(chat_store.budget_from_chat, user)
+    language = await in_thread(chat_store.language_of_chat, user)
     about_mood = await in_thread(mood.reply, user, message, language, budget)
     if about_mood:  # also without any model
         await answer_mood(user, emit, *about_mood)
@@ -544,28 +580,32 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None)
     if user["located"] and await in_thread(location.asks_nearby, message):
         await send_and_save(emit, user, await in_thread(location.nearby_text, {**user, "budget": budget or user["budget"]}, language))
         return
-    agreed = await in_thread(chat_store.agreed_bill, user["id"])
-    side_question = await in_thread(chat_store.asked_beside_bill, user["id"])
+    agreed = await in_thread(chat_store.agreed_bill, user)
+    side_question = await in_thread(chat_store.asked_beside_bill, user)
     asks_something = side_question or is_question(message)
 
     async with connect(port, token) as mcp:
         tools = await list_tools(mcp)
-        wish = await in_thread(chat_store.load_wish, user["id"])
+        wish = await in_thread(chat_store.load_wish, user)
         turn = Turn(mcp, user, budget, language, {tool["name"] for tool in tools}, emit, message, wish)
         if wallet.is_on(user):
-            turn.payment = await in_thread(chat_store.payment_from_chat, user["id"])
+            turn.payment = await in_thread(chat_store.payment_from_chat, user)
             if only_about_payment(message):
                 turn.cart_items = (await mcp.call_tool("view_cart", {})).structured_content["items"]
                 await answer_payment(turn, message)
                 return
         if tapped and await add_tapped(turn, tapped):
             return
+        if again and await order_again(turn, again):
+            return
+        if await answer_own_data(turn, message, side_question):
+            return
         if await answer_learned(turn, message):  # before the bill, so a yes to "your usual?" can never order
             return
         if agreed and await place_agreed(turn, agreed):
             return
 
-        history = await in_thread(chat_store.load_history, user["id"])
+        history = await in_thread(chat_store.load_history, user)
         suggested = await in_thread(suggestions.suggest, user)
         cart = (await mcp.call_tool("view_cart", {})).structured_content
         turn.cart_items = cart["items"]
@@ -629,7 +669,7 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None)
                 elif side_question:
                     await finish(turn, text)
                 else:
-                    await in_thread(chat_store.save, user["id"], ("model", [{"text": text}]))  # it was sent while it came
+                    await in_thread(chat_store.save, user, ("model", [{"text": text}]))  # it was sent while it came
                 return
 
             answers, money_back = [], ""
@@ -661,7 +701,7 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None)
             if bill and not asks_something:  # nothing left to say, so do not wait for the model once more
                 await finish(turn, bill, ("model", parts), ("tool", answers))
                 return
-            await in_thread(chat_store.save, user["id"], ("model", parts), ("tool", answers))
+            await in_thread(chat_store.save, user, ("model", parts), ("tool", answers))
             history += [{"role": "model", "parts": parts}, {"role": "user", "parts": answers}]
 
 
@@ -679,15 +719,15 @@ busy_users = set()  # one message at a time per user, so two answers never mix
 running = set()  # keeps a reference, so Python does not drop a running task
 
 
-async def run_message(user, token, port, text, emit, tapped):
+async def run_message(user, token, port, text, emit, tapped, again):
     """Answer one message. Whatever goes wrong, the user gets a clear event and the chat stays usable."""
     usage = []
     deadline = asyncio.get_running_loop().time() + AI_SECONDS
     try:
         with timed("message"):
             async with asyncio.timeout(MESSAGE_TIMEOUT_SECONDS):
-                await in_thread(chat_store.save, user["id"], ("user", [{"text": text}]))
-                await answer(user, text, token, port, emit, usage, deadline, tapped)
+                await in_thread(chat_store.save, user, ("user", [{"text": text}]))
+                await answer(user, text, token, port, emit, usage, deadline, tapped, again)
     except Exception as error:
         log.error("Chat failed: %s", type(error).__name__)
         emit({"type": "error", "message": "Something went wrong. Your cart is safe. Please try again."})
@@ -696,7 +736,7 @@ async def run_message(user, token, port, text, emit, tapped):
         emit({"type": "done", "usage": usage})
 
 
-def start_message(user, token, port, text, tapped=None):
+def start_message(user, token, port, text, tapped=None, again=None):
     """Start answering in its own task and return the events as SSE lines.
 
     The task does not depend on anyone reading. If the user closes the page, it still finishes and is saved.
@@ -705,7 +745,7 @@ def start_message(user, token, port, text, tapped=None):
         raise ServiceError("chat_busy", "I am still answering your last message. Please wait a moment")
     busy_users.add(user["id"])
     queue = asyncio.Queue()
-    task = asyncio.create_task(run_message(user, token, port, text, queue.put_nowait, tapped))
+    task = asyncio.create_task(run_message(user, token, port, text, queue.put_nowait, tapped, again))
     running.add(task)
     task.add_done_callback(running.discard)
     return read_events(queue)

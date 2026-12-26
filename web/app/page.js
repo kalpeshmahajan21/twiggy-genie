@@ -7,6 +7,7 @@ import Chat from "./chat";
 import Login from "./login";
 import { pageOf, pathOf } from "./pages";
 import ProfilePage from "./profile_page";
+import { forgetChat } from "./visit";
 
 export default function Page() {
   const [loggedIn, setLoggedIn] = useState(null); // null: we have not looked yet
@@ -19,6 +20,7 @@ export default function Page() {
 
   function logOut() {
     forgetToken();
+    forgetChat();
     go("home");
     setLoggedIn(false);
   }

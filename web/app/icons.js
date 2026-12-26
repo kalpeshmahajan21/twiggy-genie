@@ -15,4 +15,5 @@ export const Person = icon(<><circle cx="12" cy="8" r="4" /><path d="M4.500 20.5
 export const Stop = icon(<path d="M7 7l10 10M17 7L7 17" />);
 export const House = icon(<path d="M4 11l8-7 8 7v9H4z" />);
 export const Bubble = icon(<path d="M4 5h16v11H9l-5 4z" />);
+export const Clock = icon(<><circle cx="12" cy="12" r="8.500" /><path d="M12 7.500V12l3 2" /></>);
 export const Bag = icon(<path d="M5 8h14l-1 13H6zM9 8a3 3 0 0 1 6 0" />);

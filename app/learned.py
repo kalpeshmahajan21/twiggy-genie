@@ -113,7 +113,7 @@ def choice_now(user):
                              "JOIN restaurants r ON r.id = d.restaurant_id WHERE i.user_id = %s", (user["id"],)).fetchall()
     if not items:
         return None
-    talk = chat_store.talk_since_last_order(user["id"])
+    talk = chat_store.talk_since_last_order(user)
     budget = any((stated_budget(text) or ANY_PRICE) < ANY_PRICE for role, text in talk if role == "user")
     return how_chosen(talk, [item["name"] for item in items], items[0]["place"], budget)
 
@@ -294,4 +294,4 @@ def loved_dessert_place(user):
 def dessert_was_offered(user):
     """True if we offered one in the last 12 hours."""
     starts = [words["dessert"].split("{")[0].strip() for words in WORDS.values()]
-    return any(start in text for text in chat_store.recent_replies(user["id"]) for start in starts)
+    return any(start in text for text in chat_store.recent_replies(user) for start in starts)

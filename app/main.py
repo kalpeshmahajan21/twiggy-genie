@@ -12,9 +12,9 @@ from app import agent, carts, catalog, chat_store, home, learned, live_speech, l
 from app.db import close_pool
 from app.errors import ServiceError
 from app.mcp_server import create_mcp_app, mcp
-from app.models import (AddToCart, Cart, ChatHistory, ChatMessage, EvalProfile, Home, Insights, Learned, Login, Menu, MyPlace, Order, PlaceAnswer, PlaceOrder,
-                        PlaceResult, Preview, PreviewRequest, Profile, ProfileUpdate, SearchFilters, SearchResult, Signup,
-                        SpeakText, Suggestions, Token)
+from app.models import (AddToCart, Cart, ChatHistory, ChatList, ChatMessage, EvalProfile, Home, Insights, Learned, Login, Menu, MyPlace,
+                        NewChat, Order, OrderHistory, PlaceAnswer, PlaceOrder, PlaceResult, Preview, PreviewRequest, Profile, ProfileUpdate,
+                        SearchFilters, SearchResult, Signup, SpeakText, Suggestions, Token)
 from app.timing import show_in_logs
 
 
@@ -166,6 +166,11 @@ def place_order(user: CurrentUser, request: PlaceOrder):
     return orders.place_order(user, request)
 
 
+@app.get("/api/orders", response_model=OrderHistory)
+def past_orders(user: CurrentUser):
+    return {"orders": orders.history(user)}
+
+
 @app.get("/api/orders/updates")
 async def follow_orders(user: CurrentUser):
     """Push every status change of the user's open orders as server-sent events, until all are finished."""
@@ -187,7 +192,8 @@ async def chat(user: CurrentUser, message: ChatMessage, request: Request):
     token = request.headers["authorization"].split(" ", 1)[1]
     port = request.scope["server"][1]  # the port we are running on, so the agent can call our own /mcp
     await agent.in_thread(chat_store.count_message, user)
-    events = agent.start_message(user, token, port, message.message, message.dish_id)
+    user = await agent.in_thread(chat_store.open_chat, user, message.chat_id)
+    events = agent.start_message(user, token, port, message.message, message.dish_id, message.order_id)
     return StreamingResponse(events, media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
@@ -217,13 +223,28 @@ async def speak(user: CurrentUser, words: SpeakText):
 
 
 @app.get("/api/chat", response_model=ChatHistory)
-def read_chat(user: CurrentUser):
-    return chat_store.read_chat(user)
+def read_chat(user: CurrentUser, chat_id: int | None = None):
+    return chat_store.read_chat(chat_store.open_chat(user, chat_id))
 
 
 @app.delete("/api/chat", status_code=204)
 def clear_chat(user: CurrentUser):
     chat_store.clear_chat(user)
+
+
+@app.get("/api/chats", response_model=ChatList)
+def list_chats(user: CurrentUser):
+    return chat_store.list_chats(user)
+
+
+@app.post("/api/chats", response_model=NewChat)
+def new_chat(user: CurrentUser):
+    return chat_store.new_chat(user)
+
+
+@app.delete("/api/chats/{chat_id}", status_code=204)
+def delete_chat(user: CurrentUser, chat_id: int):
+    chat_store.delete_chat(user, chat_id)
 
 
 # Keep this last, because a mount at "/" matches every path. The MCP app itself adds /mcp.

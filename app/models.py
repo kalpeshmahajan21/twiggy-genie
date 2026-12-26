@@ -382,6 +382,8 @@ class SpeakText(BaseModel):
 class ChatMessage(BaseModel):
     message: str = Field(max_length=1000)
     dish_id: str | None = Field(default=None, max_length=20, description="The dish that the user pressed on the screen")
+    chat_id: int | None = Field(default=None, description="From POST /api/chats. Without it the newest chat is used")
+    order_id: str | None = Field(default=None, max_length=20, description="An earlier order of this user, to order it again")
 
     @field_validator("message")
     @classmethod
@@ -399,6 +401,40 @@ class ChatLine(BaseModel):
 
 class ChatHistory(BaseModel):
     messages: list[ChatLine]
+
+
+class NewChat(BaseModel):
+    id: int
+
+
+class ChatSummary(BaseModel):
+    id: int
+    started_at: datetime
+    first_words: str
+
+
+class ChatList(BaseModel):
+    chats: list[ChatSummary]
+
+
+class PastItem(BaseModel):
+    dish_id: str
+    name: str
+    quantity: int
+
+
+class PastOrder(BaseModel):
+    id: str
+    status: Literal["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]
+    restaurant_name: str
+    items: list[PastItem]
+    total: int
+    placed_at: datetime
+    is_sample: bool
+
+
+class OrderHistory(BaseModel):
+    orders: list[PastOrder]
 
 
 # ---------- Home page ----------

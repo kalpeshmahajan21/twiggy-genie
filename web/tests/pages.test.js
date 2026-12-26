@@ -15,7 +15,7 @@ const DISHES = [
 const ids = (dishes) => dishes.map((dish) => dish.dish_id).join("");
 
 test("every page has its own address, and an unknown one is the home page", () => {
-  for (const page of ["home", "results", "chat", "order", "tracking", "profile"]) assert.equal(pageOf(pathOf(page)), page);
+  for (const page of ["home", "results", "chat", "order", "tracking", "history", "profile"]) assert.equal(pageOf(pathOf(page)), page);
   assert.equal(pathOf("home"), "/");
   assert.equal(pageOf("/order/"), "order");
   assert.equal(pageOf("/nothing"), "home");

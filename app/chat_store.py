@@ -1,4 +1,7 @@
-"""Saves the conversation, counts the messages of the day, and knows if the user said yes to the bill."""
+"""Saves the conversations, counts the messages of the day, and knows if the user said yes to the bill.
+
+A user has several chats. open_chat() adds "chat_id" to the user, and everything here reads only that chat. So a budget, an offer
+or a yes from one chat never counts in another one."""
 from psycopg.types.json import Jsonb
 
 from app.chat_rules import asks_for_yes, is_clear_yes, is_question, payment_wish, reply_language, stated_budget
@@ -15,24 +18,72 @@ def message_text(parts):
     return "".join(part.get("text", "") for part in parts)
 
 
-def save(user_id, *messages):
+# ---------- The chats of a user ----------
+
+def newest_chat(conn, user):
+    return conn.execute("SELECT max(id) AS id FROM chats WHERE user_id = %s", (user["id"],)).fetchone()["id"]
+
+
+def make_chat(conn, user):
+    return conn.execute("INSERT INTO chats (user_id) VALUES (%s) RETURNING id", (user["id"],)).fetchone()["id"]
+
+
+def open_chat(user, chat_id=None):
+    """The user with a "chat_id": this chat if it is theirs, or the newest one if no id is given."""
+    with transaction() as conn:
+        if chat_id is None:
+            chat_id = newest_chat(conn, user) or make_chat(conn, user)
+        elif not conn.execute("SELECT 1 FROM chats WHERE id = %s AND user_id = %s", (chat_id, user["id"])).fetchone():
+            raise ServiceError("not_found", "There is no such chat", 404)
+    return {**user, "chat_id": chat_id}
+
+
+def new_chat(user):
+    """Start an empty chat. If the newest one is still empty, use that, so visits without a word leave nothing behind."""
+    with transaction() as conn:
+        newest = newest_chat(conn, user)
+        if newest and not conn.execute("SELECT 1 FROM chat_messages WHERE chat_id = %s LIMIT 1", (newest,)).fetchone():
+            return {"id": newest}
+        return {"id": make_chat(conn, user)}
+
+
+def list_chats(user):
+    """The chats with at least one message of the user, the newest first."""
+    with transaction() as conn:
+        rows = conn.execute(
+            "SELECT c.id, c.started_at, m.parts FROM chats c JOIN LATERAL (SELECT parts FROM chat_messages "
+            "WHERE chat_id = c.id AND role = 'user' ORDER BY id LIMIT 1) m ON TRUE WHERE c.user_id = %s ORDER BY c.id DESC LIMIT 50",
+            (user["id"],)).fetchall()
+    return {"chats": [{"id": row["id"], "started_at": row["started_at"], "first_words": message_text(row["parts"])[:80]} for row in rows]}
+
+
+def delete_chat(user, chat_id):
+    """Delete one chat and its messages. Orders stay."""
+    with transaction() as conn:
+        if not conn.execute("DELETE FROM chats WHERE id = %s AND user_id = %s RETURNING id", (chat_id, user["id"])).fetchone():
+            raise ServiceError("not_found", "There is no such chat", 404)
+
+
+# ---------- The messages of one chat ----------
+
+def save(user, *messages):
     """Save (role, parts) pairs together, so a tool call is never stored without its answer."""
     with transaction() as conn:
         for role, parts in messages:
-            conn.execute("INSERT INTO chat_messages (user_id, role, parts) VALUES (%s, %s, %s)",
-                         (user_id, role, Jsonb(parts)))
+            conn.execute("INSERT INTO chat_messages (user_id, chat_id, role, parts) VALUES (%s, %s, %s, %s)",
+                         (user["id"], user["chat_id"], role, Jsonb(parts)))
 
 
-def newest_rows(user_id, limit):
+def newest_rows(user, limit):
     with transaction() as conn:
-        rows = conn.execute("SELECT role, parts FROM chat_messages WHERE user_id = %s ORDER BY id DESC LIMIT %s",
-                            (user_id, limit)).fetchall()
+        rows = conn.execute("SELECT role, parts FROM chat_messages WHERE chat_id = %s ORDER BY id DESC LIMIT %s",
+                            (user["chat_id"], limit)).fetchall()
     return rows[::-1]
 
 
-def load_history(user_id):
+def load_history(user):
     """The newest part of the conversation in the LLM's format. It must start with something the user said."""
-    rows = newest_rows(user_id, HISTORY_ROWS)
+    rows = newest_rows(user, HISTORY_ROWS)
     while rows and rows[0]["role"] != "user":
         rows.pop(0)
     return [{"role": "model" if row["role"] == "model" else "user", "parts": row["parts"]} for row in rows]
@@ -41,73 +92,79 @@ def load_history(user_id):
 def read_chat(user):
     """The conversation as plain text, for the website."""
     messages = []
-    for row in newest_rows(user["id"], 200):
+    for row in newest_rows(user, 200):
         text = message_text(row["parts"])
         if text and row["role"] != "tool":
             messages.append({"role": "user" if row["role"] == "user" else "assistant", "text": text})
     return {"messages": messages}
 
 
-def recent_replies(user_id):
-    """What we wrote in the last 12 hours, the newest first."""
+def last_reply(user):
+    """The last thing we wrote in this chat, or ""."""
+    return next((text for row in reversed(newest_rows(user, 10)) if row["role"] == "model" and (text := message_text(row["parts"]))), "")
+
+
+def recent_replies(user):
+    """What we wrote in the last 12 hours, the newest first. This one reads all chats: after a no we stay quiet in a new chat too."""
     with transaction() as conn:
         rows = conn.execute("SELECT parts FROM chat_messages WHERE user_id = %s AND role = 'model' "
-                            "AND created_at > now() - interval '12 hours' ORDER BY id DESC LIMIT 60", (user_id,)).fetchall()
+                            "AND created_at > now() - interval '12 hours' ORDER BY id DESC LIMIT 60", (user["id"],)).fetchall()
     return [text for text in (message_text(row["parts"]) for row in rows) if text]
 
 
 def clear_chat(user):
+    """Empty the newest chat."""
     with transaction() as conn:
-        conn.execute("DELETE FROM chat_messages WHERE user_id = %s", (user["id"],))
+        conn.execute("DELETE FROM chat_messages WHERE chat_id = %s", (newest_chat(conn, user),))
 
 
-def since_last_order(user_id, role):
+def since_last_order(user, role):
     """The newest 20 texts of the user or of us since their last order, the newest first."""
     with transaction() as conn:
         rows = conn.execute(
-            "SELECT parts FROM chat_messages WHERE user_id = %s AND role = %s AND created_at > "
+            "SELECT parts FROM chat_messages WHERE chat_id = %s AND role = %s AND created_at > "
             "COALESCE((SELECT max(placed_at) FROM orders WHERE user_id = %s), '-infinity') ORDER BY id DESC LIMIT 20",
-            (user_id, role, user_id)).fetchall()
+            (user["chat_id"], role, user["id"])).fetchall()
     return [message_text(row["parts"]) for row in rows]
 
 
-def talk_since_last_order(user_id):
+def talk_since_last_order(user):
     """What the user and we wrote since their last order, as (role, text), the oldest first."""
     with transaction() as conn:
         rows = conn.execute(
-            "SELECT role, parts FROM chat_messages WHERE user_id = %s AND role <> 'tool' AND created_at > "
+            "SELECT role, parts FROM chat_messages WHERE chat_id = %s AND role <> 'tool' AND created_at > "
             "COALESCE((SELECT max(placed_at) FROM orders WHERE user_id = %s), '-infinity') ORDER BY id DESC LIMIT 60",
-            (user_id, user_id)).fetchall()
+            (user["chat_id"], user["id"])).fetchall()
     return [(row["role"], text) for row in reversed(rows) if (text := message_text(row["parts"]))]
 
 
-def offered_dish(user_id):
+def offered_dish(user):
     """The {dish_id, quantity} that our code offered in its last message, or None. See offer_dish in agent.py."""
-    rows = newest_rows(user_id, 3)
+    rows = newest_rows(user, 3)
     if [row["role"] for row in rows] != ["tool", "model", "user"]:
         return None
     return rows[0]["parts"][0]["functionResponse"]["response"].get("offer")
 
 
-def budget_from_chat(user_id):
+def budget_from_chat(user):
     """The newest budget the user typed since their last order, or None."""
-    budgets = [stated_budget(text) for text in since_last_order(user_id, "user")]
+    budgets = [stated_budget(text) for text in since_last_order(user, "user")]
     return next((budget for budget in budgets if budget), None)
 
 
-def payment_from_chat(user_id):
+def payment_from_chat(user):
     """How the user wants to pay the next order: the newest thing they said about it. The wallet if they said nothing."""
-    wishes = [payment_wish(text) for text in since_last_order(user_id, "user")]
+    wishes = [payment_wish(text) for text in since_last_order(user, "user")]
     return "cash" if next((wish for wish in wishes if wish), None) == "cash" else "wallet"
 
 
-def load_wish(user_id):
+def load_wish(user):
     """How many of which dish the user asked for since their last order, without what is already in the cart."""
     with transaction() as conn:
         rows = conn.execute(
-            "SELECT role, parts FROM chat_messages WHERE user_id = %s AND role IN ('user', 'tool') AND created_at > "
+            "SELECT role, parts FROM chat_messages WHERE chat_id = %s AND role IN ('user', 'tool') AND created_at > "
             "COALESCE((SELECT max(placed_at) FROM orders WHERE user_id = %s), '-infinity') ORDER BY id DESC LIMIT 60",
-            (user_id, user_id)).fetchall()
+            (user["chat_id"], user["id"])).fetchall()
     wish = Wish()
     for row in reversed(rows):
         if row["role"] == "user":
@@ -119,28 +176,31 @@ def load_wish(user_id):
     return wish
 
 
-def language_of_chat(user_id):
+def language_of_chat(user):
+    """From the last five messages. Order updates belong to no chat, so they follow the newest one."""
     with transaction() as conn:
-        rows = conn.execute("SELECT parts FROM chat_messages WHERE user_id = %s AND role = 'user' "
-                            "ORDER BY id DESC LIMIT 5", (user_id,)).fetchall()
+        chat_id = user.get("chat_id") or newest_chat(conn, user)
+        rows = conn.execute("SELECT parts FROM chat_messages WHERE chat_id = %s AND role = 'user' "
+                            "ORDER BY id DESC LIMIT 5", (chat_id,)).fetchall()
     return reply_language([row["parts"][0]["text"] for row in rows])
 
 
-def why_not_place(user_id, confirmation_id):
+def why_not_place(user, confirmation_id):
     """Return why this order may not be placed yet, or None if the user has clearly said yes to exactly this bill."""
     with transaction() as conn:
-        bill = newest_bill(conn, user_id)
+        bill = newest_bill(conn, user)
         if bill is None:
             return "There is no bill yet. Call preview_order first"
-        answers = conn.execute("SELECT id, parts FROM chat_messages WHERE user_id = %s AND role = 'user' "
-                               "AND created_at > %s ORDER BY id", (user_id, bill["created_at"])).fetchall()
+        answers = conn.execute("SELECT id, parts FROM chat_messages WHERE chat_id = %s AND role = 'user' "
+                               "AND created_at > %s ORDER BY id", (user["chat_id"], bill["created_at"])).fetchall()
         if not answers:
             return "The user has not answered this bill yet. Stop here"
         first = answers[0]["id"]
-        question = conn.execute("SELECT parts FROM chat_messages WHERE user_id = %s AND role = 'model' AND id < %s "
-                                "ORDER BY id DESC LIMIT 1", (user_id, first)).fetchone()
-        replies = conn.execute("SELECT count(*) AS count FROM chat_messages WHERE user_id = %s AND role <> 'user' "
-                               "AND id > %s", (user_id, first)).fetchone()["count"]
+        # The question must be newer than the bill. Else it was about an older bill, and this one was shown in another chat.
+        question = conn.execute("SELECT parts FROM chat_messages WHERE chat_id = %s AND role = 'model' AND id < %s "
+                                "AND created_at > %s ORDER BY id DESC LIMIT 1", (user["chat_id"], first, bill["created_at"])).fetchone()
+        replies = conn.execute("SELECT count(*) AS count FROM chat_messages WHERE chat_id = %s AND role <> 'user' "
+                               "AND id > %s", (user["chat_id"], first)).fetchone()["count"]
 
     if confirmation_id != bill["id"]:
         return "That is not the newest confirmation id. " + NEW_BILL
@@ -155,23 +215,23 @@ def why_not_place(user_id, confirmation_id):
     return None
 
 
-def newest_bill(conn, user_id):
+def newest_bill(conn, user):
     return conn.execute("SELECT id, total, created_at FROM confirmations WHERE user_id = %s "
-                        "ORDER BY created_at DESC LIMIT 1", (user_id,)).fetchone()
+                        "ORDER BY created_at DESC LIMIT 1", (user["id"],)).fetchone()
 
 
-def agreed_bill(user_id):
+def agreed_bill(user):
     """The id of the newest bill if the user has clearly said yes to it, or None."""
     with transaction() as conn:
-        bill = newest_bill(conn, user_id)
-    return bill["id"] if bill and why_not_place(user_id, bill["id"]) is None else None
+        bill = newest_bill(conn, user)
+    return bill["id"] if bill and why_not_place(user, bill["id"]) is None else None
 
 
-def asked_beside_bill(user_id):
+def asked_beside_bill(user):
     """True if we just asked "Place this order?" and the user asked something back, such as "is it spicy?"."""
     with transaction() as conn:
-        bill = newest_bill(conn, user_id)
-    rows = newest_rows(user_id, 2)  # our last reply and the user's new message
+        bill = newest_bill(conn, user)
+    rows = newest_rows(user, 2)  # our last reply and the user's new message
     if bill is None or [row["role"] for row in rows] != ["model", "user"]:
         return False
     ours, theirs = [message_text(row["parts"]) for row in rows]

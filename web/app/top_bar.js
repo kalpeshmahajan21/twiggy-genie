@@ -1,9 +1,10 @@
 import { Logo } from "./genie";
-import { Bag, Bubble, House, Person, Pin } from "./icons";
+import { Bag, Bubble, Clock, House, Person, Pin } from "./icons";
 
-const TABS = [["home", "Home", House], ["chat", "Chat", Bubble], ["order", "Order", Bag], ["tracking", "Tracking", Pin]];
+const TABS = [["home", "Home", House], ["chat", "Chat", Bubble], ["order", "Order", Bag], ["tracking", "Tracking", Pin], ["history", "History", Clock]];
 
-// news: the pages that have something waiting. They get a dot. The chat has a tab only on a phone or tablet.
+// news: the pages that have something waiting. They get a dot.
+// The chat has a tab only on a phone or tablet, and the history only on a laptop: on a phone it is a button in the chat.
 export default function TopBar({ page, news, city, name, onGo }) {
   const shown = page === "results" ? "home" : page;
   return (

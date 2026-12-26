@@ -193,6 +193,19 @@ def open_orders(user, also=()):
         return [read_order(conn, user, row["id"]) for row in rows]
 
 
+def history(user, limit=30):
+    """The orders of this user, the newest first. Also the finished and the cancelled ones."""
+    with transaction() as conn:
+        rows = conn.execute(
+            "SELECT o.id, o.restaurant_id, r.name AS restaurant_name, o.placed_at, o.total, o.prep_minutes, o.eta_minutes, o.cancelled_at, "
+            "o.is_sample, EXTRACT(EPOCH FROM clock_timestamp() - o.placed_at)::float / 60 AS minutes, "
+            "(SELECT json_agg(json_build_object('dish_id', i.dish_id, 'name', i.name, 'quantity', i.quantity) ORDER BY i.dish_id) "
+            "FROM order_items i WHERE i.order_id = o.id) AS items "
+            "FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.user_id = %s ORDER BY o.placed_at DESC LIMIT %s",
+            (user["id"], limit)).fetchall()
+    return [{**row, "status": order_status(row["minutes"], row["prep_minutes"], row["eta_minutes"], row["cancelled_at"])} for row in rows]
+
+
 def read_order(conn, user, order_id):
     """Read one order of this user and lock it, so it cannot be cancelled twice at once."""
     order = conn.execute(

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { lastTurn } from "./answers";
 import { call, followOrders, streamChat } from "./api";
 import Conversation from "./conversation";
+import History from "./history";
 import Home from "./home";
 import { Mic, Send, Stop } from "./icons";
 import { createOrderFollower } from "./order_updates";
@@ -14,6 +15,7 @@ import { shareLocation } from "./share_location";
 import TopBar from "./top_bar";
 import TrackingPage from "./tracking_page";
 import { canUseVoice, createBrowserVoice } from "./voice_browser";
+import { forgetChat, rememberChat, startVisit } from "./visit";
 import VoiceLight from "./voice_light";
 import Walker from "./walker";
 
@@ -57,6 +59,7 @@ export default function Chat({ page, onLogOut }) {
   const voice = useRef(null); // made when the user first talks
   const follower = useRef(null); // pushes order updates into the chat
   const justOrdered = useRef(false);
+  const visit = useRef(null); // a promise of {id}: the chat that all messages of this visit go to
   const now = useRef({}); // the newest values, for functions that live longer than one drawing
   const shownPage = useRef("home"); // the page behind the chat on a phone
   if (page !== "chat") shownPage.current = page === "results" && !list ? "home" : page;
@@ -73,7 +76,8 @@ export default function Chat({ page, onLogOut }) {
   }
 
   useEffect(() => {
-    Promise.all([call("/api/chat"), call("/api/cart"), call("/api/me")])
+    visit.current = startVisit(call);
+    Promise.all([visit.current, call("/api/cart"), call("/api/me")])
       .then(([chat, savedCart, me]) => {
         setLines(chat.messages);
         setCart(savedCart);
@@ -180,7 +184,7 @@ export default function Chat({ page, onLogOut }) {
   }
 
   // Typed, pressed and spoken messages all come here. In voice mode the answer is also read aloud.
-  async function send(text, dishId, understood) {
+  async function send(text, dishId, understood, orderId) {
     let answer = ""; // for the voice
     setSaid(now.current.talking ? 0 : 1);
     voice.current?.pause(text);
@@ -188,7 +192,9 @@ export default function Chat({ page, onLogOut }) {
     setPartial("");
     setLines((old) => [...old, { role: "user", text, understood }]);
     try {
-      await streamChat(text, dishId, (event) => {
+      visit.current = visit.current.catch(() => startVisit(call)); // the first try may have failed without internet
+      const chat = await visit.current;
+      await streamChat(text, { dish_id: dishId, order_id: orderId, chat_id: chat.id }, (event) => {
         handle(event);
         if (event.type === "text") answer += event.text;
         if (event.type === "error") answer = `${event.message}\n`;
@@ -255,15 +261,28 @@ export default function Chat({ page, onLogOut }) {
     };
   }, [talking]);
 
-  async function newChat() {
-    try {
-      await call("/api/chat", "DELETE");
-      setLines([]);
-      setList(null);
-      if (page === "results") go("home");
-    } catch (problem) {
-      showProblem(problem);
-    }
+  // The old chat stays in the history.
+  function newChat() {
+    forgetChat();
+    visit.current = startVisit(call);
+    visit.current.catch(showProblem);
+    setLines([]);
+    setList(null);
+    setBill(null); // it belongs to the old chat, so a yes here cannot order it
+    if (page === "results") go("home");
+  }
+
+  function continueChat(chat) {
+    rememberChat(chat.id);
+    visit.current = Promise.resolve(chat);
+    setLines(chat.messages);
+    setList(null);
+    setBill(null);
+    go(isLaptop() ? "home" : "chat");
+  }
+
+  async function afterDelete(id) {
+    if ((await visit.current).id === id) newChat();
   }
 
   // ---------- The screen ----------
@@ -289,8 +308,9 @@ export default function Chat({ page, onLogOut }) {
           {left === "results" && <Results key={list.id} list={list} busy={busy} hasAllergy={hasAllergy} onAsk={send} onBack={() => go("home")} />}
           {left === "order" && <OrderPage bill={bill} cart={cart} order={orders.at(-1)} city={profile?.city} busy={busy} onSend={send} onTrack={() => go("tracking")} />}
           {left === "tracking" && <TrackingPage orders={orders} />}
+          {left === "history" && <History busy={busy} onAgain={(order) => send("Order again", undefined, undefined, order.id)} onContinue={continueChat} onDeleted={afterDelete} />}
         </div>
-        {!talking && left !== "tracking" && <Walker mood={mood} disabled={busy} onTalk={startTalking} />}
+        {!talking && !["tracking", "history"].includes(left) && <Walker mood={mood} disabled={busy} onTalk={startTalking} />}
         {!talking && ( // on a phone: the way into the chat
           <div className="quick small-only">
             <div className="bar"><button className="grey" onClick={() => { go("chat"); setTimeout(() => field.current.focus(), 100); }}>Ask Genie for anything</button>{micButton}</div>
@@ -298,7 +318,10 @@ export default function Chat({ page, onLogOut }) {
         )}
       </main>
       <section className="panel" aria-label="Genie">
-        <div className="chat-head"><b>Genie</b><button className="grey" onClick={newChat} disabled={busy || isEmpty}>New chat</button></div>
+        <div className="chat-head">
+          <b>Genie</b>
+          <span><button className="grey small-only" onClick={() => go("history")}>History</button><button className="grey" onClick={newChat} disabled={busy || isEmpty}>New chat</button></span>
+        </div>
         <div className="log" ref={log}>
           <Conversation lines={lines} name={profile?.name} suggested={suggested} busy={busy} partial={partial} said={said} onSend={send} onSeeAll={() => go("results")} />
         </div>

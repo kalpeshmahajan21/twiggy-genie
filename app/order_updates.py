@@ -38,7 +38,7 @@ async def stream(user):
     known = {}  # order id -> the last status we sent
     while True:
         orders = await in_thread(open_orders, user, list(known))
-        language = await in_thread(language_of_chat, user["id"]) if orders else None
+        language = await in_thread(language_of_chat, user) if orders else None
         waits = []
         for order in orders:
             if known.get(order["id"]) != order["status"]:

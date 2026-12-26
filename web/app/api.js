@@ -37,9 +37,10 @@ export const openLive = () => new WebSocket(`${API.replace(/^http/, "ws")}/api/v
 export const readToken = () => localStorage.getItem(TOKEN);
 export const speakText = async (text) => (await send("/api/voice/speak", "POST", { text })).arrayBuffer();
 
-// Sends a chat message and calls onEvent for every event while the answer streams in. dish_id: the dish that was pressed.
-export async function streamChat(message, dish_id, onEvent) {
-  await readEvents(await send("/api/chat", "POST", { message, dish_id }), onEvent);
+// Sends a chat message and calls onEvent for every event while the answer streams in.
+// more: {chat_id, dish_id: the dish that was pressed, order_id: an order to repeat}
+export async function streamChat(message, more, onEvent) {
+  await readEvents(await send("/api/chat", "POST", { message, ...more }), onEvent);
 }
 
 // Status changes of the user's orders. Ends when all orders are finished.

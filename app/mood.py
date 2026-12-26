@@ -241,8 +241,7 @@ def reply(user, message, language, budget):
     words, heard = WORDS[language], hears(message)
     if heard == "distress":
         return words["care"], []
-    earlier = chat_store.recent_replies(user["id"])  # the newest first
-    if earlier and was_said("ask", earlier[0]) and is_no(message):
+    if was_said("ask", chat_store.last_reply(user)) and is_no(message):
         return words["stop"], []
     if heard is None:
         return None
@@ -254,7 +253,7 @@ def reply(user, message, language, budget):
         return None  # the user already knows what they want
     if heard == "ill":
         return words["ill"], []
-    if any(was_said("stop", text) for text in earlier):
+    if any(was_said("stop", text) for text in chat_store.recent_replies(user)):
         return f"{words['low']} {words['later']}", []
 
     dishes, missing = comfort_dishes({**user, "budget": budget or user["budget"]})
@@ -273,7 +272,6 @@ def fact(user, message):
                 "helps against an illness")
     if hears(message) == "low":
         return "The user feels low. Start with one short, kind sentence. Add only a dish that the user named"
-    earlier = chat_store.recent_replies(user["id"])
-    if earlier and was_said("care", earlier[0]):
+    if was_said("care", chat_store.last_reply(user)):
         return "The user was in serious distress a moment ago. Be gentle. Do not suggest food unless the user asks for it now"
     return None

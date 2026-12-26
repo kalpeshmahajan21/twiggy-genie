@@ -134,7 +134,15 @@ CREATE TABLE IF NOT EXISTS order_items (
     PRIMARY KEY (order_id, dish_id)
 );
 
--- The chat. "user" rows are only what the person typed, so a yes can be checked against them.
+-- A new visit starts a new chat. The old ones stay in the history until the user deletes them.
+CREATE TABLE IF NOT EXISTS chats (
+    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    started_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS chats_user ON chats(user_id, id);
+
+-- The messages of a chat. "user" rows are only what the person typed, so a yes can be checked against them.
 CREATE TABLE IF NOT EXISTS chat_messages (
     id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -143,6 +151,14 @@ CREATE TABLE IF NOT EXISTS chat_messages (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS chat_messages_user ON chat_messages(user_id, id);
+ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS chat_id BIGINT REFERENCES chats(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS chat_messages_chat ON chat_messages(chat_id, id);
+
+-- Messages from before there were chats: they become one earlier chat for each user.
+INSERT INTO chats (user_id, started_at)
+    SELECT m.user_id, min(m.created_at) FROM chat_messages m
+    WHERE m.chat_id IS NULL AND NOT EXISTS (SELECT 1 FROM chats c WHERE c.user_id = m.user_id) GROUP BY m.user_id;
+UPDATE chat_messages m SET chat_id = (SELECT min(c.id) FROM chats c WHERE c.user_id = m.user_id) WHERE m.chat_id IS NULL;
 
 -- The Why Engine. One row per search, on purpose without the user and without the words they typed.
 CREATE TABLE IF NOT EXISTS search_events (

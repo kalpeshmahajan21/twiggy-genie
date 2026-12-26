@@ -23,6 +23,11 @@ def user_id(user):
     return user.get("/api/me").json()["id"]
 
 
+def chat_of(user):
+    """The user with the newest chat, as the functions of chat_store.py want it."""
+    return chat_store.open_chat({"id": user_id(user)})
+
+
 def last_result(contents, name):
     """What the newest call of this tool answered."""
     return [p["functionResponse"]["response"] for c in contents for p in c["parts"]
@@ -224,20 +229,20 @@ def test_a_yes_does_not_cover_a_newer_preview(chat, script):
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")])
     user, say = chat()
     say("order a dosa")
-    chat_store.save(user_id(user), ("user", [{"text": "yes"}]))
+    chat_store.save(chat_of(user), ("user", [{"text": "yes"}]))
     user.add(DISH)
     newer = user.preview().json()["confirmation_id"]  # the cart changed after the yes
-    assert "not answered this bill" in chat_store.why_not_place(user_id(user), newer)
-    assert chat_store.agreed_bill(user_id(user)) is None
+    assert "not answered this bill" in chat_store.why_not_place(chat_of(user), newer)
+    assert chat_store.agreed_bill(chat_of(user)) is None
 
 
 def test_an_old_id_is_refused_after_a_newer_preview(chat, script):
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], [call("preview_order")], "Shall I?")
     user, say = chat()
     old, new = [e["preview"]["confirmation_id"] for e in of_type(say("order a dosa, is it good?"), "preview")]
-    chat_store.save(user_id(user), ("user", [{"text": "yes"}]))
-    assert "not the newest" in chat_store.why_not_place(user_id(user), old)
-    assert chat_store.agreed_bill(user_id(user)) == new
+    chat_store.save(chat_of(user), ("user", [{"text": "yes"}]))
+    assert "not the newest" in chat_store.why_not_place(chat_of(user), old)
+    assert chat_store.agreed_bill(chat_of(user)) == new
 
 
 def test_second_id_above_2000_needs_its_own_yes(chat, script):
@@ -383,12 +388,13 @@ def test_a_no_does_not_bring_the_bill_back(chat, script, answer):
 
 
 def test_a_question_without_an_open_bill_gets_only_an_answer(chat, script):
-    script("Yes, many are open.", [call("add_to_cart", dish_id=DISH)], [call("preview_order")], "On its way.")
+    script("Yes, many are open.", [call("add_to_cart", dish_id=DISH)], [call("preview_order")])
     _, say = chat()
     assert reply(say("is anything open?")) == "Yes, many are open."
     say("order a dosa")
     say("yes")
-    assert reply(say("how long will it take?")) == "On its way."  # this bill is already ordered
+    script("Yes, very hot.")
+    assert reply(say("will the food be hot?")) == "Yes, very hot."  # this bill is already ordered
 
 
 def test_a_changed_cart_after_a_question_does_not_get_the_old_question(chat, script):
@@ -638,8 +644,8 @@ def test_which_yes_counts_after_a_bill(chat, script, after_the_bill, allowed):
     user, _ = order_a_dosa(chat, script)
     for text in after_the_bill:
         role = "model" if text == "ASSISTANT" else "user"
-        chat_store.save(user_id(user), (role, [{"text": "Do you want fries too?" if role == "model" else text}]))
-    assert (chat_store.agreed_bill(user_id(user)) is not None) == allowed
+        chat_store.save(chat_of(user), (role, [{"text": "Do you want fries too?" if role == "model" else text}]))
+    assert (chat_store.agreed_bill(chat_of(user)) is not None) == allowed
 
 
 def test_when_the_order_is_refused_the_model_takes_over(chat, script):
