@@ -127,10 +127,14 @@ export function createVoice({ recorder, hear, speaker, ears, onHeard, onChange, 
 
   return {
     speak: (text) => speak(text),
-    start() {
+    // say: she greets first. heard: the user already said this after "Hey Genie".
+    start({ say, heard } = {}) {
       silences = 0;
       backup = false;
-      listen();
+      change("listening");
+      if (say) speak(say, say);
+      else if (heard) pass(heard);
+      else listen();
     },
     // The chat is working on a message, spoken or typed. A running recording is thrown away.
     pause(text) {

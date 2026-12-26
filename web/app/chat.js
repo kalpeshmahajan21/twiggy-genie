@@ -5,6 +5,7 @@ import { lastTurn } from "./answers";
 import { call, followOrders, streamChat } from "./api";
 import Conversation from "./conversation";
 import History from "./history";
+import { wakeGreeting } from "./greeting";
 import Home from "./home";
 import { Mic, Send, Stop } from "./icons";
 import { createOrderFollower } from "./order_updates";
@@ -14,6 +15,7 @@ import Results from "./results";
 import { shareLocation } from "./share_location";
 import TopBar from "./top_bar";
 import TrackingPage from "./tracking_page";
+import { useWake } from "./use_wake";
 import { canUseVoice, createBrowserVoice } from "./voice_browser";
 import { forgetChat, rememberChat, startVisit } from "./visit";
 import VoiceLight from "./voice_light";
@@ -220,11 +222,7 @@ export default function Chat({ page, onLogOut }) {
 
   // ---------- Voice ----------
 
-  function startTalking() {
-    if (!canUseVoice()) return showProblem(new Error("Voice does not work in this browser. Please type your message."));
-    if (page === "chat" && !isLaptop()) go(shownPage.current); // the chat becomes a sheet over that page
-    window.history.pushState(null, ""); // so Back closes the voice and does not leave the page
-    setTalking(true);
+  function prepareVoice() {
     voice.current ||= createBrowserVoice({
       onHeard: (text, understood) => now.current.send(text, undefined, understood),
       onPartial: setPartial,
@@ -238,8 +236,29 @@ export default function Chat({ page, onLogOut }) {
         if (next.problem) setLines((old) => [...old, { role: "update", text: next.problem }]);
       },
     });
-    voice.current.start();
   }
+
+  // first: {say} or {heard}, see start() in voice.js
+  function startTalking(first) {
+    if (!canUseVoice()) return showProblem(new Error("Voice does not work in this browser. Please type your message."));
+    if (page === "chat" && !isLaptop()) go(shownPage.current); // the chat becomes a sheet over that page
+    window.history.pushState(null, ""); // so Back closes the voice and does not leave the page
+    setTalking(true);
+    now.current.talking = true; // send() may run before the next drawing
+    prepareVoice();
+    voice.current.start(first);
+  }
+
+  const wake = useWake({
+    quiet: talking || busy,
+    onProblem: (text) => showProblem(new Error(text)),
+    async onWake(text) {
+      prepareVoice();
+      if (await voice.current.mayPlay()) startTalking(text ? { heard: text } : { say: wakeGreeting(profile?.name, suggested?.meal) });
+      else if (text) send(text); // without sound she answers in the chat
+      else setLines((old) => [...old, { role: "update", text: "I heard you. Click the page once, so your browser lets me speak." }]);
+    },
+  });
 
   function stopTalking() {
     voice.current?.stop();
@@ -295,7 +314,7 @@ export default function Chat({ page, onLogOut }) {
   if (bill || cart?.items.length) news.push("order");
   if (orders.some((order) => !["DELIVERED", "CANCELLED"].includes(order.status))) news.push("tracking");
   const micButton = (
-    <button type="button" className="round" onClick={talking ? stopTalking : startTalking} disabled={busy && !talking} aria-label={talking ? "Stop talking" : "Talk to Genie"}>
+    <button type="button" className="round" onClick={() => (talking ? stopTalking() : startTalking())} disabled={busy && !talking} aria-label={talking ? "Stop talking" : "Talk to Genie"}>
       {talking ? <Stop /> : <Mic />}
     </button>
   );
@@ -310,7 +329,7 @@ export default function Chat({ page, onLogOut }) {
           {left === "tracking" && <TrackingPage orders={orders} />}
           {left === "history" && <History busy={busy} onAgain={(order) => send("Order again", undefined, undefined, order.id)} onContinue={continueChat} onDeleted={afterDelete} />}
         </div>
-        {!talking && !["tracking", "history"].includes(left) && <Walker mood={mood} disabled={busy} onTalk={startTalking} />}
+        {!talking && !["tracking", "history"].includes(left) && <Walker mood={mood} disabled={busy} onTalk={() => startTalking()} />}
         {!talking && ( // on a phone: the way into the chat
           <div className="quick small-only">
             <div className="bar"><button className="grey" onClick={() => { go("chat"); setTimeout(() => field.current.focus(), 100); }}>Ask Genie for anything</button>{micButton}</div>
@@ -326,6 +345,12 @@ export default function Chat({ page, onLogOut }) {
           <Conversation lines={lines} name={profile?.name} suggested={suggested} busy={busy} partial={partial} said={said} onSend={send} onSeeAll={() => go("results")} />
         </div>
         <VoiceLight on={talking} status={status} loudness={loudness} />
+        {wake.can && !talking && (
+          <label className="wake">
+            <input type="checkbox" role="switch" checked={wake.on} onChange={wake.toggle} />
+            <span><b>Listen for “Hey Genie”</b><span className="grey">Your browser listens for the words. Chrome sends this sound to Google.</span></span>
+          </label>
+        )}
         <form className="bar" onSubmit={submit}>
           <input ref={field} value={draft} onChange={(event) => setDraft(event.target.value)} aria-label="Message Genie"
             placeholder="Ask Genie for anything" maxLength={1000} autoComplete="off" enterKeyHint="send" />

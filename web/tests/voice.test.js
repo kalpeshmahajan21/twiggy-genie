@@ -459,3 +459,18 @@ test("the answer in the chat appears while Genie says it, but a question to say 
   t.says(0.4);
   assert.deepEqual(t.shares, []);
 });
+
+test("after hey genie she greets first and then listens, or does what was said at once", async () => {
+  const alone = setup();
+  alone.voice.start({ say: "Hi! Dinner?" });
+  assert.equal(alone.last().text, "Hi! Dinner?"); // it is not in the chat, so the screen shows it
+  assert.equal(alone.count("say Hi! Dinner?"), 1);
+  assert.equal(alone.count("record"), 0);
+  await alone.spoken();
+  assert.equal(alone.last().state, "listening");
+
+  const order = setup();
+  order.voice.start({ heard: "two masala dosa" });
+  assert.deepEqual(order.sent, ["two masala dosa"]);
+  assert.equal(order.last().state, "thinking");
+});

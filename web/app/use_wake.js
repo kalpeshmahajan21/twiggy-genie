@@ -1,0 +1,47 @@
+import { useEffect, useRef, useState } from "react";
+import { createWake } from "./wake";
+
+const SAVED = "cravegenie_wake";
+
+// The switch for "Hey Genie". quiet: the voice is on or Genie is busy, so nobody listens for the words now.
+// Returns {can, on, toggle, listening}. can: this browser is able to do it.
+export function useWake({ quiet, onWake, onProblem }) {
+  const [can, setCan] = useState(false);
+  const [on, setOn] = useState(false);
+  const [visible, setVisible] = useState(true);
+  const wake = useRef(null);
+  const now = useRef({});
+  useEffect(() => { now.current = { onWake, onProblem }; });
+
+  function turn(next) {
+    setOn(next);
+    localStorage.setItem(SAVED, next ? "on" : "off");
+  }
+
+  useEffect(() => {
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) return;
+    wake.current = createWake({
+      Recognition,
+      onWake: (text) => now.current.onWake(text),
+      onProblem: (text) => { turn(false); now.current.onProblem(text); },
+    });
+    setCan(true);
+    setOn(localStorage.getItem(SAVED) === "on");
+    const look = () => setVisible(!document.hidden); // behind another tab she does not listen
+    document.addEventListener("visibilitychange", look);
+    look();
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      wake.current.stop();
+    };
+  }, []);
+
+  const listening = can && on && visible && !quiet;
+  useEffect(() => {
+    if (listening) wake.current.start();
+    else wake.current?.stop();
+  }, [listening]);
+
+  return { can, on, listening, toggle: () => turn(!on) };
+}

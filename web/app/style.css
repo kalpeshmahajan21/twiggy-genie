@@ -176,6 +176,7 @@ button.deal { text-decoration: underline; text-underline-offset: 3px; }
 .bar input, .bar > button.grey { flex: 1; min-width: 0; height: 100%; font: inherit; color: var(--ink); border: 0; outline: 0; background: none; }
 .bar > button.grey, .bar input::placeholder { color: var(--grey); opacity: 1; }
 .bar:focus-within { box-shadow: 0 0 0 3px var(--ink); }
+.wake { display: none; }
 .quick { position: absolute; left: 0; right: 0; bottom: 0; padding: 98px var(--side) 14px; background: linear-gradient(#fff0, #fff 28px); pointer-events: none; }
 .quick .bar { max-width: 640px; margin: auto; pointer-events: auto; }
 .on-tracking .quick { background: none; }
@@ -278,6 +279,12 @@ button.deal { text-decoration: underline; text-underline-offset: 3px; }
   .tabs [aria-current] { background: var(--mist); }
   .tabs svg, .tab-chat { display: none !important; }
   .tab-history { display: flex !important; }
+  .wake { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 22px 10px; font-size: 14px; line-height: 1.35; cursor: pointer; }
+  .wake b, .wake .grey { display: block; }
+  .wake input { appearance: none; flex: none; width: 44px; height: 26px; border-radius: 13px; background: #fff; box-shadow: 0 0 0 1.5px var(--ink); cursor: pointer; }
+  .wake input::before { content: ""; display: block; width: 18px; height: 18px; margin: 4px; border-radius: 50%; background: var(--ink); transition: transform .2s; }
+  .wake input:checked { background: var(--lemon); }
+  .wake input:checked::before { transform: translateX(18px); }
   .tabs i { top: 8px; right: 8px; left: auto; }
   h1 { font-size: clamp(38px, 3vw, 54px); }
   .view { --columns: 5; --places: 4; padding-bottom: 130px; }

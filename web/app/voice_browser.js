@@ -210,8 +210,14 @@ function createEars() {
 // Call this when the user presses the button: browsers allow sound only after a press.
 export function createBrowserVoice({ onHeard, onPartial, onChange, onSaid, onLoudness }) {
   const context = new AudioContext();
-  return createVoice({
+  const voice = createVoice({
     recorder: createRecorder(context, onLoudness, onPartial), speaker: createLoudspeaker(context, onLoudness), ears: createEars(),
     hear: hearWith(hearSound), onHeard, onChange, onSaid,
   });
+  // After a refresh Chrome allows no sound until the first click. Then this is false.
+  async function mayPlay() {
+    await Promise.race([context.resume(), wait(400)]);
+    return context.state === "running";
+  }
+  return { ...voice, mayPlay };
 }
