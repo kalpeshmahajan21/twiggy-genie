@@ -28,7 +28,7 @@ made-up orders, always labelled as such, and never counted in the Why Engine. Op
 
 ## The design
 
-![The home page on a laptop, with Genie on the right](docs/home-laptop.png)
+![A search on a laptop: the list of dishes, with the chat on the right](docs/home-laptop.png)
 
 - **One character:** Genie, a lemon drawn in code. The lemon slice on the belly is also the logo, the favicon and the voice light.
 - **Calm page:** white, ink black and light grey. Lemon is only for the main button, the voice button and Genie. The font is IBM Plex Sans.
