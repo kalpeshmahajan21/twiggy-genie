@@ -375,3 +375,5 @@
 - She stopped herself because the microphone heard the loudspeaker. A stop without words now goes on with the same sentence.
 - Decided: a tap on Genie is on purpose, so after a tap she stays quiet, also if nothing is said.
 - Two old tests described the old answers to "no" and to a slow model. They now describe the new ones, because the wish changed.
+- The live check with her own voice in the microphone found one more case: the microphone heard only "I found", and that went to the chat. Now the
+  words that she was saying at that moment never count. After two false stops in a row the loudspeaker is too loud, and only a tap stops her.

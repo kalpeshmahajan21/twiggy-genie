@@ -9,7 +9,7 @@
 import { withHerName } from "./wake.js";
 
 const MAX_SILENCES = 3;
-const MAX_FALSE_STOPS = 2; // in one answer. After that only a tap stops her
+const MAX_FALSE_STOPS = 2; // one after the other. After that the loudspeaker is too loud, and only a tap stops her
 const LONG_ECHO = 5; // words. A person can answer "best rated" with her words, but not with a whole sentence of hers
 const WAIT_LINE_AFTER = 3000; // milliseconds without an answer
 const NOT_HEARD_AFTER = 5000; // milliseconds without a word
@@ -49,6 +49,15 @@ export function isEcho(text, said) {
   return wordsOf(text).length > 0 && wordsOf(text).every((word) => own.has(word));
 }
 
+// True if these are the words that she was saying right when she was stopped. at: the letter where that was.
+const NEAR = 12; // letters, because the microphone is a little late
+export function isOwnVoice(text, said, at) {
+  const words = wordsOf(speakable(text));
+  if (!words.length) return false;
+  const places = [...said.matchAll(new RegExp(words.join("[^\\p{L}\\p{M}\\p{N}]+"), "giu"))];
+  return (words.length >= LONG_ECHO && isEcho(text, said)) || places.some((place) => place.index - NEAR <= at && at <= place.index + place[0].length + NEAR);
+}
+
 // onHeard(text, understood, interruptedAt) gets every clear sentence, and what our code understood of it, such as "2 Masala Dosa".
 // interruptedAt is how much of her answer (0 to 1) Genie had said, if the person talked over her.
 // onChange({state, backup, text, problem}) is for the screen. onSaid(share) tells how much of the answer Genie has said.
@@ -61,7 +70,7 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
   let language = "hi"; // of the last thing that Genie said
   let answer = ""; // what Genie says now, and how much of it is said
   let said = 0;
-  let falseStops = 0; // how often a noise stopped this answer
+  let falseStops = 0; // how often a noise stopped her, one after the other
 
   function change(next, details) {
     if (state === "speaking") onSaid(1); // also if a person talks over her: the rest of the answer stays readable
@@ -130,7 +139,7 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
       return onNoWords();
     }
     if (turn !== myTurn) return;
-    const isHerself = isInterruption && isEcho(heard.text, answer) && (backup || wordsOf(heard.text).length >= LONG_ECHO);
+    const isHerself = isInterruption && ((backup && isEcho(heard.text, answer)) || isOwnVoice(heard.text, answer, interruptedAt * answer.length));
     if (isHerself || !heard.clear || !heard.text) return onNoWords(); // unclear speech never reaches the chat
     pass(withHerName(heard.text), heard.understood, interruptedAt);
   }
@@ -149,15 +158,15 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
     const myTurn = change("speaking", { text: shown });
     language = languageOf(text);
     answer = speakable(text);
-    if (from === null) falseStops = 0;
     said = shown ? 1 : (from ?? 0) / answer.length; // talking over "say that again" is about nothing in the chat
     const rest = answer.slice(from ?? 0);
+    const canTalkOver = falseStops < MAX_FALSE_STOPS;
     await speaker.say(rest, {
       backup,
       onSound() {
         if (turn !== myTurn) return;
-        show({ text: shown || (backup ? "Talk over me, or tap Genie to stop her." : "You can talk over me.") });
-        if (falseStops < MAX_FALSE_STOPS) waitForPerson(myTurn, shown);
+        show({ text: shown || (!canTalkOver ? "Tap Genie to stop her." : backup ? "Talk over me, or tap Genie to stop her." : "You can talk over me.") });
+        if (canTalkOver) waitForPerson(myTurn, shown);
       },
       onLost() { if (turn === myTurn) backup = true; },
       onSaid(share) {
@@ -166,7 +175,9 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
         onSaid(said);
       },
     });
-    if (turn === myTurn) listen();
+    if (turn !== myTurn) return;
+    if (canTalkOver && from === null) falseStops = 0; // nothing stopped her this time
+    listen();
   }
 
   // Runs while Genie speaks. If a person talks over her, she is quiet at once and the person is recorded.
@@ -190,6 +201,7 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
     // say: she greets first. heard: the user already said this after "Hey Genie".
     async start({ say, heard } = {}) {
       silences = 0;
+      falseStops = 0;
       if (!backup && isReady) { // know it before the first word, so that no sentence is lost
         const myTurn = change("thinking");
         const ready = await isReady();

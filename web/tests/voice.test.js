@@ -663,7 +663,7 @@ test("her own sentence from the loudspeaker is no message", async () => {
 });
 
 test("a short answer with her own words is still an answer", async () => {
-  const t = await stopped();
+  const t = await stopped({}, ANSWER, 0.9); // she is already asking "Which one?"
   await t.record("sound");
   await t.hears("Best rated.");
   assert.deepEqual(t.sent, ["masala dosa", "Best rated."]);
@@ -690,6 +690,50 @@ test("noise that stops her twice in one answer cannot stop her a third time", as
   assert.equal(t.count("watch"), watched);
   await t.spoken();
   assert.equal(t.last().state, "listening");
+});
+
+test("even one word is her own voice if she was saying it at that moment", async () => {
+  for (const [share, heard] of [[0.03, "I found."], [0.98, "Which"], [0.45, "is ₹272 from"]]) {
+    const t = await stopped({}, ANSWER, share);
+    await t.record("noise");
+    await t.hears(heard);
+    assert.deepEqual(t.sent, ["masala dosa"], heard);
+    assert.equal(t.last().state, "speaking");
+  }
+});
+
+test("a loudspeaker that stopped her twice does not stop the next answers, but a tap does", async () => {
+  const t = await stopped();
+  await t.record(null);
+  t.soundStarts();
+  t.talksOver();
+  await t.record(null);
+  t.soundStarts();
+  await t.spoken();
+  await t.record("sound");
+  await t.hears("chinese food");
+  const watched = t.count("watch");
+  t.voice.speak(ANSWER);
+  t.soundStarts();
+  assert.equal(t.count("watch"), watched);
+  assert.equal(t.last().text, "Tap Genie to stop her.");
+  t.voice.interrupt();
+  assert.equal(t.last().state, "listening");
+});
+
+test("one noise long ago is forgotten after a quiet answer", async () => {
+  const t = await stopped();
+  await t.record(null);
+  t.soundStarts();
+  await t.spoken();
+  for (const share of [0.5, 0.5]) {
+    await t.record("sound");
+    await t.hears("chinese food");
+    t.voice.speak(ANSWER);
+    t.soundStarts();
+    assert.equal(t.last().text, "You can talk over me.");
+    await t.spoken();
+  }
 });
 
 test("a tap is on purpose, so she stays quiet and listens", async () => {
