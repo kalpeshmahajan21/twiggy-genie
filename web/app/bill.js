@@ -26,7 +26,7 @@ export function payChoices(wallet) {
   ];
 }
 
-export function platesLine(count, minutes) {
+export function platesLine(count, minutes, km = null) {
   const plates = `${count} ${count === 1 ? "plate" : "plates"}`;
-  return minutes ? `${plates}, about ${minutes} min` : plates;
+  return [plates, minutes && `about ${minutes} min`, km != null && `${km} km`].filter(Boolean).join(", ");
 }

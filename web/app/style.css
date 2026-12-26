@@ -66,7 +66,8 @@ h2 { font-size: 19px; letter-spacing: -.01em; }
 
 /* ---------- Home ---------- */
 .locate { margin: -8px 0 16px; }
-.locate button { padding: 0 4px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.from { margin: -4px 0 14px; }
+.locate button, .from button { padding: 0 4px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .offers { display: grid; gap: 14px; }
 .offers > :only-child { grid-column: 1 / -1; }
 .offer { display: flex; align-items: center; gap: 14px; width: 100%; overflow: hidden; background: var(--mist); border-radius: 20px; }

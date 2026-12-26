@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { arrange, countLine, tagOf } from "./dish_sort";
+import { arrange, awayLine, countLine, tagOf } from "./dish_sort";
 import { Back } from "./icons";
 import { rupees } from "./money";
 import Photo from "./photo";
@@ -15,7 +15,7 @@ function Result({ dish, tag, first, busy, onAsk }) {
         {tag && <small className="tag">{tag}</small>}
         <strong>{dish.name}</strong>
         <span className="grey">{dish.restaurant}, {dish.restaurant_rating} ★</span>
-        <span className="grey">{dish.eta_minutes} min{dish.distance_km != null && `, ${dish.distance_km} km`}</span>
+        <span className="grey">{awayLine(dish)}</span>
         <span className="ends"><b className="price">{rupees(dish.price)}</b><b>{dish.rating} ★</b></span>
       </span>
     </button>
@@ -23,7 +23,7 @@ function Result({ dish, tag, first, busy, onAsk }) {
 }
 
 // Everything that Genie's last search found. Every dish passed the same checks as an order. The buttons only sort what is here.
-export default function Results({ list, busy, hasAllergy, onAsk, onBack }) {
+export default function Results({ list, busy, hasAllergy, onAsk, onBack, onLocate, locating }) {
   const inBudget = list.budget != null && list.dishes.some((dish) => dish.price <= list.budget);
   const [sort, setSort] = useState(list.sort);
   const [cheapOnly, setCheapOnly] = useState(inBudget);
@@ -38,6 +38,10 @@ export default function Results({ list, busy, hasAllergy, onAsk, onBack }) {
         {inBudget && <button aria-pressed={cheapOnly} onClick={() => setCheapOnly(!cheapOnly)}>Under {rupees(list.budget)}</button>}
       </div>
       <p className="grey count" role="status">{countLine(dishes)}</p>
+      {list.measured_from && (
+        <p className="grey from">Distance from {list.measured_from}. <button disabled={busy || Boolean(locating)} onClick={onLocate}>Use my location</button></p>
+      )}
+      {locating && <p role="status" className="grey">{locating}</p>}
       <div className="found-list">
         {dishes.map((dish, i) => <Result key={dish.dish_id} dish={dish} tag={tagFor(dish, i)} first={i === 0} busy={busy} onAsk={onAsk} />)}
       </div>

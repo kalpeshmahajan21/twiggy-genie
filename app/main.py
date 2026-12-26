@@ -12,7 +12,7 @@ from app import agent, carts, catalog, chat_store, home, learned, live_speech, l
 from app.db import close_pool
 from app.errors import ServiceError
 from app.mcp_server import create_mcp_app, mcp
-from app.models import (AddToCart, Cart, ChatHistory, ChatList, ChatMessage, EvalProfile, Home, Insights, Learned, Login, Menu, MyPlace,
+from app.models import (AddToCart, Cart, CartOnScreen, ChatHistory, ChatList, ChatMessage, EvalProfile, Home, Insights, Learned, Login, Menu, MyPlace,
                         NewChat, Order, OrderHistory, PlaceAnswer, PlaceOrder, PlaceResult, Preview, PreviewRequest, Profile, ProfileUpdate,
                         SearchFilters, SearchResult, Signup, SpeakText, Suggestions, Token)
 from app.timing import show_in_logs
@@ -148,6 +148,12 @@ def get_menu(user: CurrentUser, restaurant_id: str):
 
 @app.get("/api/cart", response_model=Cart)
 def view_cart(user: CurrentUser):
+    return carts.view_cart(user)
+
+
+@app.get("/api/cart/screen", response_model=CartOnScreen)
+def view_cart_on_screen(user: CurrentUser):
+    """The same cart for our website, with the km to the restaurant."""
     return carts.view_cart(user)
 
 

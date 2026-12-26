@@ -18,7 +18,7 @@ function Dishes({ bill, city }) {
             <b>{item.rating} ★</b>
           </div>
         ))}
-        <p className="grey">{bill.restaurant.name}, {city}<br />{platesLine(plates(bill.items), bill.eta_minutes)}</p>
+        <p className="grey">{bill.restaurant.name}, {city}<br />{platesLine(plates(bill.items), bill.eta_minutes, bill.restaurant.km)}</p>
       </div>
     );
   }
@@ -26,7 +26,7 @@ function Dishes({ bill, city }) {
     <>
       <div className="order-photo"><Photo dish={first.name} /></div>
       <div className="order-dish">
-        <span><b>{first.name}</b><span className="grey">{bill.restaurant.name}, {city}<br />{platesLine(first.quantity, bill.eta_minutes)}</span></span>
+        <span><b>{first.name}</b><span className="grey">{bill.restaurant.name}, {city}<br />{platesLine(first.quantity, bill.eta_minutes, bill.restaurant.km)}</span></span>
         <b>{first.rating} ★</b>
       </div>
     </>

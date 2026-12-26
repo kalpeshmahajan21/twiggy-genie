@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { billAfterCart, isNews, payChoices, platesLine, waits } from "../app/bill.js";
+import { awayLine } from "../app/dish_sort.js";
 import { facesLeft } from "../app/tracking.js";
 
 const BILL = { total: 572, items: [{ dish_id: "A", quantity: 2 }], eta_minutes: 30, wallet: null };
@@ -44,6 +45,7 @@ test("the line under the dish says how many and how long", () => {
   assert.equal(platesLine(2, 30), "2 plates, about 30 min");
   assert.equal(platesLine(1, 25), "1 plate, about 25 min");
   assert.equal(platesLine(3, null), "3 plates");
+  assert.equal(platesLine(2, 30, 3.2), "2 plates, about 30 min, 3.2 km");
 });
 
 test("the rider looks to the left when he rides to the left", () => {
@@ -52,4 +54,9 @@ test("the rider looks to the left when he rides to the left", () => {
   assert.equal(facesLeft(west.map(({ x, y }) => ({ x: -x, y })), 0.5), false);
   assert.equal(facesLeft([{ x: 0, y: 0 }, { x: 0, y: 104 }, { x: -120, y: 104 }], 0), true); // down first: he already looks to where he turns
   assert.equal(facesLeft([{ x: 0, y: 0 }, { x: 0, y: 104 }], 0.5), false);
+});
+
+test("a result card says minutes and km", () => {
+  assert.equal(awayLine({ eta_minutes: 29, km: 3.2 }), "29 min, 3.2 km");
+  assert.equal(awayLine({ eta_minutes: 29 }), "29 min");
 });

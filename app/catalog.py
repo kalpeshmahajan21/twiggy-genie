@@ -26,7 +26,14 @@ def travel_minutes(km):
 def add_travel(user, restaurant):
     km = distance_km(restaurant["lat"], restaurant["lng"], user["lat"], user["lng"])
     shown = round(km, 1) if user.get("located") else None  # without a location the distance would be from the city centre
-    return {**restaurant, "travel_minutes": travel_minutes(km), "distance_km": shown}
+    # "km" is only for the screen. The search never uses it, and the API and the MCP tools do not send it
+    return {**restaurant, "travel_minutes": travel_minutes(km), "distance_km": shown, "km": round(km, 1)}
+
+
+def km_away(user, restaurant_id):
+    with transaction() as conn:
+        place = conn.execute("SELECT lat, lng FROM restaurants WHERE id = %s", (restaurant_id,)).fetchone()
+    return add_travel(user, place)["km"]
 
 
 def in_reach(restaurant):

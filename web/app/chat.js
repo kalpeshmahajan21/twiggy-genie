@@ -81,7 +81,7 @@ export default function Chat({ page, onLogOut }) {
 
   useEffect(() => {
     visit.current = startVisit(call);
-    Promise.all([visit.current, call("/api/cart"), call("/api/me")])
+    Promise.all([visit.current, call("/api/cart/screen"), call("/api/me")])
       .then(([chat, savedCart, me]) => {
         setLines(chat.messages);
         setCart(savedCart);
@@ -118,11 +118,12 @@ export default function Chat({ page, onLogOut }) {
       const answer = await shareLocation();
       setLocating(answer.delivers ? "" : answer.message);
       if (!answer.delivers) return;
-      const [me, savedCart, suggestions] = await Promise.all([call("/api/me"), call("/api/cart"), call("/api/suggestions"), loadHome()]);
+      const [me, savedCart, suggestions] = await Promise.all([call("/api/me"), call("/api/cart/screen"), call("/api/suggestions"), loadHome()]);
       setProfile(me);
       setCart(savedCart);
       setBill(null);
       setSuggested(suggestions);
+      if (left === "results" && list?.query) send(list.query); // the same search again, now from here
     } catch (problem) {
       setLocating(problem.message);
     }
@@ -339,7 +340,7 @@ export default function Chat({ page, onLogOut }) {
       <main className={`stage on-${left}`}>
         <div className="view" key={left} ref={slip}>
           {left === "home" && <Home home={home} suggested={suggested} name={profile?.name} problem={homeProblem} busy={busy} onAsk={send} onLocate={locate} locating={locating} />}
-          {left === "results" && <Results key={list.id} list={list} busy={busy} hasAllergy={hasAllergy} onAsk={send} onBack={() => go("home")} />}
+          {left === "results" && <Results key={list.id} list={list} busy={busy} onLocate={locate} locating={locating} hasAllergy={hasAllergy} onAsk={send} onBack={() => go("home")} />}
           {left === "order" && <OrderPage bill={bill} cart={cart} order={orders.at(-1)} city={profile?.city} busy={busy} onSend={send} onTrack={() => go("tracking")} />}
           {left === "tracking" && <TrackingPage orders={orders} />}
           {left === "history" && <History busy={busy} onAgain={(order) => send("Order again", undefined, undefined, order.id)} onContinue={continueChat} onDeleted={afterDelete} />}

@@ -342,6 +342,7 @@ async def run_tool(turn, name, args, refused=None):
     turn.emit({"type": "tool_end", "name": name, "ok": ok, "note": "" if ok else REFUSED_LINES.get(name, "Trying another way")})
     if ok and name in ("search_restaurants", "get_menu"):
         if name == "get_menu":
+            result["restaurant"]["km"] = await in_thread(catalog.km_away, turn.user, result["restaurant"]["id"])
             shown, _ = dish_list.menu({**turn.user, "budget": turn.budget or turn.user["budget"]}, result, turn.message)
         else:
             missing = bool(result["close_dishes"])
@@ -353,10 +354,10 @@ async def run_tool(turn, name, args, refused=None):
         if shown["dishes"]:
             turn.emit({"type": "dishes", **shown})
     if ok and name == "add_to_cart":
-        turn.emit({"type": "cart", "cart": result})
+        turn.emit({"type": "cart", "cart": await with_km(turn.user, result)})
         result = after_adding(turn, args, dish_name, result)
     if ok and name == "preview_order":
-        turn.emit({"type": "preview", "preview": result})
+        turn.emit({"type": "preview", "preview": await with_km(turn.user, result)})
     if ok and name == "place_order":
         if result["status"] == "placed":
             await in_thread(learned.save_choice, turn.user, result["order"]["id"], choice)
@@ -364,6 +365,12 @@ async def run_tool(turn, name, args, refused=None):
         turn.emit({"type": "cart", "cart": result["cart"]})
         result["cart"] = {**result["cart"], "wallet": result["wallet"]}  # for the second question above Rs 2,000
     return ok, result
+
+
+async def with_km(user, cart):
+    """The cart or the bill for the screen, with the distance to its restaurant."""
+    place = cart["restaurant"]
+    return {**cart, "restaurant": place and {**place, "km": await in_thread(catalog.km_away, user, place["id"])}}
 
 
 def show_dishes(emit, dishes):

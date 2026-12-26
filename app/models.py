@@ -233,6 +233,15 @@ class Cart(BaseModel):
     eta_minutes: int | None
 
 
+class RestaurantOnScreen(Restaurant):
+    km: float = Field(description="From the user's location, or from the city centre without one")
+
+
+class CartOnScreen(Cart):
+    """The cart for our website. The MCP tools send Cart."""
+    restaurant: RestaurantOnScreen | None
+
+
 # ---------- Orders ----------
 
 Payment = Literal["wallet", "cash"]

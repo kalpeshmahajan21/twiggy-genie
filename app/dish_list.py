@@ -4,7 +4,7 @@ The model gets only a few dishes. The screen gets every match that this user may
 Our code chooses the pick, not the model: the best rated one inside the budget, or the cheapest if the user wants that."""
 import re
 
-from app.catalog import add_details, close_dishes, distance_km, in_a_name, matches_text, name_words, named_dish, nearest_ring, read_city, why_removed
+from app.catalog import add_details, close_dishes, in_a_name, matches_text, name_words, named_dish, nearest_ring, read_city, why_removed
 from app.chat_rules import ANY_PRICE
 from app.models import SearchFilters
 
@@ -23,11 +23,6 @@ def sort_of(message):
     """How the user wants the list: "low" rated, lowest "price", or "top" rated if they say nothing."""
     text = message.lower()
     return "low" if LOW_RATED.search(text) else "price" if CHEAPEST.search(text) else "top"
-
-
-def km_away(user, place):
-    """For the screen only. Without a shared location it starts at the city centre, like the delivery time. The search never uses it."""
-    return round(distance_km(place["lat"], place["lng"], user["lat"], user["lng"]), 1)
 
 
 def card(dish, place):
@@ -54,7 +49,6 @@ def search(user, args, message, close=False):
         budget = None
     wanted = None  # the words of a dish that exists here under exactly this name
     places, rows = read_city(user, None if close else filters.cuisine)
-    places = {id: {**place, "km": km_away(user, place)} for id, place in places.items()}
     dishes = [add_details(row, places[row["restaurant_id"]]) for row in rows]
     if close:
         ids = {dish["id"] for dish in close_dishes(user, filters, budget)}
@@ -75,11 +69,13 @@ def search(user, args, message, close=False):
     dishes = [dish for dish in dishes if dish["restaurant_id"] in near]
     words = (filters.query or filters.cuisine or "dishes").title()
     title = f"Close to {words}" if close else f"{words} in {user['city']}"
-    return make(title, dishes, places, budget, sort_of(message))
+    shown, pick = make(title, dishes, places, budget, sort_of(message))
+    # Without a location the way starts at the city centre, whatever street is in the profile. So the page says so
+    return {**shown, "query": filters.query, "measured_from": None if user["located"] else f"{user['city']} city centre"}, pick
 
 
 def menu(user, result, message):
     """The dishes of one restaurant. result is the answer of get_menu, where every dish is already checked."""
-    place = {"distance_km": None, "km": None, **result["restaurant"]}
+    place = {"distance_km": None, **result["restaurant"]}  # with "km" from agent.py
     dishes = [{**dish, "restaurant_id": place["id"]} for dish in result["dishes"] if dish["can_order"]] if place["is_open"] else []
     return make(place["name"], dishes, {place["id"]: place}, user["budget"], sort_of(message))

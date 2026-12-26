@@ -12,6 +12,9 @@ export const arrange = (dishes, sort, budget) => dishes.filter((dish) => budget 
 
 export const tagOf = (sort, budget) => TAGS[sort] + (budget == null ? "" : ` under ${rupees(budget)}`);
 
+// "29 min, 3.2 km". km is from the user's location, or from the city centre without one.
+export const awayLine = ({ eta_minutes, km }) => `${eta_minutes} min${km == null ? "" : `, ${km} km`}`;
+
 const count = (number, one, many) => `${number} ${number === 1 ? one : many}`;
 
 export const countLine = (dishes) =>
