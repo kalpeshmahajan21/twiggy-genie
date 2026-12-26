@@ -79,22 +79,24 @@ def cards(groups):
 
 
 def question(groups, language, cuisine=None, missing=()):
+    """How many dishes there are, the names of the best rated ones, and "Which one?", as parts (see choices.said)."""
     texts, shown = TEXTS[language], cards(groups)
-
-    def listed(names):
-        return texts["and"].join([", ".join(names[:-1]), names[-1]]) if len(names) > 1 else names[0]
-
-    text = texts["few" if len(shown) <= NAMED else "many"].format(
-        count=len(shown), cuisine=IN_CUISINE[language].format(cuisine) if cuisine else "", names=listed([card["name"] for card in shown[:NAMED]]),
-        low=min(card["price"] for card in shown), more=len(shown) - NAMED)
-    return about_missing(missing, language) + text
+    before, after = [half.format(count=len(shown), cuisine=IN_CUISINE[language].format(cuisine) if cuisine else "", low=min(card["price"] for card in shown),
+                                 more=len(shown) - NAMED) for half in texts["few" if len(shown) <= NAMED else "many"].split("{names}")]
+    parts = [(about_missing(missing, language) + before, None)]
+    named = shown[:NAMED]
+    for i, card in enumerate(named):
+        if i:
+            parts.append((texts["and"] if i == len(named) - 1 else ", ", None))
+        parts.append((card["name"], card["dish_id"]))
+    return [*parts, (after, None)]
 
 
 def about_missing(missing, language):
     return TEXTS[language]["missing"].format(names=", ".join(name.title() for name in missing)) if missing else ""
 
 
-def choice(groups, text):
+def choice(groups, text, named):
     """What open_choice remembers. Of each dish only the best, the cheapest and the fastest one, because "you choose" needs no others."""
     return {"dishes": [dish for group in groups for dish in spoken(group)], "spoken": [group[0]["dish_id"] for group in groups[:NAMED]],
-            "query": "", "replace": False, "text": text, "kinds": [base_name(group[0]["name"]) for group in groups]}
+            "query": "", "replace": False, "text": text, "named": named, "kinds": [base_name(group[0]["name"]) for group in groups]}

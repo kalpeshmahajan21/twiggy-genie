@@ -69,19 +69,30 @@ def facts(dish, language, with_km, with_name):
     return text["facts"].format(**{**dish, "name": f"{dish['name']}, " if with_name else "", "km": km, "eta": dish["eta_minutes"]})
 
 
+def said(parts):
+    """An answer is built as parts: [(words, the dish_id that they are about, or None)].
+    Returns the text, and which letters are about which dish. The page lets this card glow while Genie says them."""
+    text, named = "", []
+    for words_, dish_id in parts:
+        if dish_id:
+            named.append({"dish_id": dish_id, "from": len(text), "to": len(text) + len(words_)})
+        text += words_
+    return text, named
+
+
 def question(dishes, language, budget=False):
-    """How many fit, at most three of them, and "Which one?". budget: the user gave one, so we also say the restaurants and km."""
+    """How many fit, at most three of them, and "Which one?", as parts. budget: the user gave one, so we also say the restaurants and km."""
     text = TEXTS[language]
     prices = sorted({dish["price"] for dish in dishes})
     places = {dish["restaurant"] for dish in dishes}
     names = {frozenset(name_words(dish["name"])) for dish in dishes}
     where = text["in_places" if len(places) > 1 else "in_place"].format(places=len(places), place=min(places)) if budget else ""
-    said = text["found"].format(count=len(dishes)) + where + text["prices" if len(prices) > 1 else "price"].format(low=prices[0], high=prices[-1])
+    parts = [(text["found"].format(count=len(dishes)) + where + text["prices" if len(prices) > 1 else "price"].format(low=prices[0], high=prices[-1]), None)]
     for dish in spoken(dishes):
         labels = [text[kind] for kind in KINDS if by(kind, dishes) is dish]
         labels = text["and"].join([", ".join(labels[:-1]), labels[-1]]) if len(labels) > 1 else labels[0]
-        said += text["option"].format(labels=labels[0].upper() + labels[1:], facts=facts(dish, language, budget, len(names) > 1))
-    return said + text["which"]
+        parts.append((text["option"].format(labels=labels[0].upper() + labels[1:], facts=facts(dish, language, budget, len(names) > 1)), dish["dish_id"]))
+    return [*parts, (text["which"], None)]
 
 
 def offer(dishes, language):
@@ -92,8 +103,9 @@ def offer(dishes, language):
 def same_price_question(dishes, language):
     """Two or more have the price that the user said, so the rating and the restaurant tell them apart."""
     text = TEXTS[language]
-    options = "".join(text["stars"].format(**dish) for dish in dishes[:3])
-    return text["same_price"].format(count=len(dishes), price=dishes[0]["price"]) + options.rstrip(",") + "." + text["which"]
+    options = [(text["stars"].format(**dish), dish["dish_id"]) for dish in dishes[:3]]
+    options[-1] = (options[-1][0].rstrip(",") + ".", options[-1][1])
+    return [(text["same_price"].format(count=len(dishes), price=dishes[0]["price"]), None), *options, (text["which"], None)]
 
 
 # ---------- What the user wants ----------

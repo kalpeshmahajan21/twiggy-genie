@@ -6,6 +6,7 @@ import { call, followOrders, streamChat } from "./api";
 import { billAfterAnswer, billAfterCart, isNews, waits, yesWord } from "./bill";
 import Conversation from "./conversation";
 import History from "./history";
+import { addNamed, dishNow } from "./glow";
 import { wakeGreeting } from "./greeting";
 import Home from "./home";
 import { Mic, Send, Stop } from "./icons";
@@ -16,6 +17,7 @@ import Results, { Kinds } from "./results";
 import { shareLocation } from "./share_location";
 import TopBar from "./top_bar";
 import TrackingPage from "./tracking_page";
+import { useGlow } from "./use_glow";
 import { useWake } from "./use_wake";
 import { withHerName } from "./wake";
 import { canUseVoice, createBrowserVoice } from "./voice_browser";
@@ -56,6 +58,7 @@ export default function Chat({ page, onLogOut }) {
   const [status, setStatus] = useState(null); // {state, text, problem} from voice.js
   const [partial, setPartial] = useState(""); // the user's words while they still speak. Never sent anywhere
   const [said, setSaid] = useState(1); // how much of the newest answer Genie has said, from 0 to 1
+  const [spoken, setSpoken] = useState({ text: "", named: [] }); // the answer that Genie reads aloud, and which letters are about which dish
   const log = useRef(null); // the part of the chat that scrolls
   const field = useRef(null); // the text field
   const slip = useRef(null); // the page with the bill
@@ -198,6 +201,8 @@ export default function Chat({ page, onLogOut }) {
   // interruptedAt: how much of the last answer was said (0 to 1) when the user talked over Genie.
   async function send(text, dishId, understood, orderId, interruptedAt) {
     let answer = ""; // for the voice
+    let named = [];
+    setSpoken({ text: "", named });
     setSaid(now.current.talking ? 0 : 1);
     voice.current?.pause(text);
     setBusy(true);
@@ -208,7 +213,10 @@ export default function Chat({ page, onLogOut }) {
       const chat = await visit.current;
       await streamChat(text, { dish_id: dishId, order_id: orderId, chat_id: chat.id, interrupted_at: interruptedAt }, (event) => {
         handle(event);
-        if (event.type === "text") answer += event.text;
+        if (event.type === "text") {
+          named = addNamed(named, answer, event.named);
+          answer += event.text;
+        }
         if (event.type === "error") answer = `${event.message}\n`;
         if (event.type === "tool_start" && answer) answer += "\n"; // what comes after a step is a new sentence
       });
@@ -219,6 +227,7 @@ export default function Chat({ page, onLogOut }) {
     }
     setBusy(false);
     setBill(billAfterAnswer);
+    setSpoken({ text: answer, named });
     if (now.current.talking) voice.current.speak(answer);
     else setSaid(1);
   }
@@ -331,6 +340,8 @@ export default function Chat({ page, onLogOut }) {
   const news = [];
   if (waits(bill) || cart?.items.length) news.push("order");
   const talk = lines.slice(talkFrom.current);
+  const glow = talking && status?.state === "speaking" ? dishNow(spoken.named, spoken.text, said) : null;
+  useGlow(slip, glow);
   if (orders.some((order) => !["DELIVERED", "CANCELLED"].includes(order.status))) news.push("tracking");
   const micButton = (
     <button type="button" className="round" onClick={() => (talking ? stopTalking() : startTalking())} disabled={busy && !talking} aria-label={talking ? "Stop talking" : "Talk to Genie"}>
@@ -341,10 +352,10 @@ export default function Chat({ page, onLogOut }) {
     <div className={`app ${page === "chat" ? "in-chat" : ""} ${talking ? "talking" : ""}`}>
       <TopBar page={isLaptop() ? left : page === "history" ? "chat" : page} news={news} city={profile?.city} name={profile?.name} onGo={go} />
       <main className={`stage on-${left}`}>
-        <div className="view" key={left} ref={slip}>
+        <div className="view" key={left === "results" ? list.id : left} ref={slip}>
           {left === "home" && <Home home={home} suggested={suggested} name={profile?.name} problem={homeProblem} busy={busy} onAsk={send} onLocate={locate} locating={locating} />}
-          {left === "results" && list.kinds && <Kinds list={list} busy={busy} hasAllergy={hasAllergy} onAsk={(name) => send(name)} onBack={() => go("home")} />}
-          {left === "results" && !list.kinds && <Results key={list.id} list={list} busy={busy} onLocate={locate} locating={locating} hasAllergy={hasAllergy} onAsk={send} onBack={() => go("home")} />}
+          {left === "results" && list.kinds && <Kinds list={list} glow={glow} busy={busy} hasAllergy={hasAllergy} onAsk={(name) => send(name)} onBack={() => go("home")} />}
+          {left === "results" && !list.kinds && <Results key={list.id} list={list} glow={glow} busy={busy} onLocate={locate} locating={locating} hasAllergy={hasAllergy} onAsk={send} onBack={() => go("home")} />}
           {left === "order" && <OrderPage yes={yesWord(lines.findLast((line) => line.role === "assistant")?.text ?? "")} bill={bill} cart={cart} order={orders.at(-1)} city={profile?.city} busy={busy} onSend={send} onTrack={() => go("tracking")} />}
           {left === "tracking" && <TrackingPage orders={orders} />}
           {left === "history" && <History busy={busy} onAgain={(order) => send("Order again", undefined, undefined, order.id)} onContinue={continueChat} onDeleted={afterDelete} />}

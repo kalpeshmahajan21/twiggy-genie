@@ -50,7 +50,7 @@ def test_the_question_in_english(pune):
 def test_the_same_dish_is_named_once():
     one = {"dish_id": "A", "name": "Idli", "price": 90, "rating": 4.8, "eta_minutes": 20, "restaurant": "Cafe 1", "km": 2.0}
     other = {**one, "dish_id": "B", "price": 120, "rating": 4.0, "eta_minutes": 30}
-    text = choices.question([one, other], "English")
+    text, _ = choices.said(choices.question([one, other], "English"))
     assert text == "I found 2, from ₹90 to ₹120. Best rated, cheapest and fastest is ₹90 from Cafe 1, 20 minutes. Which one?"
     assert choices.spoken([one, other]) == [one]
 

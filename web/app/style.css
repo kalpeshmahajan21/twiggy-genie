@@ -106,6 +106,9 @@ h2 { font-size: 19px; letter-spacing: -.01em; }
 
 /* ---------- What a search found ---------- */
 .kinds { display: grid; gap: 12px; }
+.found { transition: opacity .3s, background .3s, box-shadow .3s, transform .3s; }
+.lit .found { opacity: .5; }
+.lit .found.glow { opacity: 1; background: #fff6c9; box-shadow: 0 0 0 3px #ffd91f, 0 0 44px 8px #ffd91f8c; transform: scale(1.015); }
 .dish-kind strong { font-size: 20px; line-height: 1.2; }
 .dish-kind .price { margin-top: 8px; }
 .title { display: flex; align-items: center; gap: 6px; margin: 0 0 12px -12px; }
@@ -352,4 +355,6 @@ button.deal { text-decoration: underline; text-underline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .lit .found { opacity: 1; }
+  .lit .found.glow { box-shadow: 0 0 0 3px #ffd91f; background: var(--mist); transform: none; }
 }

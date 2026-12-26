@@ -377,3 +377,5 @@
 - Two old tests described the old answers to "no" and to a slow model. They now describe the new ones, because the wish changed.
 - The live check with her own voice in the microphone found one more case: the microphone heard only "I found", and that went to the chat. Now the
   words that she was saying at that moment never count. After two false stops in a row the loudspeaker is too loud, and only a tap stops her.
+- The glow: our server builds these answers from parts, so it knows which letters are about which dish and sends them with the text (`choices.said`).
+  The website never searches for names. Decided: an answer that the model wrote has no such parts, so nothing glows then.

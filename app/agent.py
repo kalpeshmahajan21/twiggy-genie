@@ -411,13 +411,13 @@ def send_text(turn, text):
         turn.emit({"type": "text", "text": text})
 
 
-async def finish(turn, text, *earlier, **notes):
-    """Send the final text and save it, together with the tool calls that came before it. notes are only for our own code."""
-    await send_and_save(turn.emit, turn.user, text, *earlier, **notes)
+async def finish(turn, text, *earlier, named=None, **notes):
+    """Send the final text and save it, together with the tool calls that came before it. named: see choices.said. notes are only for our own code."""
+    await send_and_save(turn.emit, turn.user, text, *earlier, named=named, **notes)
 
 
-async def send_and_save(emit, user, text, *earlier, **notes):
-    emit({"type": "text", "text": text})
+async def send_and_save(emit, user, text, *earlier, named=None, **notes):
+    emit({"type": "text", "text": text, **({"named": named} if named else {})})
     await in_thread(chat_store.save, user, *earlier, ("model", [{"text": text, **notes}]))
 
 
@@ -656,16 +656,17 @@ async def search_first(turn, dish):
 
 # ---------- "Which one?" ----------
 
-async def ask_which(turn, dishes, query, replace, *earlier, text=None):
+async def ask_which(turn, dishes, query, replace, *earlier, parts=None):
     """Several dishes fit. Nothing is added and there is no bill, only the question. The answer is read by answer_choice."""
-    text = text or choices.question(dishes, turn.language, budget=bool(stated_budget(turn.message)))
-    choice = {"dishes": dishes, "spoken": [dish["dish_id"] for dish in choices.spoken(dishes)], "query": query, "replace": replace, "text": text}
-    await finish(turn, text, *earlier, choice=choice)
+    text, named = choices.said(parts or choices.question(dishes, turn.language, budget=bool(stated_budget(turn.message))))
+    choice = {"dishes": dishes, "spoken": [dish["dish_id"] for dish in choices.spoken(dishes)], "query": query, "replace": replace,
+              "text": text, "named": named}
+    await finish(turn, text, *earlier, named=named, choice=choice)
 
 
 async def ask_again(turn, choice):
     """The same question once more."""
-    await finish(turn, choice["text"], choice={key: value for key, value in choice.items() if key != "just_asked"})
+    await finish(turn, choice["text"], named=choice.get("named"), choice={key: value for key, value in choice.items() if key != "just_asked"})
 
 
 async def ask_which_dish(turn, dishes, title, query, cuisine=None, missing=()):
@@ -674,13 +675,13 @@ async def ask_which_dish(turn, dishes, title, query, cuisine=None, missing=()):
     if len(groups) == 1:
         if turn.holds_list:
             turn.emit({"type": "dishes", **turn.shown, "dishes": dishes[:dish_list.SHOWN]})
-        text = options.about_missing(missing, turn.language) + choices.question(dishes, turn.language)
-        await ask_which(turn, dishes, options.base_name(dishes[0]["name"]), False, text=text)
+        parts = [(options.about_missing(missing, turn.language), None), *choices.question(dishes, turn.language)]
+        await ask_which(turn, dishes, options.base_name(dishes[0]["name"]), False, parts=parts)
         return
     turn.emit({"type": "dishes", **turn.shown, "title": title, "query": query, "pick": None, "dishes": dishes[:dish_list.SHOWN], "kinds": options.cards(groups),
                "places": len({dish["restaurant"] for dish in dishes})})
-    text = options.question(groups, turn.language, cuisine, missing)
-    await finish(turn, text, choice=options.choice(groups, text))
+    text, named = choices.said(options.question(groups, turn.language, cuisine, missing))
+    await finish(turn, text, named=named, choice=options.choice(groups, text, named))
 
 
 async def answer_options(turn, message, no_model=False):
@@ -750,8 +751,8 @@ async def answer_choice(turn, message, choice, interrupted):
     found = choices.answer(message, choice) or (choice["dishes"][:1] if agreed else [])
     if len(found) > 1:
         same = len({dish["price"] for dish in found}) == 1
-        text = choices.same_price_question(found, turn.language) if same else None
-        await ask_which(turn, found, choice["query"], choice["replace"], text=text)
+        parts = choices.same_price_question(found, turn.language) if same else None
+        await ask_which(turn, found, choice["query"], choice["replace"], parts=parts)
         return True
     return bool(found) and await add_chosen(turn, found[0], choice["replace"])
 

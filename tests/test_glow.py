@@ -1,0 +1,48 @@
+"""The page lets the card of the dish glow that Genie is naming. So the answer says which letters are about which dish."""
+from app import choices, options
+from tests.test_chat import call, chat, no_ai, of_type, script  # noqa: F401
+from tests.test_choices import pune  # noqa: F401
+
+
+def named_words(event):
+    return [(one["dish_id"], event["text"][one["from"]:one["to"]]) for one in event["named"]]
+
+
+def test_a_list_of_dishes_names_every_card_in_order(pune):
+    events = pune[1]("I want to eat Chinese food")
+    text, shown = of_type(events, "text")[-1], of_type(events, "dishes")[-1]["kinds"]
+    assert named_words(text) == [(kind["dish_id"], kind["name"]) for kind in shown[:options.NAMED]]
+
+
+def test_which_one_names_best_cheapest_and_fastest(pune):
+    events = pune[1]("mysore masala dosa")
+    text, dishes = of_type(events, "text")[-1], {dish["dish_id"]: dish for dish in of_type(events, "dishes")[-1]["dishes"]}
+    words = named_words(text)
+    assert [dish_id for dish_id, _ in words] == [dish["dish_id"] for dish in choices.spoken(list(dishes.values()))]
+    for dish_id, part in words:
+        assert f"₹{dishes[dish_id]['price']} from {dishes[dish_id]['restaurant']}" in part
+
+
+def test_the_same_question_again_still_knows_the_dishes(pune):
+    _, say, _ = pune
+    first = of_type(say("mysore masala dosa"), "text")[-1]
+    say("cheapest")
+    assert of_type(say("mysore masala dosa"), "text")[-1]["named"] == first["named"]
+
+
+def test_every_language_and_the_missing_dish_keep_the_letters_right():
+    dishes = [{"dish_id": i, "name": name, "price": 100 + 10 * len(i), "restaurant": f"Cafe {i}", "restaurant_rating": 4, "rating": 4, "eta_minutes": 30, "km": 2}
+              for i, name in [("A", "Chilli Paneer (Half)"), ("BB", "Veg Manchurian"), ("CCC", "Hakka Noodles")]]
+    for language in options.TEXTS:
+        parts = options.question(options.grouped(dishes), language, "Chinese", ["sushi"])
+        text, named = choices.said(parts)
+        assert {text[one["from"]:one["to"]] for one in named} == {"Chilli Paneer", "Veg Manchurian", "Hakka Noodles"} and "Sushi" in text
+        text, named = choices.said(choices.same_price_question(dishes, language))
+        assert [one["dish_id"] for one in named] == ["A", "BB", "CCC"]
+        assert all(f"Cafe {one['dish_id']}" in text[one["from"]:one["to"]] for one in named)
+
+
+def test_an_answer_about_no_dish_names_none(pune):
+    _, say, _ = pune
+    say("best mysore masala dosa")
+    assert "named" not in of_type(say("no"), "text")[-1]
