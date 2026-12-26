@@ -334,3 +334,6 @@
 - A mistake in my own test: in JavaScript `null <= 26` is true, so a test passed although she was not stopped. The check is stricter now.
 - A dish with a number now goes to the bill without the model. Eight older tests expected the model there, so their first message
   got one more word ("2 tasty dosas"). What they check is unchanged.
+- First live check: 4.0 seconds from the end of speech to the bill, 2.3 of them on our server, without any AI. The profiler showed that the MCP
+  client checked the description of every tool again for each message. I turned that second check off: 0.26 became 0.13 seconds on my
+  computer. The allergy, bill and yes checks are in the service layer and did not change.

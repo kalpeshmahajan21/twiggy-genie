@@ -212,7 +212,8 @@ async def connect(port, token):
     """Open /mcp of this same server as a normal MCP client, with the user's own token."""
     async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}, timeout=TOOL_TIMEOUT_SECONDS) as http:
         transport = streamable_http_client(f"http://127.0.0.1:{port}/mcp", http_client=http)
-        async with Client(transport, read_timeout_seconds=TOOL_TIMEOUT_SECONDS) as mcp:
+        # Our server already builds every answer from its own model. Checking it again here took half the time of a message.
+        async with Client(transport, read_timeout_seconds=TOOL_TIMEOUT_SECONDS, validate_tool_results=False) as mcp:
             yield mcp
 
 
