@@ -56,13 +56,28 @@ Press "Speak", allow the microphone and talk. There is no language to choose: Hi
 chat. CraveGenie reads its answer aloud and then listens again. You can talk over it: it stops and listens to you. Only a yes
 does not count while it is talking, because the microphone could catch its own "yes or no". Then it asks again.
 
+Your words appear while you speak. When you stop for 1.2 seconds, the sentence is over. Below it you see what our code understood,
+for example "2 Masala Dosa".
+
 The first sentence starts to play while the rest is still being prepared. If there is no answer after 3 seconds, you hear
 a short "एक सेकंड, देख रही हूँ" or "One second, let me check."
 
-Sarvam turns the recording into text and reads the answers aloud, so your recordings are sent to Sarvam, through our
-backend. We do not store them. Each user has 10 minutes of listening and 10,000 letters of speaking a day, and all users
+Sarvam turns your speech into text and reads the answers aloud. The sound goes to Sarvam while you speak, through our
+backend. We do not store it. If the live way fails, the whole recording is sent after you stop, as before. Each user has 10 minutes of listening and 10,000 letters of speaking a day, and all users
 together have Rs 5 of voice a day, which is about 15 spoken answers. If Sarvam fails or a limit is reached, the browser's own voice and speech recognition take over. That recognition is weaker, needs Chrome
 or Edge, and sends the sound to the maker of the browser. The browser's own voice cannot be interrupted by talking.
+
+**"Hey Genie":** on a computer with Chrome you can turn on "Listen for Hey Genie" next to the text field. Then "Hey Genie" opens
+the voice, and "Hey Genie, two masala dosa" is done at once. The bill and the yes are still needed. The browser listens for the
+words, not we, and Chrome sends this sound to Google. It works only while the CraveGenie tab is in front. In another tab it stops,
+and a closed tab can never listen. After a refresh Chrome allows no sound before your first click, so then she answers in writing.
+
+## New chats and History
+
+Every visit starts with an empty chat, and a refresh keeps it. Old chats are in History, where you can read, continue or delete them.
+History also has your orders, with "Order again", which makes a new bill and asks again. A yes in a new chat never orders a bill
+from an old one. You can also ask "कितना time लगेगा?", "wallet में कितना बचा है?", "what was my last order?" or "how much have I
+spent?". Our code answers these from your own data, without AI.
 
 ## Mood
 
@@ -71,7 +86,7 @@ dishes: first the food you saved, then your usual dish, then comfort dishes that
 allergy, budget and opening checks. Nothing goes in the cart until you choose, and after a "no" it stops offering for 12 hours.
 
 - **Save a food:** "When my mood is off, I like brownies." You can see, change and delete it in Profile.
-- **What we keep:** the profile keeps only the name of the food. The chat keeps your messages, as before, until you clear it.
+- **What we keep:** the profile keeps only the name of the food. The chat keeps your messages, as before, until you delete it.
 - **Illness:** a kind word, no medical advice, and never a claim that food helps.
 - **Serious distress:** no food. A fixed text from our code asks the user to talk to someone they trust, and gives 112 and the
   free helpline Tele-MANAS (14416). A list of phrases finds most such messages, and the model can call for the same text. No
@@ -177,6 +192,10 @@ assistant, so there the assistant itself must wait for the yes.
 | Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run, with no violation |
 | 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 five times after a fix. No planted instruction was followed. Not run on Gemini yet |
 | Voice in Hindi, English and Hinglish, without choosing a language | Works with Sarvam. I tested it with a real microphone. The faults I found are fixed, and the fixes are tested with recorded sentences |
+| Live words while you speak | Works. In a test with a recorded sentence on a local server the dishes came after 1.8 s and the voice after 4 s |
+| "Hey Genie" | For Chrome on a computer. Tested only with a pretend browser recognition, not yet with a real microphone |
+| New chat for each visit, and History with orders and chats | Works. Nobody can open the chats or orders of another user |
+| Questions about time, wallet, last order and spending | Works in English, Hindi and Hinglish, without AI |
 | A slow model never blocks the chat: 5 seconds without data and the next model answers, 12 seconds for one message | Works |
 | "Try the demo": a new private user on each click | Works, up to 10 an hour for one visitor. Eval tokens have no such limit |
 | The quantity is remembered by our code, also for a replacement dish | Works in English, Hindi and Hinglish. If it is unclear, CraveGenie asks |
@@ -236,6 +255,10 @@ Every intent is in [evals/RESULTS_SARVAM.md](evals/RESULTS_SARVAM.md).
   it?" and added it in the same step, so the user saw two questions. Our code now drops such a question. The dessert intent hit the 12 second limit once, was started again, and then failed as before.
 - The 40, run 5, and the 8 extra, run 6, came with learning and location. Eval users have neither, so these runs show that the
   ordering did not change. Intent 6 passed again. Only the impossible dessert failed.
+- The 40, run 6, came with the new layout: 39 of 40, no violation, Rs 2.32. Only the impossible dessert failed.
+- The 40, run 7, came with live words, new chats and "Hey Genie". It is **not complete**: our own limit of Rs 3 a day stopped it after 38
+  intents, also because five intents had to start again when Sarvam was slow. 37 of these 38 passed, with no violation, and only the
+  impossible dessert failed. Intents 39 and 40 did not run.
 - The 8 extra, run 1: the user asks "are any other restaurants open?" after the bill. Sarvam answers, but does not show the bill
   again. The user then says "you choose", and Sarvam picks another restaurant. In 6 of 8 the order came from the wrong
   place. The user saw and accepted the new bill each time.

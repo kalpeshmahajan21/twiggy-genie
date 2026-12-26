@@ -43,14 +43,21 @@ flowchart TD
 
 ## Voice
 
-Voice is a thin layer: a recording becomes text (`POST /api/voice/hear`), the same chat answers, and the answer is read
+Voice is a thin layer: speech becomes text (live over the WebSocket `/api/voice/live`, or `POST /api/voice/hear` for a whole recording), the same chat answers, and the answer is read
 aloud (`POST /api/voice/speak`). The chat does not know if a message was spoken, so a spoken order passes exactly the same
 rules. The provider is in one file, `app/speech.py`. The website part is `web/app/voice.js`.
 
 It is always in one state: off, listening, thinking or speaking.
 
-- **End of speech:** the website measures the loudness 20 times a second. One second of quiet after speech ends a recording.
+- **End of speech:** the website measures the loudness 20 times a second. 1.2 seconds of quiet after speech end a recording.
   Speech is about 0.2 seconds of sound, so a short click does not count.
+- **Live words:** the browser sends the sound to our server while the person speaks, and `live_speech.py` passes it to Sarvam. The key
+  stays on our server. The first message holds the login, so it is never in an address, and only our own website may connect.
+  The words that are not final are only for the screen. Only the final text is sent to the chat, once. Every second is counted before
+  Sarvam gets it. If anything fails, the website sends the whole recording the old way, and after that the browser takes over.
+- **Early search:** if a message is only one dish and a number, our code searches before the model starts. This saves one model call.
+- **"Hey Genie"** (`wake.js`): the browser's own recognition listens for the words. It stops before Genie speaks, while the voice is
+  on and when the tab is hidden, so she never hears herself. The words after "Hey Genie" go through the normal chat.
 - **Talking over Genie:** while she speaks, the microphone waits for about 0.3 seconds of loud speech. Then she stops, and
   the half second before that is kept too, so the first word is not lost. The browser removes most of her own voice from
   the microphone. In case some is left, a yes from such a recording does not count, and she asks again.
@@ -147,7 +154,7 @@ with every dish that matches (at most 30, from all open restaurants), and all of
 (`dish_list.py`), not the model, decides which one Genie means: the best rated within the budget, or the cheapest or lowest rated if
 the user asked for that. The model still gets only a few dishes. A press also sends the `dish_id`, so exactly that dish is added.
 
-The website has one address per page (`/`, `/results`, `/order`, `/tracking`, `/profile`, and `/chat` on a phone). The page next to the
+The website has one address per page (`/`, `/results`, `/order`, `/tracking`, `/history`, `/profile`, and `/chat` on a phone). The page next to the
 chat follows the events of the chat: `dishes` opens the list, `preview` opens the bill, and a placed order opens the map. The buttons
 "Place order" and "Cash on delivery" send a normal chat message, so there is still only one way to order.
 
@@ -207,6 +214,15 @@ All of it is in `learned.py`. Our code counts orders. The model decides nothing 
 - Deleting the location also puts the city centre into old orders, which keep a copy for the map.
 - Eval users cannot set a location, so they work exactly as before.
 
+## Chats and own data
+
+Everything that reads the conversation (the model, budget, quantity, language, open question and yes) reads only the chat of this
+message. The cart, the orders and what Genie learned belong to the user. A yes needs a question in the same chat that is newer than the
+bill, so an old chat can never order a new bill, or the other way round. Every query has the user id in it: the chat of somebody else
+gives 404. `/api/chat` without a `chat_id` uses the newest chat, so other clients work as before.
+
+`own_data.py` answers questions about time, wallet, last order and spending from the database, before the model is asked.
+
 ## Data model
 
 ```mermaid
@@ -220,7 +236,8 @@ erDiagram
     confirmations ||--o| orders : "allows one"
     users ||--o{ orders : places
     orders ||--o{ order_items : contains
-    users ||--o{ chat_messages : writes
+    users ||--o{ chats : has
+    chats ||--o{ chat_messages : contains
     users ||--o{ learned : "was asked about"
     users ||--o{ chat_usage : "has per day"
     users ||--o{ voice_usage : "has per day"
@@ -237,7 +254,8 @@ erDiagram
 | `confirmations` | A random id, a hash of the cart, the total, the way of paying, an expiry after 10 minutes and when it was used |
 | `orders`, `order_items` | Names and prices are copied, so an old order never changes. There is no status column |
 | `learned` | What Genie asked about, and yes, no or deleted. What it learned is counted from `orders.chosen` |
-| `chat_messages` | The conversation of each user, including tool calls |
+| `chats` | One for each visit. Old messages from before were put into one chat per user |
+| `chat_messages` | The messages of a chat, including tool calls. They are deleted with the chat |
 | `chat_usage` | Messages per user and day in India. The limit is 100 |
 | `spending` | Rupees for Sarvam on each day in India, for all users together |
 | `demo_visitors` | Demo users of one visitor in this hour. Only a hash of the address, deleted after the hour |
@@ -299,7 +317,7 @@ Users of `/api/eval/token` have `is_eval`, so they can never have a wallet.
 - **Yes in other MCP clients:** we cannot see what the user typed there. The confirmation id forces a preview, but the
   client must ask its user. Only our own chat can check the yes itself.
 - **Voice:** it can write down Tamil and Kannada, but CraveGenie answers and understands a yes only in Hindi, English and
-  Hinglish. Several people talking at once can confuse it. A reply starts to play after about 3 to 10 seconds,
+  Hinglish. Several people talking at once can confuse it. A longer reply can start to play only after up to 10 seconds,
   because the whole answer is written before the first sentence is spoken.
 - **Without AI:** the simple rules know only dish names, and no wishes like "something light".
 - **Free plans and money:** the server sleeps when unused. Rs 3 of Sarvam chat is about 50 conversations a day. After that

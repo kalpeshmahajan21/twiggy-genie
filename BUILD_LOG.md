@@ -297,3 +297,28 @@
   own words and no bill was open. Now our code shows the bill and asks. One old test now also expects this bill. Nothing is ordered in both.
 - On a phone the total was behind the chat while Genie asked for the yes. The page now scrolls so that it stays above.
 - AI helped with the CSS and the drawing of the map. I chose what each page shows.
+
+**Round 2, step C: live words (26 Dec)**
+
+- Tested first: our Sarvam account may use live speech-to-text. The first words came 0.8 seconds after the start.
+- I decided: our server stands between the browser and Sarvam, so the key is never in the website.
+- Measured with the same recorded sentence, in seconds after the end of speech. Before, on the live site: dishes 4.0 and 5.4, voice 8.8 and
+  9.2. After, on a local server with the real Sarvam: dishes 1.7 to 1.8, voice 3.9 to 4.1. The two places differ, so it is not an exact comparison.
+  The live site could not be measured after the change, because my tests had used the Rs 5 of voice for the day.
+- What broke: "डोसा।" was not found, because the Hindi full stop was read as a letter. The screen said "2 Masala". Fixed with a test.
+- Before, a pause of one second cut the sentence, and only the first half was ordered. Now it is 1.2 seconds.
+
+**Round 2, step D: a new chat for each visit, and History (26 Dec)**
+
+- What could go wrong: a yes in a new chat orders the bill of an old one. There is a test for it. To check the test itself,
+  I removed the rule from the code, and the test failed.
+- Old messages were moved into one chat per user. Tried on a copy with 200 messages of 13 users, twice: nothing was lost or doubled.
+- An older test asked "how long will it take?" and expected the model's answer. Our own code answers that now, so the test asks something else.
+- AI suggested the browser's session storage: it survives a refresh, but not a new visit. That is exactly the rule we wanted.
+
+**Round 2, step E: "Hey Genie" (26 Dec)**
+
+- I decided: it stops when the tab is hidden. We could not prove that Chrome keeps listening there, so we do not promise it.
+- The greeting is spoken by our code, so it needs no model. It is not saved in the chat.
+- After a refresh Chrome blocks sound until the first click. Then she says so in writing, instead of being silent.
+- Our own limit of 10 demo users in an hour stopped the live checks once.
