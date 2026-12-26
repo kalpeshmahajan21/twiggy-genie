@@ -32,18 +32,21 @@ TEXTS = {
         "prices": ", from ₹{low} to ₹{high}.", "price": ", for ₹{low}.",
         "best": "best rated", "cheapest": "cheapest", "fastest": "fastest", "and": " and ", "option": " {labels} is {facts}.",
         "facts": "{name}₹{price} from {restaurant}, {km}{eta} minutes", "km": "{km} km, ", "which": " Which one?", "offer": ". Would you like this one?",
+        "nothing": "Sorry, I found nothing that fits. Would you like to try something else?",
         "same_price": "{count} of them cost ₹{price}:", "stars": " {rating} stars from {restaurant},"},
     "Hinglish": {
         "found": "Mujhe {count} mile", "in_places": " dishes {places} restaurants se", "in_place": " dishes {place} se",
         "prices": ", ₹{low} se ₹{high} tak.", "price": ", ₹{low} mein.",
         "best": "sabse achhi rating", "cheapest": "sabse sasta", "fastest": "sabse jaldi", "and": " aur ", "option": " {labels}: {facts}.",
         "facts": "{name}₹{price}, {restaurant} se, {km}{eta} minute", "km": "{km} km, ", "which": " Kaun sa chahiye?", "offer": ". Yeh chahiye?",
+        "nothing": "Sorry, kuch sahi nahi mila. Kuch aur dekhein?",
         "same_price": "{count} ka price ₹{price} hai:", "stars": " {rating} star {restaurant} se,"},
     "Hindi in Devanagari script": {
         "found": "मुझे {count} मिले", "in_places": " dishes {places} restaurants से", "in_place": " dishes {place} से",
         "prices": ", ₹{low} से ₹{high} तक।", "price": ", ₹{low} में।",
         "best": "सबसे अच्छी rating", "cheapest": "सबसे सस्ता", "fastest": "सबसे जल्दी", "and": " और ", "option": " {labels}: {facts}।",
         "facts": "{name}₹{price}, {restaurant} से, {km}{eta} मिनट", "km": "{km} km, ", "which": " कौन सा चाहिए?", "offer": "। यह चाहिए?",
+        "nothing": "Sorry, कुछ सही नहीं मिला। कुछ और देखें?",
         "same_price": "{count} का price ₹{price} है:", "stars": " {rating} star {restaurant} से,"},
 }
 
@@ -81,9 +84,9 @@ def question(dishes, language, budget=False):
     return said + text["which"]
 
 
-def offer(dish, language):
-    """Our own words for one dish, if the model's words cannot be used."""
-    return facts(dish, language, False, True) + TEXTS[language]["offer"]
+def offer(dishes, language):
+    """Our own words for what a search found, if the model's words cannot be used."""
+    return facts(dishes[0], language, False, True) + TEXTS[language]["offer"] if dishes else TEXTS[language]["nothing"]
 
 
 def same_price_question(dishes, language):

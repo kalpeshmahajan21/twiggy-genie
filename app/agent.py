@@ -283,7 +283,7 @@ class Turn:
     payment: str | None = None  # "wallet" or "cash" for a user with a demo wallet
     cart_items: list = field(default_factory=list)
     removed: int | None = None  # how many of a dish were just taken out of the cart
-    fitting: list = field(default_factory=list)  # what the newest search in this answer found
+    fitting: list | None = None  # what the newest search in this answer found. None: there was no search
     fixed: dict = field(default_factory=dict)  # dish id -> the quantity our code set in this answer
 
 
@@ -847,8 +847,7 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
                     text = remove_bill(text)
                     await finish(turn, f"{remove_questions(text)}\n\n{bill}".strip())
                 elif said.strip() and not text:  # nothing was left, for example because it was in the wrong language
-                    pick = turn.fitting[0] if turn.fitting else None
-                    await finish(turn, choices.offer(pick, language) if pick else asks_again(language))
+                    await finish(turn, asks_again(language) if turn.fitting is None else choices.offer(turn.fitting, language))
                 elif not text:
                     await finish(turn, "Sorry, I got a bit lost. Could you say that again?")
                 elif side_question:

@@ -60,3 +60,17 @@ def test_another_script_after_a_bill_orders_nothing(chat, script):
 @pytest.mark.parametrize("text", ["2 masala dosa", "मुझे दो डोसा चाहिए", "Café ₹200!", "👍", "", "2"])
 def test_our_own_scripts(text):
     assert not is_other_script(text)
+
+
+@pytest.mark.parametrize("message, said, answer", [
+    ("something from the moon under 150", "मुझे कुछ नहीं मिला।", "Sorry, I found nothing that fits. Would you like to try something else?"),
+    ("mujhe chand ka khana chahiye", "मुझे कुछ नहीं मिला।", "Sorry, kuch sahi nahi mila. Kuch aur dekhein?"),
+    ("मुझे चाँद का खाना चाहिए", "I have found nothing for you.", "Sorry, कुछ सही नहीं मिला। कुछ और देखें?")])
+def test_a_search_that_found_nothing_is_not_say_it_again(chat, script, message, said, answer):
+    """In the evals Genie said "please say that again" to a clear message, because Sarvam answered in the wrong language."""
+    script([call("search_restaurants", query="moon cheese")], said)
+    user, say = chat()
+    assert reply(say(message)) == answer
+    assert quantities(user) == {}
+    say("yes")  # it is no question about a bill
+    assert user.get("/api/orders/latest").status_code == 404

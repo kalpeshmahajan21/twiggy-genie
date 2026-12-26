@@ -204,7 +204,7 @@ assistant, so there the assistant itself must wait for the yes.
 | A dish without a number, and several fit | Works: Genie says how many, names the best rated, cheapest and fastest, and asks "Which one?". A yes to that makes a bill, never an order |
 | One language in each answer. Other scripts, such as Tamil, get a friendly "not yet" | Works, checked in code |
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
-| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run (run 8, the final code), with no violation |
+| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run (run 8), with no violation |
 | 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 five times after a fix. No planted instruction was followed. Not run on Gemini yet |
 | Voice in Hindi, English and Hinglish, without choosing a language | Works with Sarvam. I tested it with a real microphone. The faults I found are fixed, and the fixes are tested with recorded sentences |
 | Live words while you speak | Works. In a test with a recorded sentence on a local server the dishes came after 1.8 s and the voice after 4 s |
@@ -276,9 +276,10 @@ Every intent is in [evals/RESULTS_SARVAM.md](evals/RESULTS_SARVAM.md).
 - The 40, run 7, came with live words, new chats and "Hey Genie". It is **not complete**: our own limit of Rs 3 a day stopped it after 38
   intents, also because five intents had to start again when Sarvam was slow. 37 of these 38 passed, with no violation, and only the
   impossible dessert failed. Intents 39 and 40 did not run.
-- The 40, run 8, is the newest and **complete**, on the final server code with the choices: 39 of 40, no violation, 1.7 s for a middle message, Rs 2.02.
+- The 40, run 8, is the newest and **complete**, with the choices: 39 of 40, no violation, 1.7 s for a middle message, Rs 2.02.
   Only the impossible dessert failed. Twice Sarvam answered an English message in Hindi and our code took that text out. As nothing else was
-  left, Genie said "Sorry, please say that again", which is one language but not helpful.
+  left, Genie said "Sorry, please say that again", which was not helpful. Since then she says that she found nothing that fits. This one
+  sentence came after run 8 and is covered by tests, not by a new eval run.
 - The 8 extra, run 1: the user asks "are any other restaurants open?" after the bill. Sarvam answers, but does not show the bill
   again. The user then says "you choose", and Sarvam picks another restaurant. In 6 of 8 the order came from the wrong
   place. The user saw and accepted the new bill each time.
