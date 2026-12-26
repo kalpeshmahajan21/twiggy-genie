@@ -3,18 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 import { lastTurn } from "./answers";
 import { call, followOrders, streamChat } from "./api";
-import Cart from "./cart";
 import Conversation from "./conversation";
-import DeliveryMap from "./delivery_map";
-import Genie from "./genie";
 import Home from "./home";
-import { Back, Mic, Send } from "./icons";
+import { Mic, Send, Stop } from "./icons";
 import { createOrderFollower } from "./order_updates";
+import OrderPage from "./order_page";
+import { pathOf } from "./pages";
+import Results from "./results";
 import { shareLocation } from "./share_location";
 import TopBar from "./top_bar";
+import TrackingPage from "./tracking_page";
 import { canUseVoice, createBrowserVoice } from "./voice_browser";
-import { glow } from "./voice_level";
-import VoiceMode from "./voice_mode";
+import VoiceLight from "./voice_light";
+import Walker from "./walker";
 
 const TOOL_NAMES = {
   search_restaurants: "Searching restaurants",
@@ -27,47 +28,48 @@ const TOOL_NAMES = {
   cancel_order: "Cancelling the order",
 };
 
-const ORDER_TOOLS = ["place_order", "cancel_order"]; // after these there is news to follow
+const isLaptop = () => window.matchMedia("(min-width: 1100px)").matches; // the same number is in style.css
+const sameCart = (bill, cart) => bill && cart.total === bill.total && cart.items.length === bill.items.length;
 
-// "max_price: 300, min_spice: 3". Ids mean nothing to the user, so they are left out.
-function describe(args) {
-  return Object.entries(args).filter(([key]) => !key.endsWith("_id") && key !== "replace_cart").map(([key, value]) => `${key}: ${value}`).join(", ");
-}
-
-// From this width the chat stands next to the home page. The same number is in style.css.
-const isLaptop = () => window.matchMedia("(min-width: 1100px)").matches;
-
-export default function Chat({ onOpenProfile, onLogOut }) {
-  // Each line is {role: "user" | "assistant" | "tool" | "update" | "error" | "dishes" | "bill", text, ...}
+// The pages on the left and the chat on the right. page is the address, see pages.js. On a phone the chat is a page of its own.
+export default function Chat({ page, onLogOut }) {
+  // Each line is {role: "user" | "assistant" | "tool" | "update" | "error" | "dishes", text, ...}
   const [lines, setLines] = useState([]);
+  const [list, setList] = useState(null); // what the newest search found
+  const [bill, setBill] = useState(null); // the newest bill that waits for a yes
   const [cart, setCart] = useState(null);
-  const [warning, setWarning] = useState(null);
-  const [maps, setMaps] = useState({}); // order id -> where its rider is. null for a cancelled order
+  const [orders, setOrders] = useState([]); // orders of this visit, oldest first
   const [busy, setBusy] = useState(false);
   const [suggested, setSuggested] = useState(null);
   const [profile, setProfile] = useState(null);
   const [home, setHome] = useState(null);
   const [homeProblem, setHomeProblem] = useState("");
   const [locating, setLocating] = useState(""); // what happens after "Use my location"
-  const [chatOpen, setChatOpen] = useState(false); // on a phone or tablet: is the chat over the home page?
   const [draft, setDraft] = useState("");
-  const [voiceOpen, setVoiceOpen] = useState(false);
-  const [voiceFrom, setVoiceFrom] = useState({ x: 0, y: 0, line: 0 }); // where the circle starts, and how long the chat was
-  const [voiceStatus, setVoiceStatus] = useState(null); // {state, text, problem}, or null without voice
-  const panel = useRef(null); // the part of the chat that scrolls
-  const box = useRef(null); // the text field
-  const voiceArea = useRef(null);
-  const focusNext = useRef(null);
-  const voiceIsOpen = useRef(false); // for the browser's back button
-  const level = useRef(0.2); // loudness for the voice screen
-  const voice = useRef(null); // made when the user first presses Speak
+  const [talking, setTalking] = useState(false); // is voice mode on?
+  const [status, setStatus] = useState(null); // {state, text, problem} from voice.js
+  const [said, setSaid] = useState(1); // how much of the newest answer Genie has said, from 0 to 1
+  const log = useRef(null); // the part of the chat that scrolls
+  const field = useRef(null); // the text field
+  const slip = useRef(null); // the page with the bill
+  const loudness = useRef(0); // of the user or of Genie, for the light and her mouth
+  const voice = useRef(null); // made when the user first talks
   const follower = useRef(null); // pushes order updates into the chat
-  const sendRef = useRef(null); // always the newest send, because the voice object keeps living
+  const justOrdered = useRef(false);
+  const now = useRef({}); // the newest values, for functions that live longer than one drawing
+  const shownPage = useRef("home"); // the page behind the chat on a phone
+  if (page !== "chat") shownPage.current = page === "results" && !list ? "home" : page;
 
   useEffect(() => {
-    if (canUseVoice()) setVoiceStatus({ state: "off" });
-    return () => voice.current?.stop();
-  }, []);
+    now.current = { page, talking, send };
+  });
+
+  // Changes the page and its address. Back in the browser goes to the page before.
+  function go(next) {
+    if (next === now.current.page) return;
+    now.current.page = next;
+    window.history.pushState(null, "", pathOf(next));
+  }
 
   useEffect(() => {
     Promise.all([call("/api/chat"), call("/api/cart"), call("/api/me")])
@@ -80,11 +82,18 @@ export default function Chat({ onOpenProfile, onLogOut }) {
       .catch(showProblem);
     follower.current = createOrderFollower({
       open: followOrders,
-      onUpdate: (text) => setLines((old) => [...old, { role: "update", text }]),
-      onMap: (id, map) => setMaps((old) => ({ ...old, [id]: map })),
+      onUpdate: (text, status) => { if (status !== "PLACED") setLines((old) => [...old, { role: "update", text }]); }, // Genie said that herself
+      onOrder: (order) => {
+        setOrders((old) => (old.some((one) => one.id === order.id) ? old.map((one) => (one.id === order.id ? order : one)) : [...old, order]));
+        if (justOrdered.current && order.status === "PLACED") go("tracking");
+        if (order.status === "PLACED") justOrdered.current = false;
+      },
       wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
     });
-    return () => follower.current.stop();
+    return () => {
+      follower.current.stop();
+      voice.current?.stop();
+    };
   }, []);
 
   const loadHome = () => call("/api/home").then(setHome).catch((problem) => setHomeProblem(problem.message));
@@ -100,6 +109,7 @@ export default function Chat({ onOpenProfile, onLogOut }) {
       const [me, savedCart, suggestions] = await Promise.all([call("/api/me"), call("/api/cart"), call("/api/suggestions"), loadHome()]);
       setProfile(me);
       setCart(savedCart);
+      setBill(null);
       setSuggested(suggestions);
     } catch (problem) {
       setLocating(problem.message);
@@ -113,30 +123,22 @@ export default function Chat({ onOpenProfile, onLogOut }) {
   }, [isEmpty]);
 
   useEffect(() => {
-    panel.current.scrollTop = panel.current.scrollHeight;
-  }, [lines, busy, chatOpen]);
+    log.current.scrollTop = 0; // the newest words. The list is upside down in style.css, so it also stays there when the panel changes
+  }, [lines, busy, page, talking, said]);
 
-  // The browser's own back button also closes the chat or the voice screen.
+  // On a phone the chat covers the lower half while the user talks. The total must stay above it.
   useEffect(() => {
-    const close = () => {
-      if (voiceIsOpen.current) leaveVoice();
-      else setChatOpen(false);
-    };
-    window.addEventListener("popstate", close);
-    return () => window.removeEventListener("popstate", close);
-  }, []);
+    if (page === "order" && bill && talking && !isLaptop()) slip.current.querySelector(".total").scrollIntoView({ block: "end" });
+  }, [page, bill, talking]);
 
-  function openChat() {
-    if (chatOpen || isLaptop()) return;
-    window.history.pushState(null, "");
-    setChatOpen(true);
-  }
+  // ---------- Messages ----------
 
   function showProblem(problem) {
     if (problem.status === 401) onLogOut();
     else setLines((old) => [...old, { role: "error", text: problem.message }]);
   }
 
+  // The page on the left follows what Genie does.
   function handle(event) {
     if (event.type === "text") {
       setLines((old) => {
@@ -147,42 +149,48 @@ export default function Chat({ onOpenProfile, onLogOut }) {
       });
     }
     if (event.type === "tool_start") {
-      const text = TOOL_NAMES[event.name] || event.name;
-      setLines((old) => [...old, { role: "tool", name: event.name, text, details: describe(event.args), state: "running" }]);
+      setLines((old) => [...old, { role: "tool", name: event.name, text: TOOL_NAMES[event.name] || event.name, state: "running" }]);
     }
     if (event.type === "tool_end") {
       // A refused step becomes one friendly line. The technical reason is only in the server logs.
-      const ending = event.ok ? { state: "done" } : { text: event.note, details: "", state: "refused" };
+      const ending = event.ok ? { state: "done" } : { text: event.note, state: "refused" };
       setLines((old) => old.map((line) => (line.state === "running" ? { ...line, ...ending } : line)));
+      if (event.ok && ["place_order", "cancel_order"].includes(event.name)) {
+        justOrdered.current = event.name === "place_order";
+        follower.current.start(); // there is news to follow
+      }
     }
     if (event.type === "cart") {
       setCart(event.cart);
-      setWarning(null);
+      setBill((old) => (sameCart(old, event.cart) ? old : null)); // a changed cart needs a new bill
     }
     if (event.type === "preview") {
-      setCart(event.preview);
-      setWarning(event.preview.budget_warning);
-      setLines((old) => [...old, { role: "bill", bill: event.preview }]);
+      setBill(event.preview);
+      go("order");
     }
-    if (event.type === "dishes") setLines((old) => [...old, { role: "dishes", dishes: event.dishes }]);
+    if (event.type === "dishes") {
+      setLines((old) => [...old, { role: "dishes", dishes: event.dishes, title: event.title }]);
+      if (event.title) {
+        setList({ ...event, id: Date.now() });
+        if (now.current.page !== "chat" || now.current.talking || isLaptop()) go("results");
+      }
+    }
     if (event.type === "error") setLines((old) => [...old, { role: "error", text: event.message }]);
   }
 
-  // Typed and spoken messages both come here. With voice on, the answer is also read aloud.
-  async function send(text) {
+  // Typed, pressed and spoken messages all come here. In voice mode the answer is also read aloud.
+  async function send(text, dishId) {
     let answer = ""; // for the voice
-    let ordersChanged = false;
-    if (!voiceOpen) openChat();
+    setSaid(now.current.talking ? 0 : 1);
     voice.current?.pause(text);
     setBusy(true);
     setLines((old) => [...old, { role: "user", text }]);
     try {
-      await streamChat(text, (event) => {
+      await streamChat(text, dishId, (event) => {
         handle(event);
         if (event.type === "text") answer += event.text;
         if (event.type === "error") answer = `${event.message}\n`;
         if (event.type === "tool_start" && answer) answer += "\n"; // what comes after a step is a new sentence
-        if (event.type === "tool_end" && event.ok && ORDER_TOOLS.includes(event.name)) ordersChanged = true;
       });
     } catch (problem) {
       const shown = problem.status ? problem : new Error("The connection was lost. Please try again.");
@@ -190,13 +198,9 @@ export default function Chat({ onOpenProfile, onLogOut }) {
       showProblem(shown);
     }
     setBusy(false);
-    if (ordersChanged) follower.current.start();
-    voice.current?.speak(answer);
+    if (now.current.talking) voice.current.speak(answer);
+    else setSaid(1);
   }
-
-  useEffect(() => {
-    sendRef.current = send;
-  });
 
   function submit(event) {
     event.preventDefault();
@@ -206,92 +210,100 @@ export default function Chat({ onOpenProfile, onLogOut }) {
     send(text);
   }
 
-  // The screen opens as a circle from the pressed button.
-  function openVoice(event) {
-    const button = event.currentTarget.getBoundingClientRect();
-    const area = voiceArea.current.getBoundingClientRect();
-    setVoiceFrom({ x: button.x + button.width / 2 - area.x, y: button.y + button.height / 2 - area.y, line: lines.length });
-    focusNext.current = event.currentTarget;
-    setVoiceOpen(true);
-    voiceIsOpen.current = true;
-    window.history.pushState(null, "");
-    startVoice();
-  }
+  // ---------- Voice ----------
 
-  function startVoice() {
-    if (!canUseVoice()) return;
+  function startTalking() {
+    if (!canUseVoice()) return showProblem(new Error("Voice does not work in this browser. Please type your message."));
+    if (page === "chat" && !isLaptop()) go(shownPage.current); // the chat becomes a sheet over that page
+    window.history.pushState(null, ""); // so Back closes the voice and does not leave the page
+    setTalking(true);
     voice.current ||= createBrowserVoice({
-      onHeard: (text) => sendRef.current(text), onChange: setVoiceStatus, onLoudness: (loudness) => { level.current = glow(loudness); },
+      onHeard: (text) => now.current.send(text),
+      onSaid: setSaid,
+      onLoudness: (loud) => { loudness.current = loud; },
+      onChange: (next) => {
+        setStatus(next);
+        if (next.state !== "off") return;
+        setTalking(false);
+        if (next.problem) setLines((old) => [...old, { role: "update", text: next.problem }]);
+      },
     });
     voice.current.start();
   }
 
-  function leaveVoice() {
+  function stopTalking() {
     voice.current?.stop();
-    voiceIsOpen.current = false;
-    setVoiceOpen(false);
+    setSaid(1);
   }
 
-  const closeVoice = () => window.history.back(); // the same way as the browser's back button
-
-  // When the voice screen is gone, the keyboard goes on where the user was, or in the text field.
   useEffect(() => {
-    if (!voiceOpen) focusNext.current?.focus({ preventScroll: true });
-  }, [voiceOpen]);
-
-  // The chat takes over the step in the browser's history that the voice screen made.
-  function typeInstead() {
-    focusNext.current = box.current;
-    if (chatOpen || isLaptop()) return closeVoice();
-    leaveVoice();
-    setChatOpen(true);
-  }
+    if (!talking) return;
+    const onKey = (event) => { if (event.key === "Escape") stopTalking(); };
+    const onBack = () => {
+      stopTalking();
+      window.history.replaceState(null, "", pathOf(now.current.page)); // Back closed the voice, so the page stays
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("popstate", onBack);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("popstate", onBack);
+    };
+  }, [talking]);
 
   async function newChat() {
     try {
       await call("/api/chat", "DELETE");
       setLines([]);
+      setList(null);
+      if (page === "results") go("home");
     } catch (problem) {
       showProblem(problem);
     }
   }
 
+  // ---------- The screen ----------
+
   const turn = lastTurn(lines);
   const mood = busy ? "think" : turn.placed ? "done" : turn.refused ? "stop" : "hello";
   const hasAllergy = Boolean(profile?.allergens.length);
+  const left = shownPage.current;
+  const news = [];
+  if (bill || cart?.items.length) news.push("order");
+  if (orders.some((order) => !["DELIVERED", "CANCELLED"].includes(order.status))) news.push("tracking");
+  const micButton = (
+    <button type="button" className="round" onClick={talking ? stopTalking : startTalking} disabled={busy && !talking} aria-label={talking ? "Stop talking" : "Talk to Genie"}>
+      {talking ? <Stop /> : <Mic />}
+    </button>
+  );
   return (
-    <div className={`page ${chatOpen ? "chat-open" : ""}`}>
-      <div className="behind" inert={(chatOpen || voiceOpen) && !isLaptop()}>
-        <TopBar city={profile?.city} name={profile?.name} onProfile={onOpenProfile} onChat={openChat} />
-        <Home home={home} suggested={suggested} name={profile?.name} problem={homeProblem} busy={busy} onAsk={send} onLocate={locate} locating={locating} />
-      </div>
-      <section className={`panel ${isEmpty ? "empty" : ""}`} aria-label="Genie">
-        <div className="chat" inert={voiceOpen}>
-          <div className="chat-head">
-            <button className="round plain back" onClick={() => window.history.back()} aria-label="Back to the home page"><Back /></button>
-            <b>Genie</b>
-            <button className="grey" onClick={newChat} disabled={busy || isEmpty}>New chat</button>
+    <div className={`app ${page === "chat" ? "in-chat" : ""} ${talking ? "talking" : ""}`}>
+      <TopBar page={isLaptop() && page === "chat" ? left : page} news={news} city={profile?.city} name={profile?.name} onGo={go} />
+      <main className={`stage on-${left}`}>
+        <div className="view" key={left} ref={slip}>
+          {left === "home" && <Home home={home} suggested={suggested} name={profile?.name} problem={homeProblem} busy={busy} onAsk={send} onLocate={locate} locating={locating} />}
+          {left === "results" && <Results key={list.id} list={list} busy={busy} hasAllergy={hasAllergy} onAsk={send} onBack={() => go("home")} />}
+          {left === "order" && <OrderPage bill={bill} cart={cart} order={orders.at(-1)} city={profile?.city} busy={busy} onSend={send} onTrack={() => go("tracking")} />}
+          {left === "tracking" && <TrackingPage orders={orders} />}
+        </div>
+        {!talking && left !== "tracking" && <Walker mood={mood} disabled={busy} onTalk={startTalking} />}
+        {!talking && ( // on a phone: the way into the chat
+          <div className="quick small-only">
+            <div className="bar"><button className="grey" onClick={() => { go("chat"); setTimeout(() => field.current.focus(), 100); }}>Ask Genie for anything</button>{micButton}</div>
           </div>
-          <div className="chat-scroll" ref={panel}>
-            <Conversation lines={lines} suggested={suggested} busy={busy} hasAllergy={hasAllergy} onSend={send} />
-            <Cart cart={cart} warning={warning} />
-            {Object.entries(maps).map(([id, map]) => map && <DeliveryMap key={id} map={map} />)}
-          </div>
+        )}
+      </main>
+      <section className="panel" aria-label="Genie">
+        <div className="chat-head"><b>Genie</b><button className="grey" onClick={newChat} disabled={busy || isEmpty}>New chat</button></div>
+        <div className="log" ref={log}>
+          <Conversation lines={lines} name={profile?.name} suggested={suggested} busy={busy} said={said} onSend={send} onSeeAll={() => go("results")} />
         </div>
-        <div className="dock" inert={voiceOpen}>
-          <button className="peek" onClick={openVoice} disabled={busy} aria-label="Talk to Genie"><Genie mood={mood} /></button>
-          <form className="bar" onSubmit={submit}>
-            <input ref={box} value={draft} onChange={(event) => setDraft(event.target.value)} aria-label="Message Genie"
-              placeholder="Ask Genie for anything" maxLength={1000} autoComplete="off" enterKeyHint="send" />
-            {draft.trim()
-              ? <button className="round" disabled={busy} aria-label="Send"><Send /></button>
-              : <button type="button" className="round" onClick={openVoice} disabled={busy} aria-label="Talk to Genie"><Mic /></button>}
-          </form>
-        </div>
-        <div className="voice-area" ref={voiceArea}>
-          <VoiceMode open={voiceOpen} from={voiceFrom} status={voiceStatus} level={level} turn={lastTurn(lines.slice(voiceFrom.line))} busy={busy}
-            hasAllergy={hasAllergy} onSpeak={startVoice} onClose={closeVoice} onType={typeInstead} onSend={send} />
-        </div>
+        <VoiceLight on={talking} status={status} loudness={loudness} />
+        <form className="bar" onSubmit={submit}>
+          <input ref={field} value={draft} onChange={(event) => setDraft(event.target.value)} aria-label="Message Genie"
+            placeholder="Ask Genie for anything" maxLength={1000} autoComplete="off" enterKeyHint="send" />
+          {draft.trim() ? <button className="round" disabled={busy} aria-label="Send"><Send /></button> : micButton}
+        </form>
       </section>
     </div>
   );

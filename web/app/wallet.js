@@ -1,10 +1,12 @@
-// The demo wallet holds demo money only. Every line says so.
-const rupees = (amount) => `Rs ${amount.toLocaleString("en-IN")}`;
+import { rupees } from "./money.js";
 
+// The demo wallet holds demo money only. The screen always says "demo" next to it.
+
+// Next to the words "Demo wallet"
 export function walletLine(wallet) {
-  if (wallet.payment === "cash") return "Cash on delivery (simulated)";
-  if (!wallet.enough) return `Demo wallet: only ${rupees(wallet.balance)} of demo money, not enough`;
-  return `Demo wallet: ${rupees(wallet.balance)} of demo money now, ${rupees(wallet.balance_after)} after this order`;
+  const now = `${rupees(wallet.balance)} now`;
+  if (wallet.payment === "cash") return now;
+  return `${now}, ${wallet.enough ? `${rupees(wallet.balance_after)} after` : "not enough"}`;
 }
 
 export function balanceLine(profile) {

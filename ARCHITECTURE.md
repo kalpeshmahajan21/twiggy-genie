@@ -72,7 +72,8 @@ sends the news. In between it does not touch the database. The updates are not s
 between a bill and the user's yes.
 
 The same connection moves the rider on the map every 5 seconds while the food is on its way. There is no real rider:
-`rider_position` in `orders.py` draws a straight line from the restaurant to the user and uses only our server's clock.
+`rider_position` in `orders.py` draws a straight line from the restaurant to the user and uses only our server's clock. The website
+shows the same share of the way along drawn streets. The streets and the rider's name are made up, and the page says so.
 
 ## When a model is not available
 
@@ -142,11 +143,18 @@ distance that has any (1, 3, 5, 10, 20 km), and the answer says which one was us
 same dish in the same size, and the difference is to the **next cheapest** restaurant, not to the dearest one.
 
 A press on a dish sends a normal chat message, so there is no second way to order. The chat stream has one more event, `dishes`,
-with the dishes that were found. The website shows a photo only for those that the answer names (`web/app/answers.js`).
+with every dish that matches (at most 30, from all open restaurants), and all of them passed the same checks as an order. Our code
+(`dish_list.py`), not the model, decides which one Genie means: the best rated within the budget, or the cheapest or lowest rated if
+the user asked for that. The model still gets only a few dishes. A press also sends the `dish_id`, so exactly that dish is added.
 
-The voice screen (`web/app/voice_mode.js`) does not change the voice logic in `voice.js`. The meter that finds the end of a
+The website has one address per page (`/`, `/results`, `/order`, `/tracking`, `/profile`, and `/chat` on a phone). The page next to the
+chat follows the events of the chat: `dishes` opens the list, `preview` opens the bill, and a placed order opens the map. The buttons
+"Place order" and "Cash on delivery" send a normal chat message, so there is still only one way to order.
+
+Voice is a part of the chat (`web/app/voice_light.js`) and does not change the voice logic in `voice.js`. The meter that finds the end of a
 sentence also gives the loudness, and Genie's own sound has a second meter. The loudness goes into CSS variables, so React draws
-nothing again for it, and only `transform`, `opacity` and `clip-path` move.
+nothing again for it, and only `transform` and `opacity` move. Genie's mouth follows the loudness of her own sound, and her words appear
+as far as the sound has been played.
 
 ## Why Engine
 

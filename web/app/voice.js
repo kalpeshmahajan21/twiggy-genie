@@ -27,13 +27,15 @@ export function speakable(text) {
 }
 
 // onHeard(text) gets every clear sentence. onChange({state, text, problem}) is for the screen.
-export function createVoice({ recorder, hear, speaker, ears, onHeard, onChange, wait = timer }) {
+// onSaid(share) tells how much of the answer Genie has said, from 0 to 1.
+export function createVoice({ recorder, hear, speaker, ears, onHeard, onChange, onSaid = () => {}, wait = timer }) {
   let state = "off";
   let silences = 0;
   let backup = false; // true: the browser listens instead of the server
   let turn = 0; // goes up when something new starts, so a late answer from an older turn is ignored
 
   function change(next, details) {
+    if (state === "speaking") onSaid(1); // also if a person talks over her: the rest of the answer stays readable
     state = next;
     turn += 1;
     onChange({ state, backup, text: "", problem: "", ...details });
@@ -86,25 +88,26 @@ export function createVoice({ recorder, hear, speaker, ears, onHeard, onChange, 
       if (turn !== myTurn) return;
       if (!ears) return turnOff(error.message);
       backup = true;
-      return speak(SAY_AGAIN);
+      return speak(SAY_AGAIN, SAY_AGAIN);
     }
     if (turn !== myTurn) return;
-    if (!heard.clear || !heard.text) return speak(SAY_AGAIN); // unclear speech never reaches the chat
+    if (!heard.clear || !heard.text) return speak(SAY_AGAIN, SAY_AGAIN); // unclear speech never reaches the chat
     pass(heard.text);
   }
 
-  async function speak(text) {
+  // shown: a text that is not in the chat, so the screen has to show it
+  async function speak(text, shown = "") {
     if (state === "off") return;
-    const myTurn = change("speaking");
+    const myTurn = change("speaking", { text: shown });
     await speaker.say(speakable(text), () => {
       if (turn !== myTurn || backup) return;
-      onChange({ state, backup, text: "You can talk over me.", problem: "" });
+      onChange({ state, backup, text: shown || "You can talk over me.", problem: "" });
       waitForPerson(myTurn);
     }, () => {
       if (turn !== myTurn) return;
       recorder.close(); // the microphone would hear the browser's voice and take it for a person
-      onChange({ state, backup, text: "", problem: "" });
-    });
+      onChange({ state, backup, text: shown, problem: "" });
+    }, (share) => { if (turn === myTurn && !shown) onSaid(share); });
     if (turn === myTurn) listen();
   }
 
@@ -123,7 +126,7 @@ export function createVoice({ recorder, hear, speaker, ears, onHeard, onChange, 
   }
 
   return {
-    speak,
+    speak: (text) => speak(text),
     start() {
       silences = 0;
       backup = false;
@@ -148,25 +151,29 @@ export function firstSentence(text) {
 }
 
 // Reads an answer aloud. The real sounds come from outside: prepare(text) makes our good voice, and playBackup(text)
-// is the browser's own voice, for when ours is busy or over its daily limit.
+// is the browser's own voice, for when ours is busy or over its daily limit. Both report the share of the sound that is played.
 export function createSpeaker({ prepare, play, playBackup, playWaitLine, silence, rest }) {
   let current = 0; // goes up with every say and stop, so an old answer that arrives late stays quiet
   let waitLine = null; // ends when the "one second" line has been played
 
   // onSound is called when our good voice starts, and onBackup if the browser's voice has to go on after it.
-  async function say(text, onSound, onBackup) {
+  async function say(text, onSound, onBackup, onSaid = () => {}) {
     const mine = ++current;
     const parts = firstSentence(text).map((part) => ({ part, sound: prepare(part).catch(() => null) }));
     await waitLine;
     let started = false;
+    let before = 0; // letters of the parts that are already said
     for (const { part, sound } of parts) {
+      const report = (share) => onSaid((before + share * part.length) / text.length);
       const ready = await sound;
       if (mine !== current) return;
       if (ready && !started) onSound();
       if (!ready && started) onBackup();
       started = Boolean(ready);
-      await (ready ? play(ready) : playBackup(part));
+      await (ready ? play(ready, report) : playBackup(part, report));
       if (mine !== current) return;
+      report(1);
+      before += part.length;
     }
     await rest();
   }

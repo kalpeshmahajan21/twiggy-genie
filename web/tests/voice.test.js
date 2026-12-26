@@ -9,7 +9,8 @@ function setup({ ears } = {}) {
   const log = [];
   const sent = [];
   const states = [];
-  let endRecording, endSpeaking, answerHearing, startSound, talkOver, loseSound, timeIsUp;
+  const shares = [];
+  let endRecording, endSpeaking, answerHearing, startSound, talkOver, loseSound, timeIsUp, sayShare;
   const voice = createVoice({
     recorder: {
       record: (onTalk) => { log.push(onTalk ? "watch" : "record"); talkOver = onTalk; return new Promise((resolve, reject) => { endRecording = { resolve, reject }; }); },
@@ -18,16 +19,18 @@ function setup({ ears } = {}) {
     hear: (sound, interrupted) => { log.push("hear " + sound + (interrupted ? " interrupted" : "")); return new Promise((resolve, reject) => { answerHearing = { resolve, reject }; }); },
     speaker: {
       sayWaitLine: (language) => log.push("wait line " + language),
-      say: (text, onSound, onBackup) => { log.push("say " + text); startSound = onSound; loseSound = onBackup; return new Promise((resolve) => { endSpeaking = resolve; }); },
+      say: (text, onSound, onBackup, onSaid) => { sayShare = onSaid; log.push("say " + text); startSound = onSound; loseSound = onBackup; return new Promise((resolve) => { endSpeaking = resolve; }); },
       stop: () => log.push("quiet"),
     },
     ears,
     wait: (milliseconds) => { log.push(`timer ${milliseconds}`); return new Promise((resolve) => { timeIsUp = resolve; }); },
     onHeard: (text) => sent.push(text),
     onChange: (status) => states.push(status),
+    onSaid: (share) => shares.push(share),
   });
   return {
-    voice, log, sent, states,
+    voice, log, sent, states, shares,
+    says: (share) => sayShare(share),
     count: (word) => log.filter((line) => line.startsWith(word)).length,
     last: () => states.at(-1),
     async record(sound) { endRecording.resolve(sound); await settle(); },
@@ -424,4 +427,35 @@ test("toWav writes a correct 16 bit header", () => {
   assert.equal(view.getUint32(24, true), 16000);
   assert.equal(view.getUint32(40, true), 6);
   assert.deepEqual([44, 46, 48].map((at) => view.getInt16(at, true)), [0, 32767, -32767]);
+});
+
+test("the speaker reports how much is said, over all parts", async () => {
+  const shares = [];
+  const speaker = createSpeaker({
+    prepare: async (part) => part,
+    play: async (sound, onShare) => { onShare(0.5); },
+    silence: () => {},
+    rest: async () => {},
+  });
+  await speaker.say("One two. Three four five six seven.", () => {}, () => {}, (share) => shares.push(share));
+  assert.equal(shares.at(-1), 1);
+  assert.ok(shares.every((share, i) => share > 0 && (!i || share >= shares[i - 1])), shares.join());
+});
+
+test("the answer in the chat appears while Genie says it, but a question to say it again does not touch it", async () => {
+  const t = setup();
+  t.voice.start();
+  await t.record("sound");
+  await t.hears("order a dosa");
+  t.voice.speak("Total 100. Shall I order?");
+  t.says(0.4);
+  assert.deepEqual(t.shares, [0.4]);
+  await t.spoken();
+  assert.equal(t.shares.at(-1), 1);
+  await t.record("noise");
+  t.shares.length = 0;
+  await t.hears("", false);
+  assert.match(t.last().text, /say that again/); // these words are not in the chat, so the screen shows them
+  t.says(0.4);
+  assert.deepEqual(t.shares, []);
 });

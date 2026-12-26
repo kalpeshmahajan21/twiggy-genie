@@ -1,0 +1,41 @@
+import { useEffect, useRef } from "react";
+import Genie from "./genie";
+import { glow, mouthOpen, pieceSizes } from "./voice_level";
+
+const LABELS = { off: "", listening: "Listening", thinking: "One moment", speaking: "Speaking" };
+const MOODS = { off: "hello", listening: "listen", thinking: "think", speaking: "speak" };
+
+// The light at the bottom of the chat and Genie in front of it, while the user talks with her. loudness.current is from 0 to 1.
+export default function VoiceLight({ on, status, loudness }) {
+  const box = useRef(null);
+  const state = on ? status?.state ?? "off" : "off";
+
+  // The light follows the voice slowly, and the mouth follows it at once. 60 times a second, without React.
+  useEffect(() => {
+    if (!on || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let light = 0;
+    let mouth = 0;
+    let frame = requestAnimationFrame(draw);
+    function draw(milliseconds) {
+      const talks = state === "listening" || state === "speaking";
+      light += ((talks ? glow(loudness.current) : 0.12) - light) * 0.05;
+      mouth += ((state === "speaking" ? mouthOpen(loudness.current) : 0) - mouth) * 0.4;
+      const { style } = box.current;
+      style.setProperty("--level", light.toFixed(3));
+      style.setProperty("--mouth", mouth.toFixed(2));
+      pieceSizes(light, milliseconds / 2500).forEach((size, i) => style.setProperty(`--a${i}`, talks ? size.toFixed(3) : 1));
+      frame = requestAnimationFrame(draw);
+    }
+    return () => cancelAnimationFrame(frame);
+  }, [on, state]);
+
+  return (
+    <div ref={box} className="voice">
+      <div className="sea"><i className="light sky" /><i className="light cloud" /><i className="light lemon" /></div>
+      <div className="host">
+        {on && <Genie mood={MOODS[state]} />}
+        <span role="status">{LABELS[state]}{state !== "off" && status.backup && " with the browser’s own voice service"}{state === "speaking" && status.text && <small className="grey">{status.text}</small>}</span>
+      </div>
+    </div>
+  );
+}

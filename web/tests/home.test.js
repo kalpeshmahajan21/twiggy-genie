@@ -1,8 +1,8 @@
-// The small pieces behind the home page, the photo cards and the voice screen.
+// The small pieces behind the home page, the photo cards and the voice light.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { dishesUnder, lastTurn, mentionedDishes, shortAnswer, voiceWords } from "../app/answers.js";
+import { dishesUnder, lastTurn, mentionedDishes } from "../app/answers.js";
 import { greeting, titleOf } from "../app/greeting.js";
 import { dealLine, rupees } from "../app/money.js";
 import { photoOf } from "../app/photos.js";
@@ -46,28 +46,28 @@ test("only dishes that Genie names are shown", () => {
   assert.deepEqual(mentionedDishes([MASALA, OTHER], "Masala Dosa, from which one?"), [MASALA]);
   assert.deepEqual(mentionedDishes([MYSORE], "I found nothing."), []);
   assert.deepEqual(mentionedDishes([MASALA, MASALA], "Masala Dosa"), [MASALA]);
+  const twice = dish("4", "Masala Dosa", "Dosa Hub"); // the same name again in one restaurant: the first is the one Genie means
+  assert.deepEqual(mentionedDishes([MASALA, twice], "Masala Dosa from Dosa Hub"), [MASALA]);
 });
 
 const LINES = [
   { role: "user", text: "dosa" }, { role: "dishes", dishes: [MASALA] }, { role: "assistant", text: "Masala Dosa from Dosa Hub?" },
-  { role: "user", text: "yes" }, { role: "tool", name: "preview_order", state: "done" }, { role: "bill", bill: { total: 100 } },
+  { role: "user", text: "yes" }, { role: "tool", name: "preview_order", state: "done" },
   { role: "assistant", text: "Total 100.\nShall I order?" },
 ];
 
-test("the voice screen shows only the newest turn", () => {
-  const first = lastTurn(LINES.slice(0, 3));
-  assert.deepEqual([first.heard, first.text, first.dishes, first.bill], ["dosa", "Masala Dosa from Dosa Hub?", [MASALA], null]);
-  const second = lastTurn(LINES);
-  assert.deepEqual([second.heard, second.dishes, second.bill, second.placed], ["yes", [], { total: 100 }, false]);
-  assert.equal(shortAnswer(second), "Shall I order?");
-  assert.equal(lastTurn([...LINES, { role: "tool", name: "place_order", state: "done" }]).placed, true);
+test("only the newest turn decides how Genie looks", () => {
+  assert.deepEqual(lastTurn(LINES), { placed: false, refused: false });
+  const placed = [...LINES, { role: "tool", name: "place_order", state: "done" }];
+  assert.equal(lastTurn(placed).placed, true);
   assert.equal(lastTurn([...LINES, { role: "tool", name: "place_order", state: "refused" }]).refused, true);
-  assert.equal(lastTurn([]).text, "");
+  assert.equal(lastTurn([...placed, { role: "user", text: "thanks" }]).placed, false);
+  assert.deepEqual(lastTurn([]), { placed: false, refused: false });
 });
 
-test("cards stand under the answer that names the dish, and not next to a bill", () => {
+test("cards stand under the answer that names the dish, and not under the next one", () => {
   assert.deepEqual(dishesUnder(LINES, 2), [MASALA]);
-  assert.deepEqual(dishesUnder(LINES, 6), []);
+  assert.deepEqual(dishesUnder(LINES, 5), []);
 });
 
 test("money and the other offer are written plainly", () => {
@@ -84,15 +84,6 @@ test("the light follows the loudness and stays between 0 and 1", () => {
   assert.equal(loudnessOf([0.5, -0.5]), 0.5);
   assert.ok(glow(0) > 0 && glow(0.05) > glow(0.01) && glow(1) === 1);
   for (const level of [0, 0.5, 1]) assert.ok(pieceSizes(level, 1.3).length === 8 && pieceSizes(level, 1.3).every((size) => size >= 0.5 && size <= 1));
-});
-
-test("voiceWords: while a recording is read, the screen never shows an older sentence", () => {
-  const before = { heard: "one dosa", text: "Which one?" };
-  assert.equal(voiceWords({ state: "thinking", text: "", problem: "" }, before), ""); // the new words are not known yet
-  assert.equal(voiceWords({ state: "thinking", text: "two dosas", problem: "" }, before), "“two dosas”");
-  assert.equal(voiceWords({ state: "speaking", text: "You can talk over me.", problem: "" }, before), "Which one?");
-  assert.equal(voiceWords({ state: "listening", text: "", problem: "" }, { heard: "", text: "" }), "What are you craving?");
-  assert.equal(voiceWords({ state: "off", text: "", problem: "No microphone" }, before), "No microphone");
 });
 
 test("the photos keep their full strength while Genie thinks", () => {

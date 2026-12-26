@@ -9,3 +9,6 @@ export const glow = (loudness) => Math.min(1, 0.16 + loudness * 4.9);
 // The size of the 8 pieces of the slice: they move with the level, one after the other. time is in seconds.
 export const pieceSizes = (level, time) =>
   Array.from({ length: 8 }, (_, i) => Math.min(1, 0.55 + level * (0.55 + 0.45 * Math.sin(time * 8 + i * 2.1))));
+
+// How far Genie's mouth is open, from 0 to 1. A very quiet sound is a pause, and then it is closed.
+export const mouthOpen = (loudness) => Math.min(1, Math.max(0, (loudness - 0.015) * 7));

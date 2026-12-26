@@ -34,9 +34,9 @@ export const hearSound = (wav, interrupted) => call(`/api/voice/hear?interrupted
 // Text to speech: returns the sound file.
 export const speakText = async (text) => (await send("/api/voice/speak", "POST", { text })).arrayBuffer();
 
-// Sends a chat message and calls onEvent for every event while the answer streams in.
-export async function streamChat(message, onEvent) {
-  await readEvents(await send("/api/chat", "POST", { message }), onEvent);
+// Sends a chat message and calls onEvent for every event while the answer streams in. dish_id: the dish that was pressed.
+export async function streamChat(message, dish_id, onEvent) {
+  await readEvents(await send("/api/chat", "POST", { message, dish_id }), onEvent);
 }
 
 // Status changes of the user's orders. Ends when all orders are finished.

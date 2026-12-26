@@ -33,8 +33,9 @@ made-up orders, always labelled as such, and never counted in the Why Engine. Op
 - **One character:** Genie, a lemon drawn in code. The lemon slice on the belly is also the logo, the favicon and the voice light.
 - **Calm page:** white, ink black and light grey. Lemon is only for the main button, the voice button and Genie. The font is IBM Plex Sans.
 - **Home:** the best price, top dishes and top restaurants, all from our data and all checked for diet, allergies, budget and opening.
-- **Voice screen:** opens as a circle from the pressed button. The light and the slice move with the real loudness of the voice.
-- **Three layouts:** one column on a phone, wider rows on a tablet, and Genie next to the home page on a laptop.
+- **The page follows Genie:** a search opens the list of dishes, a bill opens the paper slip, and a placed order opens the map.
+- **Voice:** a part of the chat. The light moves with the loudness, Genie's mouth moves with her sound, and her words appear while she says them.
+- **Three layouts:** tabs at the bottom on a phone and a tablet, and on a laptop the pages on the left with the chat always on the right.
 
 The dish photos are **AI-made examples**, not photos of the restaurants' food. For allergies, trust the dish details, not the photo.
 
@@ -185,7 +186,7 @@ assistant, so there the assistant itself must wait for the yes.
 | "Your usual?" from past orders, with all checks done again | Works |
 | Suggestions by time of day in India | Works |
 | Home page with the best price, top dishes and top restaurants (`GET /api/home`) | Works. The titles name the distance that was really used |
-| Design for phone, tablet and laptop | Part 1 is done: home, chat and voice. The first steps, the bill and tracking design, and the profile design are not done yet |
+| Design for phone, tablet and laptop | Home, list of dishes, bill, tracking, chat and voice are done. The first steps and the profile design are not done yet |
 | Learning from orders: asks once, saves only after a yes, and can be seen, deleted and turned off in Profile | Works. The 30 days are shown with sample history, because nobody has used the app for a month |
 | Location: nearest city, distance, delivery time, nearest first, and "what is good nearby?" | Works. Tested with set positions, not by walking around with a phone |
 | Mood: a kind sentence, up to two safe dishes, and a saved comfort food | Works in English, Hindi and Hinglish, also without AI |

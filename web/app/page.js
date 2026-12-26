@@ -1,25 +1,30 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { forgetToken, hasToken } from "./api";
 import Chat from "./chat";
 import Login from "./login";
+import { pageOf, pathOf } from "./pages";
 import ProfilePage from "./profile_page";
 
 export default function Page() {
   const [loggedIn, setLoggedIn] = useState(null); // null: we have not looked yet
-  const [inProfile, setInProfile] = useState(false);
+  const page = pageOf(usePathname());
 
   useEffect(() => setLoggedIn(hasToken()), []);
 
+  // Changes the page and its address without loading anything again.
+  const go = (next) => { if (next !== page) window.history.pushState(null, "", pathOf(next)); };
+
   function logOut() {
     forgetToken();
-    setInProfile(false);
+    go("home");
     setLoggedIn(false);
   }
 
   if (loggedIn === null) return null;
   if (!loggedIn) return <Login onLogIn={() => setLoggedIn(true)} />;
-  if (inProfile) return <ProfilePage onClose={() => setInProfile(false)} onLogOut={logOut} />;
-  return <Chat onOpenProfile={() => setInProfile(true)} onLogOut={logOut} />;
+  if (page === "profile") return <ProfilePage onClose={() => go("home")} onLogOut={logOut} />;
+  return <Chat page={page} onLogOut={logOut} />;
 }

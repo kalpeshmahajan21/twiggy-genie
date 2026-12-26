@@ -82,15 +82,17 @@ function createLoudspeaker(context, onLoudness) {
       .then((line) => { waitLines[language] = line; }).catch(() => {});
   }
 
-  function play(sound) {
+  function play(sound, onShare = () => {}) {
     return new Promise((resolve) => {
       playing = context.createBufferSource();
       playing.buffer = sound;
       playing.connect(meter);
       const wave = new Float32Array(meter.fftSize);
+      const begin = context.currentTime;
       const timer = setInterval(() => {
         meter.getFloatTimeDomainData(wave);
         onLoudness(loudnessOf(wave));
+        onShare(Math.min(1, (context.currentTime - begin) / sound.duration));
       }, 50);
       playing.onended = () => {
         clearInterval(timer);
@@ -102,19 +104,22 @@ function createLoudspeaker(context, onLoudness) {
   }
 
   // One short piece after the other, because Chrome stops in the middle of long ones.
-  async function playBackup(text) {
+  async function playBackup(text, onShare) {
     const mine = (backup = {});
     const language = /[\u0900-\u097f]/.test(text) ? "hi-IN" : "en-IN";
     const voices = speechSynthesis.getVoices().filter((voice) => voice.lang.replace("_", "-") === language);
     const best = voices.find((voice) => /natural|google/i.test(voice.name)) || voices[0];
+    let from = 0; // where this piece begins in the text
     for (const piece of text.split(/\n+|(?<=[.!?।])\s+/).filter(Boolean)) {
+      const start = (from = text.indexOf(piece, from));
       if (mine !== backup) return;
       await new Promise((resolve) => {
         playing = new SpeechSynthesisUtterance(piece); // kept, or Chrome can forget it and never call onend
         playing.lang = language;
         if (best) playing.voice = best;
-        playing.onboundary = () => { // the browser hides the loudness of its own voice, but says when a word starts
+        playing.onboundary = (event) => { // the browser hides the loudness of its own voice, but says when a word starts
           onLoudness(0.12);
+          onShare((start + event.charIndex) / text.length);
           setTimeout(() => onLoudness(0.03), 120);
         };
         playing.onend = resolve;
@@ -161,9 +166,9 @@ function createEars() {
 
 // onLoudness gets the loudness (0 to 1) of the person, or of Genie while she speaks, 20 times a second.
 // Call this when the user presses the button: browsers allow sound only after a press.
-export function createBrowserVoice({ onHeard, onChange, onLoudness }) {
+export function createBrowserVoice({ onHeard, onChange, onSaid, onLoudness }) {
   const context = new AudioContext();
   return createVoice({
-    recorder: createRecorder(context, onLoudness), speaker: createLoudspeaker(context, onLoudness), ears: createEars(), hear: hearSound, onHeard, onChange,
+    recorder: createRecorder(context, onLoudness), speaker: createLoudspeaker(context, onLoudness), ears: createEars(), hear: hearSound, onHeard, onChange, onSaid,
   });
 }

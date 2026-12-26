@@ -636,6 +636,8 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None)
                     bill = bill_text(result, language)
                 if ok and name == "place_order" and result["status"] == "needs_second_confirmation":
                     bill = bill_text(result["cart"], language, second=True)
+                if not ok and name == "place_order":
+                    side_question = True  # no clear yes. Our code shows the bill again and asks, not the model
                 if ok and name == "cancel_order" and result["refunded"]:
                     money_back = money_back_text(result, language)
                 answers.append(tool_answer(call, ok, result))

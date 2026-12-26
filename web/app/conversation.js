@@ -1,26 +1,33 @@
-import { dishesUnder, shortAnswer } from "./answers";
-import { BillCard, DishCards } from "./cards";
+import { dishesUnder, wordsSaid } from "./answers";
+import { DishCards } from "./cards";
 import Suggestions from "./suggestions";
 
-// All lines of the chat. The steps that Genie takes stay visible.
-export default function Conversation({ lines, suggested, busy, hasAllergy, onSend }) {
+const withSign = (text) => text.replace(/\bRs\.? ?(?=\d)/g, "₹");
+
+// All words of the chat. said: how much of the newest answer Genie has already said, from 0 to 1.
+export default function Conversation({ lines, name, suggested, busy, said, onSend, onSeeAll }) {
   const isEmpty = lines.every((line) => line.role === "update"); // nobody has said anything yet
+  const newest = lines.findLastIndex((line) => line.role === "assistant");
+  const asked = lines.findLastIndex((line) => line.role === "user");
+  const isNew = newest > asked;
+  const found = lines.slice(asked + 1).findLast((line) => line.role === "dishes" && line.title);
   return (
     <div className="lines" aria-live="polite">
-      {isEmpty && <div className="line assistant"><p>What are you craving? English, Hindi and Hinglish all work.</p></div>}
-      {isEmpty && <Suggestions suggested={suggested} busy={busy} onChoose={onSend} />}
+      {isEmpty && <div className="line assistant"><p>Hi{name && ` ${name}`}! What are you craving?</p></div>}
+      {isEmpty && <div className="small-only"><Suggestions suggested={suggested} busy={busy} onChoose={onSend} /></div>}
       {lines.map((line, index) => {
-        if (line.role === "dishes") return null; // shown under the answer that mentions them
-        if (line.role === "bill") return <BillCard key={index} bill={line.bill} warning={line.bill.budget_warning} hasAllergy={hasAllergy} />;
-        const text = line.role === "assistant" ? shortAnswer({ text: line.text, bill: lines[index - 1]?.role === "bill" }) : line.text;
+        if (line.role === "dishes" || (line.role === "tool" && line.state === "done")) return null; // the pages show what came out
+        const text = index === newest && isNew ? wordsSaid(line.text, said) : line.text;
+        if (!text) return null;
         return (
           <div key={index} className={`line ${line.role}`}>
-            <p>{text}{line.details && ` (${line.details})`}{line.state === "running" && "..."}</p>
-            {line.role === "assistant" && <DishCards dishes={dishesUnder(lines, index)} hasAllergy={hasAllergy} busy={busy} onChoose={onSend} />}
+            <p>{line.role === "user" ? text : withSign(text)}{line.state === "running" && "..."}</p>
+            {line.role === "assistant" && !busy && <DishCards dishes={dishesUnder(lines, index)} busy={busy} onChoose={onSend} />}
+            {index === newest && !busy && isNew && found && <button className="see-all small-only" onClick={onSeeAll}>See all {found.dishes.length} dishes</button>}
           </div>
         );
       })}
-      {busy && <p className="line tool">Thinking...</p>}
+      {busy && <p className="line tool">One moment...</p>}
     </div>
   );
 }

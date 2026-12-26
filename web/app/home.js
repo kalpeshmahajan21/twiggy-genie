@@ -9,7 +9,7 @@ const KINDS = { veg: "Vegetarian", egg: "With egg", nonveg: "Not vegetarian" };
 
 function Dish({ dish, busy, onAsk }) {
   return (
-    <button className="card" disabled={busy} onClick={() => onAsk(`${dish.name} from ${dish.restaurant}`)}>
+    <button className="card" disabled={busy} onClick={() => onAsk(`${dish.name} from ${dish.restaurant}`, dish.dish_id)}>
       <Photo dish={dish.name} />
       <b><i className={`kind ${dish.veg_type}`} role="img" aria-label={KINDS[dish.veg_type]} />{dish.name}</b>
       <span className="grey">{dish.restaurant}</span>
@@ -37,7 +37,7 @@ function Row({ title, wide, items, children }) {
     <section aria-label={title}>
       <div className="row-head">
         <h2>{title}</h2>
-        {items.length > (wide ? 2 : 4) && <button className="grey" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show less" : "See all"}</button>}
+        {items.length > 2 && <button className="grey" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show less" : "See all"}</button>}
       </div>
       <div className={`row ${wide ? "wide" : ""} ${all ? "all" : ""}`}>{items.map(children)}</div>
     </section>
@@ -50,7 +50,7 @@ export default function Home({ home, suggested, name, problem, busy, onAsk, onLo
   const usual = suggested?.usual;
   const best = home?.best_price;
   return (
-    <main className="home">
+    <>
       <h1>{first}<br />{second}</h1>
       {home && !home.located && (
         <p className="locate">Turn on location to see what is near you. <button disabled={Boolean(locating)} onClick={onLocate}>Use my location</button></p>
@@ -60,7 +60,7 @@ export default function Home({ home, suggested, name, problem, busy, onAsk, onLo
       {!home && !problem && <div className="row loading" aria-label="Loading">{[1, 2, 3, 4].map((i) => <span key={i} className="photo" />)}</div>}
       <div className="offers">
         {best && (
-          <button className="offer" disabled={busy} onClick={() => onAsk(`${best.name} from ${best.restaurant}`)}>
+          <button className="offer" disabled={busy} onClick={() => onAsk(`${best.name} from ${best.restaurant}`, best.dish_id)}>
             <span><span className="grey">{home.located ? "Best price nearby" : `Best price in ${home.city}`}</span>
               <strong>{best.name}, {rupees(best.price)}</strong>
               <small>{rupees(best.saving)} under {best.other_restaurant}</small></span>
@@ -89,6 +89,6 @@ export default function Home({ home, suggested, name, problem, busy, onAsk, onLo
           <p className="note grey">{PHOTO_NOTE}</p>
         </>
       )}
-    </main>
+    </>
   );
 }

@@ -12,3 +12,7 @@ export const Pin = icon(<><path d="M12 21c4-4.5 7-7.700 7-11.500a7 7 0 0 0-14 0C
 export const Keyboard = icon(<><rect x="3" y="6" width="18" height="12" rx="2.500" /><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8" /></>);
 export const Back = icon(<path d="M15 5l-7 7 7 7" />);
 export const Person = icon(<><circle cx="12" cy="8" r="4" /><path d="M4.500 20.500a7.500 7.500 0 0 1 15 0" /></>);
+export const Stop = icon(<path d="M7 7l10 10M17 7L7 17" />);
+export const House = icon(<path d="M4 11l8-7 8 7v9H4z" />);
+export const Bubble = icon(<path d="M4 5h16v11H9l-5 4z" />);
+export const Bag = icon(<path d="M5 8h14l-1 13H6zM9 8a3 3 0 0 1 6 0" />);

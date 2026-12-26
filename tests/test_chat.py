@@ -207,6 +207,19 @@ def test_anything_but_a_clear_yes_is_refused(chat, script, answer):
     assert count_orders(user) == 0
 
 
+def test_when_the_model_orders_without_a_yes_our_code_asks_again(chat, script):
+    """The model once asked in its own words after a refused order. Then no bill was open, and a yes could not count."""
+    script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], place_newest, "Total Rs 343. Kya main place kar doon?")
+    user, say = chat()
+    say("order a dosa")
+    events = say("dosa order karo")
+    assert of_type(events, "preview"), "the screen must open the bill"
+    assert reply(events).endswith("Total ₹343 hai. Order kar doon?") and "Kya main" not in reply(events)
+    assert count_orders(user) == 0
+    say("haan")
+    assert count_orders(user) == 1
+
+
 def test_a_yes_does_not_cover_a_newer_preview(chat, script):
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")])
     user, say = chat()
@@ -400,7 +413,7 @@ def test_a_bill_never_shown_in_the_chat_cannot_be_agreed_to(chat, script):
     user.add(DISH)
     bill = user.preview().json()
     script([call("place_order", confirmation_id=bill["confirmation_id"])], "ok")
-    assert tool_ends(say("yes")) == [("place_order", False)]
+    assert tool_ends(say("yes")) == [("place_order", False), ("preview_order", True)]  # refused, and now the bill is shown
     assert count_orders(user) == 0
 
 

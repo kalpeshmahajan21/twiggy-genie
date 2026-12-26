@@ -1,0 +1,51 @@
+// The numbers and the road of the tracking page. The rider is simulated on our server. Here we only draw where it is.
+
+export function kmBetween(a, b) {
+  const rad = Math.PI / 180;
+  const narrow = Math.cos(((a.lat + b.lat) / 2) * rad); // a degree of longitude is shorter than one of latitude
+  return 6371 * rad * Math.hypot(b.lat - a.lat, (b.lng - a.lng) * narrow);
+}
+
+// How much of the way is done, from 0 to 1
+export function shareOfWay({ restaurant, home, rider }) {
+  const all = kmBetween(restaurant, home);
+  return all ? 1 - Math.min(1, kmBetween(rider, home) / all) : 1;
+}
+
+export const minutesLeft = (steps, now) => Math.max(0, Math.ceil((new Date(steps.at(-1).at) - now) / 60000));
+
+// "done", "now" or "" for each of the four steps
+export function stepStates(steps, now) {
+  const begun = steps.filter((step) => new Date(step.at) <= now).length;
+  if (begun === steps.length) return steps.map(() => "done");
+  return steps.map((_, i) => (i < begun - 1 ? "done" : i === begun - 1 ? "now" : ""));
+}
+
+export const BLOCK = { x: 120, y: 104 }; // the size of one block of houses in the drawing
+
+// A road along the streets: half of the way east or west, then north or south, then the rest. Real direction, simple streets.
+export function streets({ restaurant, home }) {
+  const east = (home.lng - restaurant.lng) * Math.cos((home.lat * Math.PI) / 180);
+  const south = restaurant.lat - home.lat;
+  const longest = Math.max(Math.abs(east), Math.abs(south)) || 1;
+  let across = Math.round((east / longest) * 3);
+  const down = Math.round((south / longest) * 2);
+  if (!across && !down) across = 2; // the restaurant is next door
+  const corner = Math.trunc(across / 2);
+  const corners = [[0, 0], [corner, 0], [corner, down], [across, down]];
+  return corners.filter(([x, y], i) => !i || x !== corners[i - 1][0] || y !== corners[i - 1][1]).map(([x, y]) => ({ x: x * BLOCK.x, y: y * BLOCK.y }));
+}
+
+// The point of the road where this share of the way is done
+export function placeOn(road, share) {
+  const lengths = road.slice(1).map((point, i) => Math.hypot(point.x - road[i].x, point.y - road[i].y));
+  let left = share * lengths.reduce((sum, length) => sum + length, 0);
+  for (const [i, length] of lengths.entries()) {
+    if (left <= length) {
+      const part = left / length;
+      return { x: road[i].x + part * (road[i + 1].x - road[i].x), y: road[i].y + part * (road[i + 1].y - road[i].y) };
+    }
+    left -= length;
+  }
+  return road.at(-1);
+}

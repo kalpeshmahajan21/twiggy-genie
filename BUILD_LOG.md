@@ -285,3 +285,15 @@
 - I found it: while my recording was read, the screen showed my older sentence. Now it shows nothing until the new words are known.
 - The question before a yes is new, so many old tests of the bill text now check the bill data instead. The eval judge knows the new
   question too. No expectation changed.
+
+**Round 2, step B: the new layout (26 Dec)**
+
+- I decided: the left side follows Genie, and the chat shows only words. So a search, a bill and an order each have their own page and address.
+- I decided: "I want a dosa" names the best rated dish, not the cheapest. Our code picks it. The model sees only a few dishes, but the
+  screen shows all of them. "Dosa" first also found every dish of a "Dosa House", so now a dish name wins over a restaurant name.
+- AI suggested: the better deal is now a small line next to the bill. Genie does not say it any more, because she should speak one or two sentences.
+- Found with a pretend microphone: when Genie asked "please say that again", the older answer was typed out once more. Fixed with a test.
+- Found while I ordered the same dish twice: the model tried to order without a yes. Our check stopped it, but then the model asked in its
+  own words and no bill was open. Now our code shows the bill and asks. One old test now also expects this bill. Nothing is ordered in both.
+- On a phone the total was behind the chat while Genie asked for the yes. The page now scrolls so that it stays above.
+- AI helped with the CSS and the drawing of the map. I chose what each page shows.

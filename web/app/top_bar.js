@@ -1,18 +1,25 @@
-import Link from "next/link";
 import { Logo } from "./genie";
-import { Person, Pin } from "./icons";
+import { Bag, Bubble, House, Person, Pin } from "./icons";
 
-export default function TopBar({ city, name, onProfile, onChat }) {
+const TABS = [["home", "Home", House], ["chat", "Chat", Bubble], ["order", "Order", Bag], ["tracking", "Tracking", Pin]];
+
+// news: the pages that have something waiting. They get a dot. The chat has a tab only on a phone or tablet.
+export default function TopBar({ page, news, city, name, onGo }) {
+  const shown = page === "results" ? "home" : page;
   return (
-    <header className="top">
-      <span className="brand"><Logo />CraveGenie</span>
-      <button className="place" onClick={onProfile} aria-label={`Your city: ${city ?? "loading"}. Change it`}><Pin />{city}</button>
-      <nav>
-        <Link href="/why">Why Engine</Link>
-        <button onClick={onProfile}>What Genie learned</button>
+    <>
+      <header className="top">
+        <span className="brand"><Logo />CraveGenie</span>
+        <button className="place" onClick={() => onGo("profile")} aria-label={`Your city: ${city ?? "loading"}. Change it`}><Pin />{city}</button>
+        <button className="me" onClick={() => onGo("profile")} aria-label="Your profile">{name ? name[0].toUpperCase() : <Person />}</button>
+      </header>
+      <nav className="tabs" aria-label="Pages">
+        {TABS.map(([id, label, Icon]) => (
+          <button key={id} className={`tab-${id}`} aria-current={shown === id ? "page" : undefined} onClick={() => onGo(id)}>
+            <Icon />{label}{news.includes(id) && shown !== id && <i role="img" aria-label="new" />}
+          </button>
+        ))}
       </nav>
-      <button className="to-chat" onClick={onChat}>Chat</button>
-      <button className="me" onClick={onProfile} aria-label="Your profile">{name ? name[0].toUpperCase() : <Person />}</button>
-    </header>
+    </>
   );
 }
