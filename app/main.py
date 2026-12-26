@@ -193,8 +193,14 @@ async def chat(user: CurrentUser, message: ChatMessage, request: Request):
     port = request.scope["server"][1]  # the port we are running on, so the agent can call our own /mcp
     await agent.in_thread(chat_store.count_message, user)
     user = await agent.in_thread(chat_store.open_chat, user, message.chat_id)
-    events = agent.start_message(user, token, port, message.message, message.dish_id, message.order_id)
+    events = agent.start_message(user, token, port, message.message, message.dish_id, message.order_id, message.interrupted_at)
     return StreamingResponse(events, media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/voice/status")
+def voice_status(user: CurrentUser):
+    """If this is false, the website uses the browser's own voice from the first word on."""
+    return {"ready": speech.is_ready(user)}
 
 
 @app.post("/api/voice/hear")

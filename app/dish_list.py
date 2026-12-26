@@ -16,7 +16,7 @@ SORTS = {
 }
 LOW_RATED = re.compile(r"\b(low|lowest|worst|kam)[ -](rated|ratings?)\b|कम (rating|रेटिंग)")
 CHEAPEST = re.compile(r"\b(cheap|cheaper|cheapest|sast[aei]|(low|lowest|least|kam) (price|cost|daam|dam|kimat|keemat))\b"
-                      r"|सस्त[ाेी]|कम (price|दाम|कीमत|क़ीमत|प्राइस)")
+                      r"|सस्त[ाेी]|चीप|कम (price|दाम|कीमत|क़ीमत|प्राइस)")
 
 
 def sort_of(message):

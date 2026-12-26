@@ -26,15 +26,21 @@ FOOD = {
 }
 
 
+# English words that change an order. The browser's speech recognition writes them in Hindi letters.
+CHANGES = {"make": "मेक", "it": "इट आईटी", "no": "नो", "three": "थ्री", "four": "फोर", "five": "फाइव", "more": "मोर",
+           "cheap": "चीप", "cheaper": "चीपर", "cheapest": "चीपेस्ट"}
+
+
 def plain(word):
     """Without the dot below a letter and with one kind of nasal sign, because people write both in different ways."""
     return unicodedata.normalize("NFD", word).replace("\u093c", "").replace("ँ", "ं")
 
 
-ENGLISH = {plain(word): english for english, words in FOOD.items() for word in words.split()}
+ENGLISH = {plain(word): english for english, words in (FOOD | CHANGES).items() for word in words.split()}
 
 
 def to_english(text):
     """Change the food words we know and keep everything else."""
     # Without the signs । and ॥ (0964 and 0965), which end a sentence
-    return re.sub(r"[\u0900-\u0963\u0966-\u097f]+", lambda word: ENGLISH.get(plain(word[0]), word[0]), text)
+    text = re.sub(r"[\u0900-\u0963\u0966-\u097f]+", lambda word: ENGLISH.get(plain(word[0]), word[0]), text)
+    return text.replace("make ए ", "make it ")  # this is how "make it" can be heard

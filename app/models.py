@@ -384,6 +384,7 @@ class ChatMessage(BaseModel):
     dish_id: str | None = Field(default=None, max_length=20, description="The dish that the user pressed on the screen")
     chat_id: int | None = Field(default=None, description="From POST /api/chats. Without it the newest chat is used")
     order_id: str | None = Field(default=None, max_length=20, description="An earlier order of this user, to order it again")
+    interrupted_at: float | None = Field(default=None, ge=0, le=1, description="The user talked over Genie: how much of her answer was said")
 
     @field_validator("message")
     @classmethod

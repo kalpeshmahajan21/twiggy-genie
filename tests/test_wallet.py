@@ -379,7 +379,7 @@ def test_two_yeses_above_2000_in_the_chat(demo_chat, script):
     user, say = demo_chat
     user.patch("/api/me", {"wallet_limit": 5000})
     script([call("add_to_cart", dish_id=DISH, quantity=6)], [call("preview_order")])
-    say("6 mysore masala dosa")
+    say("6 tasty mysore masala dosa")
     text = reply(say("yes"))
     assert "₹2,000 need a second yes" in text and "Total ₹2,058" in text and text.count("?") == 1 and balance(user) == 5000
     say("yes")

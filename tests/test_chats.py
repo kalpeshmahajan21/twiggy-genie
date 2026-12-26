@@ -153,7 +153,7 @@ def test_a_chat_can_be_deleted_and_the_orders_stay(talk, script):  # noqa: F811
 def test_order_again_makes_the_same_bill_and_waits_for_a_yes(talk, script):  # noqa: F811
     user, say = talk()
     script([call("add_to_cart", dish_id=DISH, quantity=2)], [call("preview_order")])
-    say("order 2 dosas")
+    say("order 2 tasty dosas")
     say("yes")
     assert count_orders(user) == 1
     order = user.get("/api/orders").json()["orders"][0]

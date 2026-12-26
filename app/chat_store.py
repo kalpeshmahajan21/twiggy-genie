@@ -86,7 +86,18 @@ def load_history(user):
     rows = newest_rows(user, HISTORY_ROWS)
     while rows and rows[0]["role"] != "user":
         rows.pop(0)
-    return [{"role": "model" if row["role"] == "model" else "user", "parts": row["parts"]} for row in rows]
+    return [{"role": "model" if row["role"] == "model" else "user", "parts": [without_notes(part) for part in row["parts"]]} for row in rows]
+
+
+def without_notes(part):
+    """A part as the model may see it. "screen" and "interrupted_at" are only for our own code."""
+    return {key: value for key, value in part.items() if key not in ("screen", "interrupted_at")}
+
+
+def on_screen(user):
+    """The newest list of dishes on the screen, or []. See shortcuts.py."""
+    lists = [part["screen"] for row in newest_rows(user, 12) for part in row["parts"] if part.get("screen")]
+    return lists[-1] if lists else []
 
 
 def read_chat(user):
@@ -208,6 +219,8 @@ def why_not_place(user, confirmation_id):
         return "We already answered after this bill, so this yes may be about something else. " + NEW_BILL
     if question is None or not asks_for_yes(message_text(question["parts"]), bill["total"]):
         return "The user has not seen this bill in the chat. " + NEW_BILL
+    if any("interrupted_at" in answer["parts"][0] for answer in answers):
+        return "The user talked over the question, so this yes does not count. " + NEW_BILL
     # Usually there is one answer. There are more if we failed after the first yes and the user said yes again.
     if not all(is_clear_yes(message_text(answer["parts"])) for answer in answers):
         return ("The user's message is not a clear yes. If they asked for a change, make it and call preview_order. "

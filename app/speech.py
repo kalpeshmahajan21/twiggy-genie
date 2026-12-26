@@ -27,6 +27,8 @@ MAX_SECONDS = 25  # for one recording. Sarvam allows 30
 MAX_BYTES = 1_000_000  # about 30 seconds of sound
 SECONDS_PER_DAY = 600  # of listening for each user, about Rs 5
 LETTERS_PER_DAY = 10_000  # of speaking for each user, about Rs 20
+QUIETEST = 60  # of 32768: speech with a quiet microphone is louder than this
+ONE_ANSWER = 0.5  # rupees for one more sentence and Genie's answer
 NOT_CLEAR = {"text": "", "clear": False}
 
 log = logging.getLogger("cravegenie")
@@ -53,7 +55,7 @@ def has_speech(samples, rate):
     if not loudness:
         return False
     background = loudness[len(loudness) // 10]
-    loud_pieces = [piece for piece in loudness if piece > max(300, 3 * background)]
+    loud_pieces = [piece for piece in loudness if piece > max(QUIETEST, 3 * background)]
     return len(loud_pieces) >= 8  # 0.16 seconds. "हाँ" is longer, a click is shorter
 
 
@@ -72,6 +74,16 @@ def count_use(user, seconds=0, letters=0):
         if not spending.reserve(conn, "voice", seconds * spending.HEARING_PRICE + letters * spending.SPEAKING_PRICE):
             # This error also undoes the count of the user above.
             raise ServiceError("voice_limit", "Our voice has reached its limit for today. Please type your message.", 429)
+
+
+def is_ready(user):
+    """True if our voice still works today for this user. The website asks before the first word, so no sentence gets lost."""
+    if not os.environ.get("SARVAM_API_KEY"):
+        return False
+    with transaction() as conn:
+        used = conn.execute("SELECT seconds, letters FROM voice_usage WHERE user_id = %s AND "
+                            "day = (now() AT TIME ZONE 'Asia/Kolkata')::date", (user["id"],)).fetchone() or {"seconds": 0, "letters": 0}
+    return used["seconds"] < SECONDS_PER_DAY and used["letters"] < LETTERS_PER_DAY and spending.has_money("voice", ONE_ANSWER)
 
 
 async def ask_sarvam(step, path, read_answer, **request):

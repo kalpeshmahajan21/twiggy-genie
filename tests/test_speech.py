@@ -90,6 +90,11 @@ def test_silence_never_reaches_the_model(sarvam, listen, sound):
     assert asked == []
 
 
+def test_a_quiet_microphone_is_heard(sarvam, listen):
+    sarvam(heard("masala dosa"))
+    assert listen(wav((0.4, 15), (1, 4000 / 6 / 4), (0.8, 15))).json()["text"] == "masala dosa"
+
+
 def test_speech_without_words_is_not_clear(sarvam, listen):
     sarvam(heard("  "))
     assert listen(SPEECH).json() == {"text": "", "clear": False}

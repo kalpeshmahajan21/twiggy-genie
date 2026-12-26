@@ -12,12 +12,12 @@ test("when the voice limit is reached, the browser says the whole answer", async
   const speaker = createSpeaker({
     prepare: speakText,
     play: async () => log.push("sarvam"),
-    playBackup: async (text) => { log.push(text); },
+    playBackup: async (text) => { log.push(text); }, // once, so it is one voice
     silence: () => {},
     rest: async () => {},
   });
-  await speaker.say("Here is your bill. Place this order?", () => log.push("our voice starts"), () => {});
-  assert.equal(log.join(" "), "Here is your bill. Place this order?"); // all by the browser, and nothing by our voice
+  await speaker.say("Here is your bill. Place this order?", { onSound: () => log.push("our voice starts") });
+  assert.deepEqual(log, ["Here is your bill. Place this order?"]); // all by the browser, and nothing by our voice
 });
 
 test("when the voice limit is reached, hearing fails too, so the browser listens", async () => {

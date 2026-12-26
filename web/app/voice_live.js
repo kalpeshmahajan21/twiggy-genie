@@ -48,5 +48,6 @@ export function createLive({ open, token, interrupted, onPartial, wait = timer }
 }
 
 // The text of a recording: from the live connection, or with a normal upload if that did not work.
-export const hearWith = (upload) => async ({ live, wav }, interrupted) =>
-  (await live?.finish().catch(() => null)) ?? upload(await wav(), interrupted);
+// With the backup the browser has heard it, and our server gets nothing.
+export const hearWith = (upload) => async ({ live, wav, backup }, interrupted) =>
+  backup ? live.finish() : (await live?.finish().catch(() => null)) ?? upload(await wav(), interrupted);

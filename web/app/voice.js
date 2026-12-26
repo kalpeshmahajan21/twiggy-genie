@@ -2,14 +2,18 @@
 // This file is the logic. The microphone and the loudspeaker are in voice_browser.js.
 //
 // It is always in one state: off, listening, thinking or speaking.
-// While Genie speaks, the microphone only waits for a person who talks over it. No language has to be chosen.
-// If the server cannot hear, the browser's own speech recognition (ears) takes over until voice is started again.
+// While Genie speaks, the microphone only waits for a person who talks over her. No language has to be chosen.
+// If our voice service does not work, the browser's own service (backup) listens and speaks for the rest of the visit.
+// So one conversation has one voice.
 
 const MAX_SILENCES = 3;
 const WAIT_LINE_AFTER = 3000; // milliseconds without an answer
+const NOT_HEARD_AFTER = 5000; // milliseconds without a word
 const HINDI = /[\u0900-\u097f]|\b(hai|haan|nahi|kya|kuch|mujhe|mera|chahiye|karo|kar|ek|aur|ke|bhai)\b/i;
 const timer = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-const SAY_AGAIN = "Sorry, please say that again. फिर से बोलिए।";
+const languageOf = (text) => (HINDI.test(text) ? "hi" : "en");
+const SAY_AGAIN = { hi: "फिर से बोलिए।", en: "Please say that again." };
+const NOT_HEARD = "I can't hear you. Check your microphone.";
 const NO_VOICE = "Voice is not available right now. Please type your message.";
 const MIC_PROBLEMS = {
   NotAllowedError: "The microphone is blocked. Allow it in the browser and try again.",
@@ -26,122 +30,169 @@ export function speakable(text) {
     .trim();
 }
 
-// onHeard(text, understood) gets every clear sentence, and what our code understood of it, such as "2 Masala Dosa". onChange({state, text, problem}) is for the screen.
-// onSaid(share) tells how much of the answer Genie has said, from 0 to 1.
-export function createVoice({ recorder, hear, speaker, ears, onHeard, onChange, onSaid = () => {}, wait = timer }) {
+const wordsOf = (text) => text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+
+// True if every word is one that Genie just said. Then the microphone heard the loudspeaker, not a person.
+export function isEcho(text, said) {
+  const own = new Set(wordsOf(said));
+  return wordsOf(text).length > 0 && wordsOf(text).every((word) => own.has(word));
+}
+
+// onHeard(text, understood, interruptedAt) gets every clear sentence, and what our code understood of it, such as "2 Masala Dosa".
+// interruptedAt is how much of her answer (0 to 1) Genie had said, if the person talked over her.
+// onChange({state, backup, text, problem}) is for the screen. onSaid(share) tells how much of the answer Genie has said.
+// hasBackup: this browser can listen by itself. isReady() asks our server if our voice still works today.
+export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHeard, onChange, onSaid = () => {}, wait = timer }) {
   let state = "off";
   let silences = 0;
-  let backup = false; // true: the browser listens instead of the server
+  let backup = false;
   let turn = 0; // goes up when something new starts, so a late answer from an older turn is ignored
+  let language = "hi"; // of the last thing that Genie said
+  let answer = ""; // what Genie says now, and how much of it is said
+  let said = 0;
 
   function change(next, details) {
     if (state === "speaking") onSaid(1); // also if a person talks over her: the rest of the answer stays readable
     state = next;
     turn += 1;
-    onChange({ state, backup, text: "", problem: "", ...details });
+    show(details);
     return turn;
   }
+  const show = (details) => onChange({ state, backup, text: "", problem: "", ...details });
 
   function turnOff(problem = "") {
     change("off", { problem });
     recorder.close();
-    ears?.stop();
     speaker.stop();
   }
 
-  async function listen() {
+  // interruptedAt: the person stopped Genie, so this sentence belongs to her answer.
+  async function listen(interruptedAt) {
     const myTurn = change("listening");
+    let begun = false;
+    const onBegin = () => {
+      if (turn === myTurn && !begun) show();
+      begun = true;
+    };
+    wait(NOT_HEARD_AFTER).then(() => { if (turn === myTurn && !begun) show({ text: NOT_HEARD }); });
     let sound;
     try {
-      sound = await (backup ? ears.listen() : recorder.record()); // empty if nobody spoke
+      sound = await recorder.record({ backup, onBegin }); // null if nobody spoke
     } catch (error) {
-      if (turn === myTurn) turnOff(MIC_PROBLEMS[error.name] || (backup ? NO_VOICE : "The microphone does not work."));
+      if (turn === myTurn) turnOff(MIC_PROBLEMS[error.name] || "The microphone does not work.");
       return;
     }
     if (turn !== myTurn) return;
-    if (sound) return backup ? pass(sound) : understand(sound);
+    if (sound) return understand(sound, interruptedAt);
     silences += 1;
     if (silences < MAX_SILENCES) return listen();
     turnOff("I did not hear anything, so I stopped listening.");
   }
 
-  function pass(text, understood = "") {
+  function pass(text, understood = "", interruptedAt) {
     silences = 0;
     think(text);
-    onHeard(text, understood);
+    onHeard(text, understood, interruptedAt);
   }
 
-  // The chat works on this message. If that takes long, a short saved line says so, once.
+  // The chat works on this message. If that takes long, a short saved line says so, once. It is our voice, so not in backup.
   async function think(text) {
     const myTurn = change("thinking", { text });
     await wait(WAIT_LINE_AFTER);
-    if (turn === myTurn) speaker.sayWaitLine(HINDI.test(text) ? "hi" : "en");
+    if (turn === myTurn && !backup) speaker.sayWaitLine(languageOf(text));
   }
 
-  async function understand(sound, interrupted = false) {
+  async function understand(sound, interruptedAt) {
     const myTurn = change("thinking");
+    const isInterruption = interruptedAt !== undefined;
     silences = 0;
     let heard;
     try {
-      heard = await hear(sound, interrupted);
+      heard = await hear(sound, isInterruption);
     } catch (error) {
       if (turn !== myTurn) return;
-      if (!ears) return turnOff(error.message);
+      if (!hasBackup) return turnOff(error.message);
+      if (backup) return turnOff(NO_VOICE);
       backup = true;
-      return speak(SAY_AGAIN, SAY_AGAIN);
+      return sayAgain();
     }
     if (turn !== myTurn) return;
-    if (!heard.clear || !heard.text) return speak(SAY_AGAIN, SAY_AGAIN); // unclear speech never reaches the chat
-    pass(heard.text, heard.understood);
+    if (backup && isInterruption && isEcho(heard.text, answer)) return listen();
+    if (!heard.clear || !heard.text) return sayAgain(); // unclear speech never reaches the chat
+    pass(heard.text, heard.understood, interruptedAt);
   }
+
+  const sayAgain = () => speak(SAY_AGAIN[language], SAY_AGAIN[language]);
 
   // shown: a text that is not in the chat, so the screen has to show it
   async function speak(text, shown = "") {
     if (state === "off") return;
     const myTurn = change("speaking", { text: shown });
-    await speaker.say(speakable(text), () => {
-      if (turn !== myTurn || backup) return;
-      onChange({ state, backup, text: shown || "You can talk over me.", problem: "" });
-      waitForPerson(myTurn);
-    }, () => {
-      if (turn !== myTurn) return;
-      recorder.close(); // the microphone would hear the browser's voice and take it for a person
-      onChange({ state, backup, text: shown, problem: "" });
-    }, (share) => { if (turn === myTurn && !shown) onSaid(share); });
+    language = languageOf(text);
+    answer = speakable(text);
+    said = shown ? 1 : 0; // talking over "say that again" is about nothing in the chat
+    await speaker.say(answer, {
+      backup,
+      onSound() {
+        if (turn !== myTurn) return;
+        show({ text: shown || (backup ? "Talk over me, or tap Genie to stop her." : "You can talk over me.") });
+        waitForPerson(myTurn);
+      },
+      onLost() { if (turn === myTurn) backup = true; },
+      onSaid(share) {
+        if (turn !== myTurn || shown) return;
+        said = share;
+        onSaid(share);
+      },
+    });
     if (turn === myTurn) listen();
   }
 
-  // Runs while Genie speaks. If a person talks over it, Genie is quiet at once and the person is recorded.
+  // Runs while Genie speaks. If a person talks over her, she is quiet at once and the person is recorded.
   async function waitForPerson(speakingTurn) {
     let myTurn = null;
-    const sound = await recorder.record(() => {
+    let interruptedAt;
+    const sound = await recorder.record({ backup, onTalk() {
       if (turn !== speakingTurn) return false;
+      interruptedAt = said;
       myTurn = change("listening");
       speaker.stop();
       return true;
-    }).catch(() => null);
+    } }).catch(() => null);
     if (myTurn === null || turn !== myTurn) return;
-    if (sound) understand(sound, true);
+    if (sound) understand(sound, interruptedAt);
     else listen();
   }
 
   return {
     speak: (text) => speak(text),
     // say: she greets first. heard: the user already said this after "Hey Genie".
-    start({ say, heard } = {}) {
+    async start({ say, heard } = {}) {
       silences = 0;
-      backup = false;
+      if (!backup && isReady) { // know it before the first word, so that no sentence is lost
+        const myTurn = change("thinking");
+        const ready = await isReady();
+        if (turn !== myTurn) return;
+        backup = !ready;
+      }
+      if (backup && !hasBackup) return turnOff(NO_VOICE);
       change("listening");
       if (say) speak(say, say);
       else if (heard) pass(heard);
       else listen();
+    },
+    // A tap on Genie or the space bar: she is quiet at once and listens.
+    interrupt() {
+      if (state !== "speaking") return;
+      const interruptedAt = said;
+      speaker.stop();
+      listen(interruptedAt);
     },
     // The chat is working on a message, spoken or typed. A running recording is thrown away.
     pause(text) {
       if (state === "listening" || state === "speaking") {
         think(text);
         speaker.stop();
-        ears?.stop();
       }
     },
     stop: () => turnOff(),
@@ -155,30 +206,37 @@ export function firstSentence(text) {
 }
 
 // Reads an answer aloud. The real sounds come from outside: prepare(text) makes our good voice, and playBackup(text)
-// is the browser's own voice, for when ours is busy or over its daily limit. Both report the share of the sound that is played.
+// is the browser's own voice. Both report the share of the sound that is played.
 export function createSpeaker({ prepare, play, playBackup, playWaitLine, silence, rest }) {
   let current = 0; // goes up with every say and stop, so an old answer that arrives late stays quiet
   let waitLine = null; // ends when the "one second" line has been played
 
-  // onSound is called when our good voice starts, and onBackup if the browser's voice has to go on after it.
-  async function say(text, onSound, onBackup, onSaid = () => {}) {
+  // backup: use only the browser's voice. onSound is called when she starts to speak, and onLost if our good voice failed.
+  // One answer never has two voices: if ours fails in the middle, she stops. The rest is on the screen.
+  async function say(text, { backup = false, onSound = () => {}, onLost = () => {}, onSaid = () => {} } = {}) {
     const mine = ++current;
-    const parts = firstSentence(text).map((part) => ({ part, sound: prepare(part).catch(() => null) }));
+    let hasFailed = false;
+    const parts = backup ? [] : firstSentence(text).map((part) => ({ part, sound: prepare(part).catch(() => { hasFailed = true; }) }));
     await waitLine;
-    let started = false;
     let before = 0; // letters of the parts that are already said
     for (const { part, sound } of parts) {
-      const report = (share) => onSaid((before + share * part.length) / text.length);
       const ready = await sound;
       if (mine !== current) return;
-      if (ready && !started) onSound();
-      if (!ready && started) onBackup();
-      started = Boolean(ready);
-      await (ready ? play(ready, report) : playBackup(part, report));
+      if (!ready || (!before && hasFailed)) {
+        onLost();
+        if (before) return rest();
+        backup = true;
+        break;
+      }
+      if (!before) onSound();
+      await play(ready, (share) => onSaid((before + share * part.length) / text.length));
       if (mine !== current) return;
-      report(1);
       before += part.length;
+      onSaid(before / text.length);
     }
+    if (backup) await playBackup(text, onSaid, () => { if (mine === current) onSound(); });
+    if (mine !== current) return;
+    onSaid(1);
     await rest();
   }
 
@@ -194,12 +252,13 @@ export function createSpeaker({ prepare, play, playBackup, playWaitLine, silence
 // Speech is loud for about 0.2 seconds. A click is shorter, and the quiet after it takes its count away again.
 // quietest is the background noise of this room, if it is known. spoke is true if speech was already heard.
 // onBegin is called once, when somebody begins to speak.
-export function createEndOfSpeech(quietest = 1, spoke = false, onBegin = () => {}) {
+// usual is how loud this person speaks, if we know it. Then breathing is not speech, and a quiet microphone still works.
+export function createEndOfSpeech(quietest = 1, spoke = false, onBegin = () => {}, usual = 0) {
   let talking = 0;
   let lastLoud = 0;
   return (loudness, time) => {
-    quietest = Math.min(quietest, Math.max(loudness, 0.003));
-    if (loudness > 3 * quietest) {
+    quietest = Math.min(quietest, Math.max(loudness, 0.001));
+    if (loudness > Math.max(3 * quietest, 0.1 * usual)) {
       talking += 1;
       lastLoud = time;
     } else talking = Math.max(0, talking - 1);
@@ -214,15 +273,23 @@ export function createEndOfSpeech(quietest = 1, spoke = false, onBegin = () => {
 }
 
 // Decides if a person talks over Genie. Call it every 50 milliseconds with the loudness.
-// It answers null, or the background noise as soon as somebody clearly talks for about 0.3 seconds.
-// The browser removes most of Genie's own voice from the microphone. What is left is quiet, so 0.03 is the least.
-export function createInterruption() {
+// It answers null, or the background noise as soon as somebody clearly talks for about a quarter of a second, also with a short pause in it.
+// The browser removes most of Genie's own voice from the microphone. What is left is quiet: less than a third of a person's usual voice.
+// learn: for so many calls we only measure how loud Genie's voice still is. Then a person has to be clearly louder than that.
+export function createInterruption({ usual = 0.1, learn = 0 } = {}) {
+  const least = Math.min(0.03, Math.max(0.004, 0.3 * usual));
   let quietest = 1;
+  let echo = 0;
   let talking = 0;
   return (loudness) => {
-    quietest = Math.min(quietest, Math.max(loudness, 0.003));
-    talking = loudness > Math.max(0.03, 4 * quietest) ? talking + 1 : Math.max(0, talking - 1);
-    return talking >= 6 ? quietest : null;
+    quietest = Math.min(quietest, Math.max(loudness, 0.001));
+    if (learn > 0) {
+      learn -= 1;
+      echo = Math.max(echo, loudness);
+      return null;
+    }
+    talking = loudness > Math.max(least, 4 * quietest, 2.5 * echo) ? talking + 1 : Math.max(0, talking - 0.25);
+    return talking >= 5 ? quietest : null;
   };
 }
 

@@ -33,11 +33,13 @@ def reserve(conn, what, rupees):
         {"what": what, "rupees": rupees, "limit": limit(what)}).fetchone() is not None
 
 
-def has_money(what):
-    """For the chat, where we know the price only after the call. So the last call can go a little over the limit."""
+def has_money(what, needed=0):
+    """For the chat, where we know the price only after the call. So the last call can go a little over the limit.
+
+    needed: how many rupees must still be left."""
     with transaction() as conn:
         spent = conn.execute(f"SELECT rupees FROM spending WHERE day = {TODAY} AND what = %s", (what,)).fetchone()
-    return (float(spent["rupees"]) if spent else 0) < limit(what)
+    return (float(spent["rupees"]) if spent else 0) + needed < limit(what)
 
 
 def add(what, rupees):

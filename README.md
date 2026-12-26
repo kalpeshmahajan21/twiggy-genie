@@ -54,7 +54,9 @@ so use "Try the demo" if a login is blocked.
 
 Press "Speak", allow the microphone and talk. There is no language to choose: Hindi, English and Hinglish work in the same
 chat. CraveGenie reads its answer aloud and then listens again. You can talk over it: it stops and listens to you. Only a yes
-does not count while it is talking, because the microphone could catch its own "yes or no". Then it asks again.
+does not count while it is talking, because the microphone could catch its own "yes or no". Then it asks again. A tap on Genie or
+the space bar also stops her. Your new sentence goes to the chat together with how much of the answer you had heard. So "Two masala
+dosa", and then "no, make it three, and cheaper", becomes one bill with 3.
 
 Your words appear while you speak. When you stop for 1.2 seconds, the sentence is over. Below it you see what our code understood,
 for example "2 Masala Dosa".
@@ -64,8 +66,16 @@ a short "एक सेकंड, देख रही हूँ" or "One second, 
 
 Sarvam turns your speech into text and reads the answers aloud. The sound goes to Sarvam while you speak, through our
 backend. We do not store it. If the live way fails, the whole recording is sent after you stop, as before. Each user has 10 minutes of listening and 10,000 letters of speaking a day, and all users
-together have Rs 5 of voice a day, which is about 15 spoken answers. If Sarvam fails or a limit is reached, the browser's own voice and speech recognition take over. That recognition is weaker, needs Chrome
-or Edge, and sends the sound to the maker of the browser. The browser's own voice cannot be interrupted by talking.
+together have Rs 5 of voice a day, which is about 15 spoken answers.
+
+**When the Rs 5 are used up**, or Sarvam fails, the browser's own voice service takes over for the rest of the visit. The website asks our
+server before you speak, so the first sentence is not lost. She then has one voice, a Hindi woman if the computer has one, and it also
+reads English words. If our voice fails in the middle of an answer, she stops, and the rest is only on the screen. The browser's
+recognition is weaker, needs Chrome or Edge, and sends the sound to the maker of the browser. On a phone it cannot be
+interrupted by talking, only by a tap on Genie.
+
+If nothing is heard for 5 seconds, the screen says "I can't hear you. Check your microphone." A microphone that is 6 times quieter
+than normal was tested with recorded speech, not with a real quiet microphone.
 
 **"Hey Genie":** on a computer with Chrome you can turn on "Listen for Hey Genie" next to the text field. Then "Hey Genie" opens
 the voice, and "Hey Genie, two masala dosa" is done at once. The bill and the yes are still needed. The browser listens for the

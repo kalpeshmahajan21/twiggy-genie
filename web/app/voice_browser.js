@@ -1,11 +1,14 @@
 // The microphone and the loudspeaker. The logic that uses them is in voice.js.
-import { hearSound, openLive, readToken, speakText } from "./api";
+import { call, hearSound, openLive, readToken, speakText } from "./api";
 import { createEndOfSpeech, createInterruption, createSpeaker, createVoice, toWav } from "./voice";
+import { chooseVoice, hearAlone, hearInBrowser } from "./voice_ears";
 import { loudnessOf } from "./voice_level";
 import { createLive, hearWith } from "./voice_live";
 
 const RATE = 16000; // samples per second. Enough for speech, and small to send
 const BEFORE = 500; // milliseconds that are kept from before Genie noticed the person
+const DELAY = 700; // the same for the browser's own recognition: it gets the sound so much later. It also needs time to start
+const LEARN = 12; // pieces of 50 milliseconds to find out how loud the browser's voice still is in the microphone
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 export const canUseVoice = () => Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
@@ -25,6 +28,9 @@ async function createPieces(stream, onPiece) {
 }
 
 function createRecorder(context, onLoudness, onPartial) {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const isPhone = /android|iphone|ipad|mobile/i.test(navigator.userAgent);
+  let usual = 0; // how loud this person speaks. 0: not known yet
   let stream = null;
   let pieces = null; // the AudioContext of createPieces
   let recent = []; // the last pieces of 100 milliseconds, from before somebody spoke
@@ -35,22 +41,50 @@ function createRecorder(context, onLoudness, onPartial) {
     else recent = [...recent, piece].slice(-BEFORE / 100);
   }
   function startLive(interrupted) {
-    if (!pieces) return;
+    if (!pieces) return null;
     live = createLive({ open: openLive, token: readToken(), interrupted, onPartial });
     recent.forEach(live.push);
     recent = [];
+    return live;
   }
   let stopRunning = () => {};
 
+  // A copy of the microphone that comes a little later, so the first words of an interruption are not lost.
+  function delayedTrack(source) {
+    const later = context.createDelay();
+    later.delayTime.value = DELAY / 1000;
+    const copy = context.createMediaStreamDestination();
+    source.connect(later).connect(copy);
+    return copy.stream.getAudioTracks()[0];
+  }
+
+  // The backup on a phone. There only a tap can stop Genie, because nothing measures the loudness.
+  async function recordAlone(onTalk, onBegin) {
+    if (onTalk) return null;
+    const alone = hearAlone({ Recognition, onPartial, onBegin, wait });
+    stopRunning = alone.cancel;
+    const spoken = await alone.heard;
+    return spoken && { live: spoken, backup: true };
+  }
+
   // Records until the person stops speaking. Returns {live, wav}, or null if nobody spoke. wav() is for when live does not work.
   // With onTalk it first waits until somebody talks over Genie, and then calls onTalk. If that returns false, it stops.
-  async function record(onTalk) {
+  // backup: the browser's own recognition hears the words. onBegin is called when somebody begins to speak.
+  async function record({ backup, onTalk, onBegin = () => {} }) {
     stopRunning();
-    stream ||= await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-    pieces ||= await createPieces(stream, onPiece);
+    if (backup && isPhone) return recordAlone(onTalk, onBegin);
+    await context.resume(); // a stopped context gives only silence
+    stream ||= await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (!backup) pieces ||= await createPieces(stream, onPiece);
     const meter = context.createAnalyser();
     const source = context.createMediaStreamSource(stream);
     source.connect(meter);
+    let mine = null; // the live connection of this recording. An older recording can end after this one has begun
+    const listenInBrowser = (track, delay) => {
+      mine = hearInBrowser({ Recognition, track, delay, wait, onPartial: (text) => { onBegin(); onPartial(text); } });
+    };
+    if (backup && !onTalk) listenInBrowser(stream.getAudioTracks()[0]);
+    const later = backup && onTalk && delayedTrack(source);
     const media = new MediaRecorder(stream);
     const parts = [];
     media.ondataavailable = (event) => parts.push(event.data);
@@ -58,8 +92,12 @@ function createRecorder(context, onLoudness, onPartial) {
     let begin = performance.now(); // of the part we keep
     const ending = await new Promise((resolve) => {
       const wave = new Float32Array(meter.fftSize);
-      const isTalking = createInterruption();
-      let isOver = onTalk ? null : createEndOfSpeech(1, false, () => startLive(false));
+      let loudest = 0;
+      const isTalking = createInterruption({ usual: usual || undefined, learn: backup ? LEARN : 0 });
+      let isOver = onTalk ? null : createEndOfSpeech(1, false, () => {
+        onBegin();
+        if (!backup) mine = startLive(false);
+      }, usual);
       const timer = setInterval(() => {
         meter.getFloatTimeDomainData(wave);
         const loudness = loudnessOf(wave);
@@ -69,11 +107,15 @@ function createRecorder(context, onLoudness, onPartial) {
           if (background === null) return;
           if (!onTalk()) return finish("silence");
           begin = performance.now() - BEFORE;
-          isOver = createEndOfSpeech(background, true);
-          startLive(true);
+          isOver = createEndOfSpeech(background, true, undefined, usual);
+          if (backup) listenInBrowser(later, DELAY);
+          else mine = startLive(true);
         }
+        loudest = Math.max(loudest, loudness);
         const answer = isOver(loudness, performance.now() - begin);
-        if (answer) finish(answer);
+        if (!answer) return;
+        usual = answer === "speech" ? loudest / 2 : 0;
+        finish(answer);
       }, 50);
       function finish(answer) {
         clearInterval(timer);
@@ -82,15 +124,14 @@ function createRecorder(context, onLoudness, onPartial) {
         if (media.state === "inactive") resolve(answer);
         else media.stop();
       }
-      stopRunning = () => finish("silence");
+      stopRunning = () => finish("stopped");
       media.start();
     });
     const kept = performance.now() - begin;
-    stopRunning = () => {};
-    const spoken = live;
-    live = null;
-    if (ending === "silence") {
-      spoken?.cancel();
+    if (live === mine) live = null;
+    const quietWords = ending === "silence" && backup && mine?.text(); // the browser can hear words that were too quiet for us
+    if (ending !== "speech" && !quietWords) {
+      mine?.cancel();
       return null;
     }
     async function wav() {
@@ -98,7 +139,7 @@ function createRecorder(context, onLoudness, onPartial) {
       const decoded = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(sound); // also changes the rate
       return toWav(decoded.getChannelData(0).slice(-Math.ceil((kept / 1000) * RATE)), RATE);
     }
-    return { live: spoken, wav };
+    return { live: mine, wav, backup };
   }
 
   function close() {
@@ -109,7 +150,15 @@ function createRecorder(context, onLoudness, onPartial) {
     stream = null;
   }
 
-  return { record, close };
+  return { record, close, hasBackup: Boolean(Recognition) };
+}
+
+// The browser loads its voices late, so we wait for them, but not longer than a second.
+async function findVoice() {
+  if (!speechSynthesis.getVoices().length) {
+    await Promise.race([new Promise((resolve) => speechSynthesis.addEventListener("voiceschanged", resolve, { once: true })), wait(1000)]);
+  }
+  return chooseVoice(speechSynthesis.getVoices());
 }
 
 function createLoudspeaker(context, onLoudness) {
@@ -117,6 +166,7 @@ function createLoudspeaker(context, onLoudness) {
   meter.connect(context.destination);
   let playing = null;
   let backup = null; // the text that the browser reads now
+  const woman = window.speechSynthesis ? findVoice() : null; // a promise of the one voice of this visit
   const waitLines = {}; // saved sounds, so they play at once. Until they are loaded we wait quietly
   for (const language of ["hi", "en"]) {
     fetch(`/wait-${language}.wav`).then((file) => file.arrayBuffer()).then((sound) => context.decodeAudioData(sound))
@@ -145,19 +195,18 @@ function createLoudspeaker(context, onLoudness) {
   }
 
   // One short piece after the other, because Chrome stops in the middle of long ones.
-  async function playBackup(text, onShare) {
+  async function playBackup(text, onShare, onStart) {
     const mine = (backup = {});
-    const language = /[\u0900-\u097f]/.test(text) ? "hi-IN" : "en-IN";
-    const voices = speechSynthesis.getVoices().filter((voice) => voice.lang.replace("_", "-") === language);
-    const best = voices.find((voice) => /natural|google/i.test(voice.name)) || voices[0];
+    const voice = await woman;
     let from = 0; // where this piece begins in the text
     for (const piece of text.split(/\n+|(?<=[.!?।])\s+/).filter(Boolean)) {
       const start = (from = text.indexOf(piece, from));
       if (mine !== backup) return;
       await new Promise((resolve) => {
         playing = new SpeechSynthesisUtterance(piece); // kept, or Chrome can forget it and never call onend
-        playing.lang = language;
-        if (best) playing.voice = best;
+        playing.lang = voice?.lang ?? "hi-IN";
+        if (voice) playing.voice = voice;
+        if (!start) playing.onstart = onStart;
         playing.onboundary = (event) => { // the browser hides the loudness of its own voice, but says when a word starts
           onLoudness(0.12);
           onShare((start + event.charIndex) / text.length);
@@ -185,33 +234,17 @@ function createLoudspeaker(context, onLoudness) {
   });
 }
 
-// The browser's own speech recognition, the backup for listening. Chrome and Edge have it. It needs one fixed language.
-function createEars() {
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Recognition) return null;
-  let running = null;
-
-  // What the person said, or "" if nobody spoke.
-  const listen = () => new Promise((resolve, reject) => {
-    let text = "";
-    running = new Recognition();
-    running.lang = "hi-IN";
-    running.onresult = (event) => { text = event.results[0][0].transcript; };
-    running.onerror = (event) => { if (!["no-speech", "aborted"].includes(event.error)) reject(new Error(event.error)); };
-    running.onend = () => resolve(text); // also called after an error
-    running.start();
-  });
-
-  return { listen, stop: () => running?.abort() };
-}
+// Does our voice still work today? Without a clear answer we just try it.
+const isReady = () => Promise.race([call("/api/voice/status").then((status) => status.ready, () => true), wait(2000).then(() => true)]);
 
 // onPartial(text) gets the words while the person still speaks. They are only for the screen.
 // onLoudness gets the loudness (0 to 1) of the person, or of Genie while she speaks, 20 times a second.
 // Call this when the user presses the button: browsers allow sound only after a press.
 export function createBrowserVoice({ onHeard, onPartial, onChange, onSaid, onLoudness }) {
   const context = new AudioContext();
+  const recorder = createRecorder(context, onLoudness, onPartial);
   const voice = createVoice({
-    recorder: createRecorder(context, onLoudness, onPartial), speaker: createLoudspeaker(context, onLoudness), ears: createEars(),
+    recorder, speaker: createLoudspeaker(context, onLoudness), hasBackup: recorder.hasBackup, isReady,
     hear: hearWith(hearSound), onHeard, onChange, onSaid,
   });
   // After a refresh Chrome allows no sound until the first click. Then this is false.

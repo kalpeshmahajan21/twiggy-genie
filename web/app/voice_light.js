@@ -6,7 +6,7 @@ const LABELS = { off: "", listening: "Listening", thinking: "One moment", speaki
 const MOODS = { off: "hello", listening: "listen", thinking: "think", speaking: "speak" };
 
 // The light at the bottom of the chat and Genie in front of it, while the user talks with her. loudness.current is from 0 to 1.
-export default function VoiceLight({ on, status, loudness }) {
+export default function VoiceLight({ on, status, loudness, onTap }) {
   const box = useRef(null);
   const state = on ? status?.state ?? "off" : "off";
 
@@ -33,8 +33,8 @@ export default function VoiceLight({ on, status, loudness }) {
     <div ref={box} className="voice">
       <div className="sea"><i className="light sky" /><i className="light cloud" /><i className="light lemon" /></div>
       <div className="host">
-        {on && <Genie mood={MOODS[state]} />}
-        <span role="status">{LABELS[state]}{state !== "off" && status.backup && " with the browser’s own voice service"}{state === "speaking" && status.text && <small className="grey">{status.text}</small>}</span>
+        {on && <button type="button" className="tap" onClick={onTap} disabled={state !== "speaking"} aria-label="Stop Genie and speak"><Genie mood={MOODS[state]} /></button>}
+        <span role="status">{LABELS[state]}{state !== "off" && status.backup && " with the browser’s own voice service"}{["speaking", "listening"].includes(state) && status.text && <small className="grey">{status.text}</small>}</span>
       </div>
     </div>
   );

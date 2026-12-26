@@ -14,14 +14,16 @@ YES_WORDS = {
 # These count only as a whole. "haan do" is not a clear yes, because "do" is also the number two.
 YES_PHRASES = [
     "go ahead", "do it", "place it", "place order", "place the order", "place my order", "order it",
-    "kar do", "kar de", "kijiye", "kijie", "kar dijiye", "kar dijie", "mangwa do", "manga do", "theek hai", "thik hai",
-    "ठीक है", "कर दो", "कर दे", "कर दें", "कीजिए", "कीजिये", "कर दीजिए", "कर दीजिये", "मंगवा दो", "मँगवा दो", "मंगा दो", "मंगवा दीजिए",
+    "order place", "kar do", "kar de", "kijiye", "kijie", "kar dijiye", "kar dijie", "mangwa do", "manga do", "theek hai", "thik hai",
+    "प्लेस ऑर्डर", "ठीक है", "कर दो", "कर दे", "कर दें", "कीजिए", "कीजिये", "कर दीजिए", "कर दीजिये", "मंगवा दो", "मँगवा दो", "मंगा दो", "मंगवा दीजिए",
 ]
 POLITE_WORDS = {
     "please", "now", "thanks", "thank", "you", "great", "perfect", "good", "fine", "that's", "i", "absolutely",
     "definitely", "ji", "bhai", "yaar", "abhi", "order", "place", "the", "it", "my", "जी", "ऑर्डर", "अभी",
-    "प्लीज", "प्लीज़", "प्लेस", "द", "करो", "भाई", "यार", "थैंक्स",
+    "प्लीज", "प्लीज़", "प्लेस", "द", "करो", "भाई", "यार", "थैंक्स", "आर्डर", "उसे", "इसे", "डन", "done",
 }
+YES_WITH_ORDER = {"एस"}  # how speech recognition can write "yes". Alone it is only the letter S
+ORDER_WORDS = {"order", "ऑर्डर", "आर्डर"}
 
 
 def is_clear_yes(text):
@@ -33,6 +35,8 @@ def is_clear_yes(text):
         sentence = sentence.replace(f" {normal(phrase)} ", " yes ")
     words = set(sentence.split())
     yes_words = {normal(word) for word in YES_WORDS}
+    if words & {normal(word) for word in ORDER_WORDS}:
+        yes_words |= YES_WITH_ORDER
     return bool(words & yes_words) and words <= yes_words | {normal(word) for word in POLITE_WORDS}
 
 
@@ -280,6 +284,13 @@ def payment_wish(text):
 def only_about_payment(text):
     """True if our code can answer this message alone. "Cash, and make it two" also changes the cart, so the model gets it."""
     return payment_wish(text) is not None and only_payment_words(payment_words(text))
+
+
+AGAIN = {"English": "Sorry, please say that again.", "Hinglish": "Phir se boliye, please.", "Hindi in Devanagari script": "फिर से बोलिए।"}
+
+
+def asks_again(language):
+    return AGAIN[language]
 
 
 def asks_for_yes(text, total):

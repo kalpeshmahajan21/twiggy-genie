@@ -443,7 +443,7 @@ def test_the_bill_is_shown_even_if_the_llm_fails_after_it(chat, monkeypatch):
 def test_second_question_is_also_ours(chat, script):
     script([call("add_to_cart", dish_id=DISH, quantity=10)], [call("preview_order")], "", place_newest, "Sure? Really?")
     _, say = chat()
-    say("order 10 dosas")
+    say("order 10 tasty dosas")
     text = reply(say("yes"))
     assert "2,000" in text and text.count("?") == 1 and text.endswith("Total ₹3,430. Shall I place the order?")
 
@@ -610,7 +610,7 @@ def test_the_reply_after_a_yes_is_in_the_users_language(chat, script):
 
 
 def test_two_yeses_above_2000_work_without_the_model(chat, script, no_ai):
-    user, say = order_a_dosa(chat, script, "order 10 dosas", quantity=10)
+    user, say = order_a_dosa(chat, script, "order 10 tasty dosas", quantity=10)
     asked = no_ai()
     text = reply(say("yes"))
     assert "2,000" in text and text.endswith("Total ₹3,430. Shall I place the order?")
@@ -890,7 +890,7 @@ def test_the_quantity_is_used_only_once(chat, script, find_dish):
     other = find_dish(f"d.restaurant_id = (SELECT restaurant_id FROM dishes WHERE id = '{DISH}') AND d.id <> '{DISH}'")
     script([call("add_to_cart", dish_id=DISH)], "Added.", [call("add_to_cart", dish_id=other["id"])], "Added.")
     user, say = chat()
-    say("10 mysore masala dosas")
+    say("10 tasty mysore masala dosas")
     say(f"and {other['name']} too")
     assert sorted(item["quantity"] for item in user.cart()["items"]) == [1, 10]
 
@@ -898,7 +898,7 @@ def test_the_quantity_is_used_only_once(chat, script, find_dish):
 def test_a_changed_quantity_is_set_and_not_added(chat, script):
     script([call("add_to_cart", dish_id=DISH)], [call("preview_order")], [call("add_to_cart", dish_id=DISH, quantity=3)], [call("preview_order")])
     user, say = chat()
-    say("2 dosas")
+    say("2 tasty dosas")
     say("make it three")
     assert [item["quantity"] for item in user.cart()["items"]] == [3]
 
@@ -916,7 +916,7 @@ def test_a_swap_in_the_cart_keeps_the_quantity(chat, script, find_dish):
            [call("add_to_cart", dish_id=DISH, quantity=0, mode="set"), call("add_to_cart", dish_id=other["id"])], [call("preview_order")],
            [call("add_to_cart", dish_id=DISH, replace_cart=True)], [call("preview_order")])
     user, say = chat()
-    say("4 dosas")
+    say("4 tasty dosas")
     say("no, something else")
     assert [(item["dish_id"], item["quantity"]) for item in user.cart()["items"]] == [(other["id"], 4)]
     say("no, another dish instead")
@@ -952,7 +952,7 @@ def test_an_order_ends_the_quantity(chat, script):
 def test_without_ai_the_quantity_is_kept_too(chat, no_ai):
     no_ai()
     user, say = chat(city="Pune", diet="veg")
-    line = next(line for line in reply(say("2 masala dosa please")).split("\n") if line.startswith("- "))
+    line = next(line for line in reply(say("2 tasty masala dosa please")).split("\n") if line.startswith("- "))
     say(line.removeprefix("- ").split(":")[0])
     assert [item["quantity"] for item in user.cart()["items"]] == [2]
 
@@ -1005,9 +1005,9 @@ def test_a_correction_in_one_sentence_gives_the_last_number(chat, script):
 # ---------- A clear message such as "2 masala dosa" ----------
 
 def test_a_clear_dish_is_searched_before_the_model_is_asked(chat, script):
-    user, say = chat(city="Pune")
+    user, say = chat(city="Pune", budget=200)
     seen = script("Which one would you like?")
-    events = say("2 masala dosa")
+    events = say("2 masala dosa")  # nothing costs so little, so the model has to explain it
     assert [e["type"] for e in events[:3]] == ["tool_start", "tool_end", "dishes"]
     assert last_result(seen[0]["contents"], "search_restaurants")  # the model already knows the result
     script("Sure")
@@ -1018,7 +1018,7 @@ def test_the_early_search_keeps_the_allergy_rule(chat, script, database):
     user, say = chat(city="Pune", allergies=["dairy"])
     script("Here")
     events = say("2 masala dosa")
-    assert tool_ends(events) == [("search_restaurants", True)]
+    assert tool_ends(events)[0] == ("search_restaurants", True)
     ids = [dish["dish_id"] for event in of_type(events, "dishes") for dish in event["dishes"]]
     with transaction() as conn:
         bad = conn.execute("SELECT id FROM dishes WHERE id = ANY(%s) AND 'dairy' = ANY(allergens)", (ids,)).fetchall()

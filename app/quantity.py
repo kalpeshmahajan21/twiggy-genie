@@ -271,7 +271,7 @@ def read_piece(text):
         return f" {after or ''} "
 
     text = " ".join(FOR_N.sub(for_n, PEOPLE.sub(people, text)).split())
-    text = words(r"~?(\d+) (?:aur|और)").sub(r"\1 more", text)
+    text = words(r"(?<!make it )~?(\d+) (?:aur|और)").sub(r"\1 more", text)  # but "make it 3 और cheaper" is 3
     change = bool(CHANGE.search(text))
 
     items = []
@@ -313,6 +313,11 @@ def clear_dish(text):
     known = ORDER_WORDS | NO | SORRY | SIGNS | FILLER | set(SMALL)
     extra = [word for word in split_words(text) if not (is_food(word) or word.isdecimal() or word in known)]
     return "" if extra or QUESTION.fullmatch(" ".join(split_words(text))) else dish_name(items[0], text)
+
+
+def has_number(text):
+    """True for "2 dosa" and "one dosa", but not for "a dosa": then Genie names a dish and asks first."""
+    return any(isinstance(item.quantity, int) and not item.soft for item in read(text))
 
 
 # ---------- Remembering it ----------

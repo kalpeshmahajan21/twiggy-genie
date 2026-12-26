@@ -38,7 +38,7 @@ export const readToken = () => localStorage.getItem(TOKEN);
 export const speakText = async (text) => (await send("/api/voice/speak", "POST", { text })).arrayBuffer();
 
 // Sends a chat message and calls onEvent for every event while the answer streams in.
-// more: {chat_id, dish_id: the dish that was pressed, order_id: an order to repeat}
+// more: {chat_id, dish_id: the dish that was pressed, order_id: an order to repeat, interrupted_at: see voice.js}
 export async function streamChat(message, more, onEvent) {
   await readEvents(await send("/api/chat", "POST", { message, ...more }), onEvent);
 }

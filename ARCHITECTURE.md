@@ -56,18 +56,23 @@ It is always in one state: off, listening, thinking or speaking.
   The words that are not final are only for the screen. Only the final text is sent to the chat, once. Every second is counted before
   Sarvam gets it. If anything fails, the website sends the whole recording the old way, and after that the browser takes over.
 - **Early search:** if a message is only one dish and a number, our code searches before the model starts. This saves one model call.
+- **Orders without a model** (`shortcuts.py`): "2 masala dosa order karo", "यही order कर दो", "272 वाला" and "make it three, and cheaper"
+  go straight to the cart and the bill, through the same tools and checks. One unknown word is enough to ask the model instead.
 - **"Hey Genie"** (`wake.js`): the browser's own recognition listens for the words. It stops before Genie speaks, while the voice is
   on and when the tab is hidden, so she never hears herself. The words after "Hey Genie" go through the normal chat.
-- **Talking over Genie:** while she speaks, the microphone waits for about 0.3 seconds of loud speech. Then she stops, and
+- **Talking over Genie:** while she speaks, the microphone waits for about a quarter of a second of loud speech. Then she stops, and
   the half second before that is kept too, so the first word is not lost. The browser removes most of her own voice from
-  the microphone. In case some is left, a yes from such a recording does not count, and she asks again.
+  the microphone. In case some is left, a yes from such a recording does not count, and she asks again. The website sends
+  `interrupted_at`, the share of the answer that was said. It is saved with the message, and the model is told where she stopped.
 - **Silence:** a speech model can invent an order for a silent recording. So the website and the server both measure the
   loudness first, and a recording without speech never reaches the model. Unclear speech has no text, so it is never a yes.
 - **Fast start:** the website asks for the sound of the first sentence and of the rest at the same time, and plays the first
   as soon as it is ready. After 3 seconds without an answer it plays a short saved line, once.
 - **Limits:** 25 seconds for a recording, and for each user 10 minutes of listening and 10,000 letters of speaking a day.
   For all users together Rs 5 a day, see "Money".
-- **If Sarvam fails:** the browser's own voice and speech recognition take over until voice is started again.
+- **If Sarvam fails** (`voice_ears.js`): `GET /api/voice/status` says before the first word if our voice works today. If not, or after a
+  failure, the browser speaks and listens for the rest of the visit. So one conversation has one voice. Our own code still measures the
+  loudness and decides when a sentence is over. On a phone only one program can use the microphone, so there the words decide.
 - **Hindi letters:** speech recognition writes "मसाला डोसा", but our data has only English letters. `hindi_food.py` changes
   the food words before every search.
 

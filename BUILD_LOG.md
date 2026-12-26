@@ -322,3 +322,15 @@
 - The greeting is spoken by our code, so it needs no model. It is not saved in the chat.
 - After a refresh Chrome blocks sound until the first click. Then she says so in writing, instead of being silent.
 - Our own limit of 10 demo users in an hour stopped the live checks once.
+
+**Round 3, step A: voice bugs (26 Dec)**
+
+- Why the first sentence was lost: the website learned that our voice was used up only by failing. Now it asks before you speak.
+- Why she had two voices: the backup looked for a new voice for each sentence, by its language. Now one voice is chosen for the visit.
+- I decided: if our voice fails in the middle of an answer, she stops. Another voice never ends her sentence.
+- Checked in real Chrome with recorded speech played into a pretend microphone, 6 times quieter than normal: "make it three, and cheaper"
+  over her voice gave one bill with 3. Chrome wrote it as "मेक ए 3 और चीपर", which our code did not know. Fixed with a test.
+- What broke: after a click on the microphone button, the space bar pressed that button again and closed the voice. Now it stops her.
+- A mistake in my own test: in JavaScript `null <= 26` is true, so a test passed although she was not stopped. The check is stricter now.
+- A dish with a number now goes to the bill without the model. Eight older tests expected the model there, so their first message
+  got one more word ("2 tasty dosas"). What they check is unchanged.

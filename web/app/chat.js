@@ -186,7 +186,8 @@ export default function Chat({ page, onLogOut }) {
   }
 
   // Typed, pressed and spoken messages all come here. In voice mode the answer is also read aloud.
-  async function send(text, dishId, understood, orderId) {
+  // interruptedAt: how much of the last answer was said (0 to 1) when the user talked over Genie.
+  async function send(text, dishId, understood, orderId, interruptedAt) {
     let answer = ""; // for the voice
     setSaid(now.current.talking ? 0 : 1);
     voice.current?.pause(text);
@@ -196,7 +197,7 @@ export default function Chat({ page, onLogOut }) {
     try {
       visit.current = visit.current.catch(() => startVisit(call)); // the first try may have failed without internet
       const chat = await visit.current;
-      await streamChat(text, { dish_id: dishId, order_id: orderId, chat_id: chat.id }, (event) => {
+      await streamChat(text, { dish_id: dishId, order_id: orderId, chat_id: chat.id, interrupted_at: interruptedAt }, (event) => {
         handle(event);
         if (event.type === "text") answer += event.text;
         if (event.type === "error") answer = `${event.message}\n`;
@@ -224,7 +225,7 @@ export default function Chat({ page, onLogOut }) {
 
   function prepareVoice() {
     voice.current ||= createBrowserVoice({
-      onHeard: (text, understood) => now.current.send(text, undefined, understood),
+      onHeard: (text, understood, interruptedAt) => now.current.send(text, undefined, understood, undefined, interruptedAt),
       onPartial: setPartial,
       onSaid: setSaid,
       onLoudness: (loud) => { loudness.current = loud; },
@@ -245,6 +246,7 @@ export default function Chat({ page, onLogOut }) {
     window.history.pushState(null, ""); // so Back closes the voice and does not leave the page
     setTalking(true);
     now.current.talking = true; // send() may run before the next drawing
+    document.activeElement?.blur(); // else the space bar presses the microphone button again and does not stop Genie
     prepareVoice();
     voice.current.start(first);
   }
@@ -267,7 +269,12 @@ export default function Chat({ page, onLogOut }) {
 
   useEffect(() => {
     if (!talking) return;
-    const onKey = (event) => { if (event.key === "Escape") stopTalking(); };
+    const onKey = (event) => {
+      if (event.key === "Escape") stopTalking();
+      if (event.key !== " " || event.target.closest("input, button, a")) return;
+      event.preventDefault(); // the page would scroll
+      voice.current.interrupt();
+    };
     const onBack = () => {
       stopTalking();
       window.history.replaceState(null, "", pathOf(now.current.page)); // Back closed the voice, so the page stays
@@ -344,7 +351,7 @@ export default function Chat({ page, onLogOut }) {
         <div className="log" ref={log}>
           <Conversation lines={lines} name={profile?.name} suggested={suggested} busy={busy} partial={partial} said={said} onSend={send} onSeeAll={() => go("results")} />
         </div>
-        <VoiceLight on={talking} status={status} loudness={loudness} />
+        <VoiceLight on={talking} status={status} loudness={loudness} onTap={() => voice.current.interrupt()} />
         {wake.can && !talking && (
           <label className="wake">
             <input type="checkbox" role="switch" checked={wake.on} onChange={wake.toggle} />

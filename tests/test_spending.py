@@ -32,6 +32,26 @@ def say(user, text):
 
 # ---------- Voice ----------
 
+def test_the_website_knows_before_the_first_word_if_our_voice_works(make_user, sarvam, monkeypatch):  # noqa: F811
+    user, asked = make_user(), sarvam()
+    ready = lambda: user.get("/api/voice/status").json()["ready"]
+    assert ready() is True
+    spending.add("voice", 4.8)  # not enough for one more sentence and its answer
+    assert ready() is False
+    monkeypatch.setenv("VOICE_RUPEES_PER_DAY", "20")
+    assert ready() is True
+    monkeypatch.setattr(speech, "LETTERS_PER_DAY", 0)  # the user's own limit
+    assert ready() is False
+    monkeypatch.undo()
+    monkeypatch.delenv("SARVAM_API_KEY", raising=False)
+    assert ready() is False
+    assert asked == []  # asking costs nothing
+
+
+def test_the_voice_status_needs_a_login(client):
+    assert client.get("/api/voice/status").status_code == 401
+
+
 def test_the_defaults_are_5_and_3_rupees(monkeypatch):
     for name in ("VOICE_RUPEES_PER_DAY", "SARVAM_CHAT_RUPEES_PER_DAY"):
         monkeypatch.delenv(name, raising=False)
