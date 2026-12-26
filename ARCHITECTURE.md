@@ -354,6 +354,32 @@ Users of `/api/eval/token` have `is_eval`, so they can never have a wallet.
 budget it says the real lowest price. The close dish in it is saved as an offer, so a yes only makes a bill with it. It never orders.
 For a longer message the model answers, and its note begins with the same sentence.
 
+## "Which one?"
+
+If a dish has no number and several versions fit, nothing is added and there is no bill. `choices.py` writes one question with at most
+three dishes: best rated, cheapest, fastest. Every dish in it has already passed the diet, allergy, price and opening checks of the
+search, and adding it checks them again. The question is saved with the message in the chat, so `chat_store.open_choice` can find it.
+
+| The user says | What happens |
+|---|---|
+| "the 272 one", "second one", "cheapest", "Tiffin Cafe wala", or taps a dish | `choices.answer` finds it without AI, then the bill |
+| A price that two dishes have | One more question, by rating or restaurant |
+| "yes" | The best rated one, and **only a bill**. The order needs its own yes to the bill |
+| A number, "for two", "you choose", "best" or "cheapest" at once, or only one match | Straight to the bill |
+| A word that our code does not know | The model answers. If it tries to add one of several dishes, `must_ask` in `agent.py` asks instead |
+
+## One language, and other scripts
+
+`chat_rules.in_one_language` takes out each sentence of the model that is not in the user's language. If nothing is left, our own
+sentence is used. A message in another script (Tamil, Telugu, Kannada and others) is never searched and never ordered. The answer says in
+English and Hindi which languages Genie understands.
+
+## Km on the screen
+
+`distance_km` is still empty without a shared location, because the search rings and the 20 km limit use it. The screen has its own field,
+`km`. Without a location it starts at the city centre, like the delivery time, and the list says so once. `GET /api/cart` and the MCP tools
+did not change. The website reads `GET /api/cart/screen`.
+
 ## A cart from an earlier chat
 
 If this chat has not touched the cart, "2 masala dosa" goes to the bill without the model. A cart of another restaurant, or with the same
@@ -363,4 +389,11 @@ dish, is replaced. Other dishes stay. Genie says which of the two happened, and 
 
 `web/app/bill.js` has them, with tests: after the yes the bill stays, with its button switched off, until the map is ready. While a bill
 waits for a yes, news about an older order is only in Tracking. `walk.js` lets Genie stop only where no price and no button is behind her,
-and over those a tap goes through her.
+and over those a tap goes through her. While she walks, a price is like a wall: she turns back. If the page scrolls one under her, she
+hurries away. A changed cart makes the bill old, not empty: it stays on the page and cannot be ordered until the new one is there.
+
+## The map
+
+`tracking_page.js` draws the two pins, then the road, then the rider, and then he rides to the place from our server. "Rider starts at" is
+the time of the same simulator as the status. "Preview the ride" is only a drawing in the browser: it sends nothing, and the numbers in the
+card do not move. With reduced motion everything is there at once and the preview button is hidden.

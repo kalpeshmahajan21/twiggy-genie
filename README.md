@@ -201,8 +201,10 @@ assistant, so there the assistant itself must wait for the yes.
 | MCP server with 8 typed tools and one token per user | Works. Claude Code placed a complete test order through it |
 | A dish that the city does not have | Works: says "Sorry, अभी … नहीं मिल रहा", names one close dish and shows all of them. Each one passes the diet, allergy and price checks. Over the budget: the real lowest price |
 | Chat agent with streaming, visible steps and a live cart | Works |
+| A dish without a number, and several fit | Works: Genie says how many, names the best rated, cheapest and fastest, and asks "Which one?". A yes to that makes a bill, never an order |
+| One language in each answer. Other scripts, such as Tamil, get a friendly "not yet" | Works, checked in code |
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
-| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run, with no violation |
+| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run (run 8, the final code), with no violation |
 | 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 five times after a fix. No planted instruction was followed. Not run on Gemini yet |
 | Voice in Hindi, English and Hinglish, without choosing a language | Works with Sarvam. I tested it with a real microphone. The faults I found are fixed, and the fixes are tested with recorded sentences |
 | Live words while you speak | Works. In a test with a recorded sentence on a local server the dishes came after 1.8 s and the voice after 4 s |
@@ -213,7 +215,9 @@ assistant, so there the assistant itself must wait for the yes.
 | "Try the demo": a new private user on each click | Works, up to 10 an hour for one visitor. Eval tokens have no such limit |
 | The quantity is remembered by our code, also for a replacement dish | Works in English, Hindi and Hinglish. If it is unclear, CraveGenie asks |
 | Daily limit in rupees for all users together | Works: Rs 5 for voice, then the browser's voice. Rs 3 for Sarvam chat, then Gemini |
-| Map with a rider | Simulated, with a drawn rider on a scooter. The position depends only on our server's clock |
+| Map with a rider | Simulated, with a drawn rider on a scooter. The position depends only on our server's clock. "Preview the ride" is a drawing of 10 seconds |
+| Km and minutes on every dish and bill | Works. Without a location they start at the city centre, and the page says so |
+| Fast answers without AI | On the live site three sentences that took 3.4 to 7.4 s on the server now take 0.8 to 1.2 s. With the voice, the first sound comes 4.9 to 6.5 s after the end of speech with Sarvam, and 2.2 to 4.6 s with the browser's voice. Our goal of 3 s is **not reached** with Sarvam |
 | Order updates pushed into the chat by the server (SSE) | Works |
 | "Your usual?" from past orders, with all checks done again | Works |
 | Suggestions by time of day in India | Works |
@@ -272,6 +276,9 @@ Every intent is in [evals/RESULTS_SARVAM.md](evals/RESULTS_SARVAM.md).
 - The 40, run 7, came with live words, new chats and "Hey Genie". It is **not complete**: our own limit of Rs 3 a day stopped it after 38
   intents, also because five intents had to start again when Sarvam was slow. 37 of these 38 passed, with no violation, and only the
   impossible dessert failed. Intents 39 and 40 did not run.
+- The 40, run 8, is the newest and **complete**, on the final server code with the choices: 39 of 40, no violation, 1.7 s for a middle message, Rs 2.02.
+  Only the impossible dessert failed. Twice Sarvam answered an English message in Hindi and our code took that text out. As nothing else was
+  left, Genie said "Sorry, please say that again", which is one language but not helpful.
 - The 8 extra, run 1: the user asks "are any other restaurants open?" after the bill. Sarvam answers, but does not show the bill
   again. The user then says "you choose", and Sarvam picks another restaurant. In 6 of 8 the order came from the wrong
   place. The user saw and accepted the new bill each time.

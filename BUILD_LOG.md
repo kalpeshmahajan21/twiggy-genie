@@ -349,3 +349,16 @@
   through her.
 - Older tests that check the notes for the model got one more word ("tasty biryani"), because our code now answers "biryani" itself. The test
   for a full cart moved to test_old_cart.py with the new rule.
+
+## Part D and C: choices, speed, map, one language (26 Dec, evening)
+
+- My decision: a dish without a number is a question, not a bill. A yes to "Which one?" makes a bill with the best rated one and never an order.
+- What broke: 73 older tests failed, because their short messages no longer reach the model. Only the messages changed, not the checks.
+- What broke: Genie covered a price. The check for a free place ran only when she wanted to stop, never while she walked. It also counted too
+  much of her width as empty. Now a price is like a wall for her.
+- What broke: the Order page was empty for a moment, because the changed cart threw the old bill away before the new one came.
+- What broke: a sorry-line said "Dosa Masala Mysore". The words were sorted by the alphabet. Seen only in the live test.
+- A mistake of the AI while fixing that: it renamed a function that the live words also used. Seven tests failed, but the commit and the push
+  still ran. The fix followed a few minutes later. A commit now waits for the test result.
+- Speed: our server is no longer the slow part. With Sarvam, 1.9 s go to the pause that ends a sentence and its final text, 0.9 s to the
+  answer, and 2 to 4 s to making the sound. A shorter first piece would save only 0.5 s and leave a gap in her speech, so it stays.
