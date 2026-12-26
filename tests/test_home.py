@@ -1,7 +1,7 @@
 """The home page: real dishes, real prices, true titles, and the same checks as the search."""
 import pytest
 
-from app import home
+from app import catalog, home
 from app.catalog import distance_km
 from app.db import transaction
 from tests.test_chat import call, chat, of_type, script  # noqa: F401
@@ -142,3 +142,29 @@ def test_a_menu_and_the_comfort_dishes_are_sent_too(demo_chat, script):
     script([call("get_menu", restaurant_id="R073")], "Here is the menu.")
     assert {dish["restaurant"] for dish in of_type(say("menu of Tadka Cafe 73"), "dishes")[0]["dishes"]} == {"Tadka Cafe 73"}
     assert len(of_type(say("I had a bad day"), "dishes")[0]["dishes"]) == 2
+
+
+# ---------- A tap on a dish sends "dish from restaurant" ----------
+
+@pytest.mark.parametrize("message", ["Butter Chicken from Grill Co 43", "butter chicken from grill co 43."])
+def test_a_tapped_dish_is_found_even_if_the_model_searches_only_the_restaurant(demo_chat, script, message):
+    _, say = demo_chat
+    script([call("search_restaurants", query="Grill Co 43")], "Here it is.")
+    shown = of_type(say(message), "dishes")[0]["dishes"]
+    assert shown and {(base(dish["name"]), dish["restaurant"]) for dish in shown} == {("Butter Chicken", "Grill Co 43")}
+
+
+def test_every_dish_on_the_home_page_is_found_after_a_tap(demo):
+    found = page(demo)
+    for dish in found["dishes"] + [found["best_price"]]:
+        query = catalog.tapped_dish("Bengaluru", f"{dish['name']} from {dish['restaurant']}")
+        hits = demo.search(query=query)
+        assert dish["dish_id"] in [item["id"] for hit in hits for item in hit["matching_dishes"]]
+
+
+def test_a_wider_search_and_other_messages_stay_as_the_model_wrote_them(demo_chat, script):
+    _, say = demo_chat
+    script([call("search_restaurants", query="Rasmalai")], "Rasmalai?")
+    assert "Rasmalai" in of_type(say("Butter Chicken from Grill Co 43"), "dishes")[0]["dishes"][0]["name"]
+    assert catalog.tapped_dish("Bengaluru", "something from Grill Co 43") is None
+    assert catalog.tapped_dish("Mumbai", "Butter Chicken from Grill Co 43") is None

@@ -235,6 +235,7 @@ class Turn:
     language: str
     tool_names: set
     emit: Callable  # sends an event to the user
+    message: str
     wish: Wish  # how many of which dish the user asked for
     payment: str | None = None  # "wallet" or "cash" for a user with a demo wallet
     cart_items: list = field(default_factory=list)
@@ -290,6 +291,10 @@ async def run_tool(turn, name, args, refused=None):
     refused is a reason not to run it at all."""
     if name == "add_to_cart" and not refused:
         args, dish_name, refused = await right_quantity(turn, args)
+    query = args.get("query") or ""
+    if name == "search_restaurants" and query and query.lower() in turn.message.lower():
+        # The model often searches only the restaurant, sees its best dishes and says that the wanted one is missing.
+        args = {**args, "query": await in_thread(catalog.tapped_dish, turn.user["city"], turn.message) or query}
     turn.emit({"type": "tool_start", "name": name, "args": args})
     choice = await in_thread(learned.choice_now, turn.user) if name == "place_order" else None  # the order empties the cart
     if refused:
@@ -486,7 +491,7 @@ async def answer(user, message, token, port, emit, usage, deadline):
     async with connect(port, token) as mcp:
         tools = await list_tools(mcp)
         wish = await in_thread(chat_store.load_wish, user["id"])
-        turn = Turn(mcp, user, budget, language, {tool["name"] for tool in tools}, emit, wish)
+        turn = Turn(mcp, user, budget, language, {tool["name"] for tool in tools}, emit, message, wish)
         if wallet.is_on(user):
             turn.payment = await in_thread(chat_store.payment_from_chat, user["id"])
             if only_about_payment(message):

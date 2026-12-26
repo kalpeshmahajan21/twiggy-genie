@@ -270,3 +270,6 @@
 - What changed: the bill was shown twice, as a card and as text. In a running chat the card now has the numbers, and the text under it
   is only the question. The spoken answer is unchanged.
 - The voice screen was checked with a fake microphone and a fake answer sound, so it used no voice credit.
+- What broke: on the live site Genie said "Butter Chicken isn't available at Grill Co 43", but it was. The model searched only the
+  restaurant, saw its two best dishes and guessed the rest. For a message that is exactly "dish from restaurant", as every tap sends
+  it, our code now searches for both names.

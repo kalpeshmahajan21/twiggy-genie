@@ -65,6 +65,15 @@ def dish_name(dish_id):
     return dish and dish["name"]
 
 
+def tapped_dish(city, message):
+    """The search words for a message that is exactly "dish from restaurant", as the buttons of the website send it. Else None."""
+    with transaction() as conn:
+        found = conn.execute(
+            "SELECT d.name || ' ' || r.name AS words FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id "
+            "WHERE r.city = %s AND lower(d.name || ' from ' || r.name) = %s LIMIT 1", (city, message.strip(" .!?").lower())).fetchone()
+    return found and found["words"]
+
+
 def named_dish(query, dishes):
     """The words of the complete dish name inside the query, or None.
 
