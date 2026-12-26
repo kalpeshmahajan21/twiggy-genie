@@ -16,7 +16,7 @@ h2 { font-size: 19px; letter-spacing: -.01em; }
 .grey { color: var(--grey); }
 .ends { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
 .note { font-size: 13px; }
-.photo { display: block; aspect-ratio: 1; overflow: hidden; background: var(--mist); }
+.photo { position: relative; display: block; aspect-ratio: 1; overflow: hidden; background: var(--mist); }
 .photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .photo img[hidden] { display: none; }
 .round { flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--lemon); transition: transform .18s; }
@@ -64,7 +64,8 @@ h2 { font-size: 19px; letter-spacing: -.01em; }
 .offer > span:first-child { flex: 1; min-width: 0; padding: 14px 0 14px 18px; }
 .offer strong { display: block; font-size: 20px; line-height: 1.25; margin: 2px 0; }
 .offer small { display: block; font-size: 15px; line-height: 1.3; }
-.offer .photo { flex: none; width: 128px; height: 128px; }
+.offer .photo { flex: none; align-self: stretch; width: 128px; min-height: 128px; aspect-ratio: auto; }
+.offer .photo img { position: absolute; inset: 0; }
 .row-head { display: flex; justify-content: space-between; align-items: center; margin: 28px 0 10px; }
 .row-head button { padding-left: 16px; white-space: nowrap; }
 .row {
