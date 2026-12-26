@@ -428,3 +428,16 @@
 - **Autofill:** the blue box is covered with white, and the password step tells the browser which email belongs to it. I could not test the real
   "Save password?" window of Chrome, because an automatic browser does not show it.
 - The address fields have no examples any more, also in the profile.
+
+## Round 5, the last checks (27 December)
+
+The checks on the live site found four more faults:
+
+- **The two public test logins could not order.** The seed made these users without a cart row, so every "add to cart" failed. The normal sign-up and
+  the demo make the row, so no test saw it. Now the seed makes it too, with a test that logs in with both and adds a dish. The best find of the day, and an old fault.
+- **"I want to eat Chinese food" was still a list of 12 seconds.** It has its own text in `options.py`, which I forgot in part A. Now 7 seconds.
+- **"Best rated is Egg Fried Rice, ₹228" was not exact:** ₹228 is the lowest price of this dish, not the price of the best rated one. Now "from ₹228".
+- **Once "Listening" came 20 seconds after the permission.** I could not repeat it. At this moment the page waits only for one small file, so it now waits
+  1.5 seconds at most and then records without live words. This may not have been the cause.
+
+Evals on the new code: 39 of 40 twice, no violation.

@@ -49,6 +49,7 @@ def save_demo_users(conn):
             "allergens = EXCLUDED.allergens, city = EXCLUDED.city, address = EXCLUDED.address, "
             "lat = EXCLUDED.lat, lng = EXCLUDED.lng, located = FALSE, budget = EXCLUDED.budget",
             {**demo, **find_city(conn, demo["city"]), "password_hash": hash_password(DEMO_PASSWORD)})
+        conn.execute("INSERT INTO carts (user_id) SELECT id FROM users WHERE email = %s ON CONFLICT DO NOTHING", (demo["email"],))
 
 
 def seed():

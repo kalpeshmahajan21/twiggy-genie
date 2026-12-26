@@ -144,6 +144,17 @@ def test_demo_logins_work_and_a_new_deploy_resets_them(client):
         assert {key: profile[key] for key in demo} == demo
 
 
+def test_demo_logins_can_put_a_dish_in_the_cart(client):
+    for demo in DEMO_USERS:
+        headers = bearer(client.post("/api/auth/login", json={"email": demo["email"], "password": DEMO_PASSWORD}))
+        found = client.get("/api/restaurants", params={"open_now": False}, headers=headers).json()["restaurants"]
+        menus = (client.get(f"/api/restaurants/{restaurant['id']}/menu", headers=headers).json()["dishes"] for restaurant in found)
+        dish = next(dish for dishes in menus for dish in dishes if dish["can_order"])
+        added = client.post("/api/cart/items", json={"dish_id": dish["id"], "quantity": 1, "replace_cart": True}, headers=headers)
+        assert added.status_code == 200 and [item["dish_id"] for item in added.json()["items"]] == [dish["id"]]
+        client.delete("/api/cart", headers=headers)
+
+
 def test_readme_shows_the_demo_logins():
     readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
     assert DEMO_PASSWORD in readme and all(demo["email"] in readme for demo in DEMO_USERS)

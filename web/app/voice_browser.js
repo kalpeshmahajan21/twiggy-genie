@@ -1,12 +1,11 @@
 // The microphone and the loudspeaker. The logic that uses them is in voice.js.
 import { call, hearSound, openLive, readToken, speakText } from "./api";
-import { createMicrophone, createSilenceCheck } from "./microphone";
+import { createMicrophone, createPieces, createSilenceCheck, RATE } from "./microphone";
 import { createEndOfSpeech, createInterruption, createSpeaker, createVoice, toWav } from "./voice";
 import { chooseVoice, hearAlone, hearInBrowser } from "./voice_ears";
 import { loudnessOf } from "./voice_level";
 import { createLive, hearWith } from "./voice_live";
 
-const RATE = 16000; // samples per second. Enough for speech, and small to send
 const BEFORE = 500; // milliseconds that are kept from before Genie noticed the person
 const DELAY = 700; // the same for the browser's own recognition: it gets the sound so much later. It also needs time to start
 const LEARN = 12; // pieces of 50 milliseconds to find out how loud the browser's voice still is in the microphone
@@ -17,20 +16,6 @@ const getStream = () => navigator.mediaDevices.getUserMedia({ audio: { echoCance
 const isAllowed = () => navigator.permissions.query({ name: "microphone" }).then((answer) => answer.state === "granted").catch(() => false);
 
 export const canUseVoice = () => Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
-
-// Gives the microphone in small pieces for the live connection. Returns null if this browser cannot do it.
-async function createPieces(stream, onPiece) {
-  try {
-    const context = new AudioContext({ sampleRate: RATE });
-    await context.audioWorklet.addModule("/pcm.js");
-    const worklet = new AudioWorkletNode(context, "pcm");
-    worklet.port.onmessage = ({ data }) => onPiece(data);
-    context.createMediaStreamSource(stream).connect(worklet);
-    return context;
-  } catch {
-    return null;
-  }
-}
 
 function createRecorder(context, onLoudness, onPartial) {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;

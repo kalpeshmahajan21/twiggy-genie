@@ -169,7 +169,7 @@ def test_of_more_than_four_dishes_only_the_best_and_the_cheapest_are_spoken(chat
     assert asked == [] and len(kinds) == 8
     best, cheapest = max(kind["rating"] for kind in kinds), min(kind["price"] for kind in kinds)
     assert kinds[0]["rating"] == best and cheapest in (kinds[0]["price"], kinds[1]["price"])  # the first cards are the spoken ones
-    assert reply(events).startswith("I found 8 North Indian dishes. ") and reply(events).endswith("Which one?") and f"₹{cheapest}" in reply(events)
+    assert reply(events).startswith("I found 8 North Indian dishes. ") and reply(events).endswith("Which one?") and f"from ₹{cheapest}." in reply(events)
     assert sum(kind["name"] in reply(events) for kind in kinds) <= 2 and len(reply(events)) < 140
 
 

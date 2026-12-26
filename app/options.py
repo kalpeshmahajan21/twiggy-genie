@@ -19,13 +19,13 @@ NAMED = 4  # so many dishes are spoken by name. Of more, only the best rated and
 
 TEXTS = {
     "English": {"few": "I found {count} {cuisine}dishes: {names}, from ₹{low}. Which one?", "and": " and ",
-                "many": "I found {count} {cuisine}dishes. Best rated is {names}, ₹{low}. Which one?", "cheapest": ". Cheapest is ",
+                "many": "I found {count} {cuisine}dishes. Best rated is {names}, from ₹{low}. Which one?", "cheapest": ". Cheapest is ",
                 "missing": "Sorry, no {names} right now. "},
     "Hinglish": {"few": "{cuisine}{count} options hain: {names}, ₹{low} se. Kaun sa?", "and": " aur ",
-                 "many": "{cuisine}{count} options hain. Sabse achhi rating: {names}, ₹{low}. Kaun sa?", "cheapest": ". Sabse sasta: ",
+                 "many": "{cuisine}{count} options hain. Sabse achhi rating: {names}, ₹{low} se. Kaun sa?", "cheapest": ". Sabse sasta: ",
                  "missing": "Sorry, abhi {names} nahi hai. "},
     "Hindi in Devanagari script": {"few": "{cuisine}{count} options हैं: {names}, ₹{low} से। कौन सा?", "and": " और ",
-                                   "many": "{cuisine}{count} options हैं। सबसे अच्छी rating: {names}, ₹{low}। कौन सा?", "cheapest": "। सबसे सस्ता: ",
+                                   "many": "{cuisine}{count} options हैं। सबसे अच्छी rating: {names}, ₹{low} से। कौन सा?", "cheapest": "। सबसे सस्ता: ",
                                    "missing": "Sorry, अभी {names} नहीं है। "},
 }
 IN_CUISINE = {"English": "{} ", "Hinglish": "{} mein ", "Hindi in Devanagari script": "{} में "}

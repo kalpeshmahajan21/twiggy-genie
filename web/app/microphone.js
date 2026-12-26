@@ -3,6 +3,8 @@
 // Right after the FIRST permission some computers and phones give a microphone that stays silent for ever. We do not know why.
 // Closing and opening it again helps, so our code does that once by itself.
 
+export const RATE = 16000; // samples per second. Enough for speech, and small to send
+const SLOW_FILE = 1500; // milliseconds that we wait for /pcm.js
 const DEAD_AFTER = 4500; // milliseconds with nothing but zeros. A little before "I can't hear you"
 
 // getStream() opens the microphone. isAllowed() tells if the browser will do that without a question.
@@ -46,4 +48,23 @@ export function createSilenceCheck() {
     isKnown = true;
     return loudness === 0;
   };
+}
+
+// Gives the microphone in small pieces for the live connection. Returns null if this browser cannot do it, or if the file
+// is slow. Then the whole recording is sent at the end, and the next recording tries it again.
+export async function createPieces(stream, onPiece) {
+  try {
+    const context = new AudioContext({ sampleRate: RATE });
+    const isLoaded = await Promise.race([context.audioWorklet.addModule("/pcm.js").then(() => true), new Promise((resolve) => setTimeout(resolve, SLOW_FILE))]);
+    if (!isLoaded) {
+      context.close();
+      return null;
+    }
+    const worklet = new AudioWorkletNode(context, "pcm");
+    worklet.port.onmessage = ({ data }) => onPiece(data);
+    context.createMediaStreamSource(stream).connect(worklet);
+    return context;
+  } catch {
+    return null;
+  }
 }

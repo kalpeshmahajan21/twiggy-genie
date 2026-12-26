@@ -398,7 +398,19 @@ hurries away. A changed cart makes the bill old, not empty: it stays on the page
 the time of the same simulator as the status. "Preview the ride" is only a drawing in the browser: it sends nothing, and the numbers in the
 card do not move. With reduced motion everything is there at once and the preview button is hidden.
 
+**The microphone** (`microphone.js`): "Listening" and the "I can't hear you" timer start only when it really runs. After the first permission it is closed and
+opened again once, and once more if there are only zeros for 4.5 seconds. The file for the live words has 1.5 seconds to load. After that the
+recording starts without live words.
+
+**Thanks** (`thanks.py`): "Okay, thank you" is answered by our code. While a bill waits it is not a yes: Genie asks for the yes again.
+
+**The order of the cards** (`dish_list.first_cards`, `options.grouped`): the dishes that Genie names come first, so the page does not jump and "the first one"
+is the first card.
+
 ## The entrance and the profile
+
+- **Living Genie** (`live_genie.js`): two CSS variables move her eyes to the mouse, the field or the last letter. CSS does the blinking and waving, so React draws
+  nothing again, and the browser stops it while the page is hidden.
 
 - **Film** (`film.js`): `filmAt(t, width, height)` gives the whole picture for second t, so nothing has to be remembered and every second has a test.
   `film_page.js` draws it for each frame. `entrance.js` loads both with `import()` only when the film plays. An error, a file that does not load, "Skip" and

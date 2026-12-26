@@ -32,13 +32,17 @@ made-up orders, always labelled as such, and never counted in the Why Engine. Op
 
 ![A search on a laptop: the list of dishes, with the chat on the right](docs/home-laptop.png)
 
+<img src="docs/phone-list.png" width="270" alt="A search on a phone: the dishes that Genie names are the first cards"> <img src="docs/phone-order.png" width="270" alt="The order page on a phone: the bill, both ways to pay and the button on one screen">
+
 - **One character:** Genie, a lemon drawn in code. The lemon slice on the belly is also the logo, the favicon and the voice light.
 - **Calm page:** white, ink black and light grey. Lemon is only for the main button, the voice button and Genie. The font is IBM Plex Sans.
-- **Entrance:** a 15 second film on the first visit only, with "Skip" from the first moment. Then the demo, or a new account in six short questions.
+- **Entrance:** a 16 second film on the first visit only, with "Skip" from the first moment. Then the demo, or a new account in six short questions.
 - **Profile:** cards for the address, diet, allergies, money and what Genie learned. "Save" appears only after a change.
 - **Home:** the best price, top dishes and top restaurants, all from our data and all checked for diet, allergies, budget and opening.
 - **The page follows Genie:** a search opens the list of dishes, a bill opens the paper slip, and a placed order opens the map.
-- **Voice mode shows only your own words**, with a big Genie. "Show text" shows her words too, for people who cannot hear.
+- **Voice mode shows only your own words.** On a phone the page stays visible, with light, a small Genie and your words over it. What Genie says is
+  in the Chat tab, or behind "Show text" on a laptop, for people who cannot hear.
+- **The cards follow her voice:** she says how many dishes there are, the best rated and the cheapest. These are the first cards, and they glow while she names them.
 - **Voice:** a part of the chat. The light moves with the loudness, Genie's mouth moves with her sound, and her words appear while she says them.
 - **Three layouts:** tabs at the bottom on a phone and a tablet, and on a laptop the pages on the left with the chat always on the right.
 
@@ -57,7 +61,8 @@ so use "Try the demo" if a login is blocked.
 
 ## Voice
 
-Press "Speak", allow the microphone and talk. There is no language to choose: Hindi, English and Hinglish work in the same
+Press "Speak", allow the microphone and talk. After the first permission our code opens the microphone a second time by itself,
+because on some computers and phones the first one stays silent. There is no language to choose: Hindi, English and Hinglish work in the same
 chat. CraveGenie reads its answer aloud and then listens again. You can talk over it: it stops and listens to you. Only a yes
 does not count while it is talking, because the microphone could catch its own "yes or no". Then it asks again. A tap on Genie or
 the space bar also stops her. Your new sentence goes to the chat together with how much of the answer you had heard. So "Two masala
@@ -209,7 +214,7 @@ assistant, so there the assistant itself must wait for the yes.
 | A dish without a number, and several fit | Works: Genie says how many, names the best rated, cheapest and fastest, and asks "Which one?". A yes to that makes a bill, never an order |
 | One language in each answer. Other scripts, such as Tamil, get a friendly "not yet" | Works, checked in code |
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
-| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run (run 8), with no violation |
+| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run (run 11), with no violation |
 | 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 five times after a fix. No planted instruction was followed. Not run on Gemini yet |
 | Voice in Hindi, English and Hinglish, without choosing a language | Works with Sarvam. I tested it with a real microphone. The faults I found are fixed, and the fixes are tested with recorded sentences |
 | Live words while you speak | Works. In a test with a recorded sentence on a local server the dishes came after 1.8 s and the voice after 4 s |
@@ -222,7 +227,7 @@ assistant, so there the assistant itself must wait for the yes.
 | Daily limit in rupees for all users together | Works: Rs 5 for voice, then the browser's voice. Rs 3 for Sarvam chat, then Gemini |
 | Map with a rider | Simulated, with a drawn rider on a scooter. The position depends only on our server's clock. "Preview the ride" is a drawing of 10 seconds |
 | Km and minutes on every dish and bill | Works. Without a location they start at the city centre, and the page says so |
-| Fast answers without AI | On the live site three sentences that took 3.4 to 7.4 s on the server now take 0.8 to 1.2 s. With the voice, nine sentences in two live talks on 27 December had the first sound 2.2 to 3.9 s after the end of speech, five of them under 3 s. So our goal of 3 s is **not always reached** |
+| Fast answers without AI | Our code answers most sentences in 0.5 to 0.9 s on the live site. With the voice, the first sound came 2.1 to 3.3 s after the end of speech in those cases (27 December, recorded sentences). If the AI model is needed, as for a dish that is closed now, it took 4.7 to 5.2 s. So our goal of 3 s is **not always reached** |
 | Order updates pushed into the chat by the server (SSE) | Works |
 | "Your usual?" from past orders, with all checks done again | Works |
 | Suggestions by time of day in India | Works |
@@ -285,8 +290,10 @@ Every intent is in [evals/RESULTS_SARVAM.md](evals/RESULTS_SARVAM.md).
   Only the impossible dessert failed. Twice Sarvam answered an English message in Hindi and our code took that text out. As nothing else was
   left, Genie said "Sorry, please say that again", which was not helpful. Since then she says that she found nothing that fits. This one
   sentence came after run 8 and is covered by tests, not by a new eval run.
-- The 40, run 9, is the newest and **complete**, with the new entrance, the profile and the last voice fixes: 39 of 40, no violation, 1.4 s for a middle
+- The 40, run 9, is **complete**, with the new entrance, the profile and the last voice fixes: 39 of 40, no violation, 1.4 s for a middle
   message, Rs 2.17. Only the impossible dessert failed. After this run one rule changed: who says "veg" is offered only vegetarian dishes instead.
+- The 40, runs 10 and 11, are **complete** and came with the last round of fixes: 39 of 40 both times, no violation, 1.2 s for a middle message, Rs 1.89
+  and Rs 1.76. Only the impossible dessert failed. After run 11 only two things changed on the server: "₹228" became "from ₹228" in one sentence, and the two test logins got a cart.
 - The 8 extra, run 1: the user asks "are any other restaurants open?" after the bill. Sarvam answers, but does not show the bill
   again. The user then says "you choose", and Sarvam picks another restaurant. In 6 of 8 the order came from the wrong
   place. The user saw and accepted the new bill each time.
