@@ -385,3 +385,7 @@
   and the user goes back to step 1. Decided: an earlier check would tell anybody which emails have an account.
 - The name is text from a user. It is used in the greetings only and never goes into the AI prompt (`tests/test_address_and_name.py`).
 - After the new columns 545 tests failed: my script for the parallel test run copied the Python files but not `schema.sql`. The script was wrong, not the app.
+- The profile sends only what changed (`changedFields`). So saving a nickname can never fill the demo wallet again or end a shared location.
+- "Leaving asks first" did not work with Back in the browser: the router's own listener ran before mine and closed the page. Now `page.js`, which decides
+  what is on the screen, keeps the profile open until the question is answered.
+- Every tile is a real radio button or checkbox under the drawing, so the keyboard and a screen reader work without extra code.

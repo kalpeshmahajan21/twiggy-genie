@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { call, forgetToken, saveToken } from "./api";
-import { Allergies, Diets, Field, ONLY_EIGHT, PasswordField, Tiles } from "./form_fields";
+import { AddressFields, Allergies, Diets, Field, ONLY_EIGHT, PasswordField, Tiles } from "./form_fields";
 import Genie, { Logo } from "./genie";
 import { Back } from "./icons";
 import { CityIcon, FoodPattern } from "./line_drawings";
 import { CITIES } from "./profile";
-import { callName, firstNameFrom, pageForError, passwordHint, PIN, readStep, slicesFor, STATES, STEPS, toSignup } from "./steps";
+import { callName, firstNameFrom, pageForError, passwordHint, readStep, slicesFor, STATES, STEPS, toSignup } from "./steps";
 import { isFirstVisit, markVisited } from "./visit";
 
 const isStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -73,7 +73,9 @@ function Question({ step, answers, problem }) {
     return (
       <>
         <h1>Where should the food go?</h1>
-        <AddressFields answers={answers} pinRequired autoFocus />
+        <AddressFields saved={answers} pinRequired autoFocus>
+          <Field label="City and state" icon="pin" fixed><input value={`${answers.city}, ${STATES[answers.city]}`} readOnly tabIndex={-1} /></Field>
+        </AddressFields>
       </>
     );
   }
@@ -95,19 +97,6 @@ function Question({ step, answers, problem }) {
       <Field label="Your name" icon="person"><input name="name" required autoFocus maxLength={40} autoComplete="given-name" defaultValue={answers.name} onChange={read} /></Field>
       <Field label="Nickname (optional)" icon="heart"><input name="nickname" maxLength={30} autoComplete="nickname" defaultValue={answers.nickname} onChange={read} /></Field>
       <p className="hint">{name && `Genie will say: “Welcome, ${name}.”`}</p>
-    </>
-  );
-}
-
-function AddressFields({ answers, pinRequired, autoFocus }) {
-  return (
-    <>
-      <Field label="Flat, house, building" icon="house"><input name="address" required autoFocus={autoFocus} maxLength={140} autoComplete="address-line1" placeholder="Flat 12, Modern Colony" defaultValue={answers.address} /></Field>
-      <Field label="Street, area, landmark" icon="map"><input name="address_line2" maxLength={140} autoComplete="address-line2" placeholder="Shivajinagar, near the station" defaultValue={answers.address_line2} /></Field>
-      <div className="two pin-row">
-        <Field label="PIN code" icon="num"><input name="pincode" required={pinRequired} inputMode="numeric" pattern={PIN} title="6 digits, the first is not 0" maxLength={6} autoComplete="postal-code" placeholder="411005" defaultValue={answers.pincode} /></Field>
-        <Field label="City and state" icon="pin" fixed><input value={`${answers.city}, ${STATES[answers.city]}`} readOnly tabIndex={-1} /></Field>
-      </div>
     </>
   );
 }

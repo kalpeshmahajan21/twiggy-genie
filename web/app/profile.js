@@ -1,4 +1,4 @@
-// The profile choices and how a filled form becomes a profile. Used by sign-up and by the profile page.
+// The profile choices, how a filled form becomes a profile, and what changed in it.
 export const CITIES = ["Bengaluru", "Chennai", "Delhi", "Hyderabad", "Mumbai", "Pune"];
 export const DIETS = { veg: "Vegetarian", jain: "Jain", eggetarian: "Eggetarian", nonveg: "Non-veg" };
 
@@ -15,9 +15,12 @@ export function allergenChoices(saved) {
   return { ...ALLERGENS, ...Object.fromEntries(others) };
 }
 
+// An empty text deletes what was saved.
+const OPTIONAL_TEXTS = ["name", "nickname", "address_line2", "pincode", "comfort_food"];
+
 export function readProfile(data) {
   const budget = data.get("budget");
-  const comfortFood = data.has("comfort_food") ? { comfort_food: data.get("comfort_food").trim() || null } : {};
+  const texts = OPTIONAL_TEXTS.filter((field) => data.has(field)).map((field) => [field, data.get(field).trim() || null]);
   const limit = data.get("wallet_limit");
   const wallet = data.has("wallet_limit") ? { wallet_limit: limit ? Number(limit) : null } : {};
   return {
@@ -26,7 +29,13 @@ export function readProfile(data) {
     address: data.get("address"),
     allergens: data.getAll("allergens"),
     budget: budget ? Number(budget) : null,
-    ...comfortFood,
+    ...Object.fromEntries(texts),
     ...wallet,
   };
+}
+
+// Only the fields that are not what we saved. The order of the allergies does not matter.
+export function changedFields(saved, now) {
+  const asText = (value) => JSON.stringify(Array.isArray(value) ? [...value].sort() : value ?? null);
+  return Object.fromEntries(Object.entries(now).filter(([field, value]) => asText(value) !== asText(saved[field])));
 }

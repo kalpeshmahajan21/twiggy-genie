@@ -39,7 +39,8 @@ const CHOICES = {
   soy: <><path d="M4 17C4 9 9 4 19 4c1.5 9-4 15-12 15.5C5.5 19.5 4 18.5 4 17zM19 4l2-1.5"/><circle cx="9" cy="15" r="1.8"/><circle cx="12.5" cy="11.5" r="1.8"/><circle cx="15.8" cy="8" r="1.5"/></>,
   tree_nut: <path d="M5 9.5C5 6.5 8 5 12 5s7 1.5 7 4.5zM12 5V2.5M6 9.5c0 6 2.5 9.5 6 12 3.5-2.5 6-6 6-12"/>,
 };
-export const ChoiceIcon = ({ name }) => lines(26, 24, 1.8, CHOICES[name]);
+// Nothing for an allergy that we do not know
+export const ChoiceIcon = ({ name }) => CHOICES[name] ? lines(26, 24, 1.8, CHOICES[name]) : null;
 
 // ---------- Cities ----------
 
@@ -51,7 +52,7 @@ const LANDMARKS = {
   Mumbai: <path d="M5 41h38M9 41V22h30v19M9 26h30M19 41V32c0-6 10-6 10 0v9M12 41v-7h4v7M32 41v-7h4v7M17 22c0-9 14-9 14 0M24 15v-4M10 22v-5h3v5M35 22v-5h3v5"/>,
   Pune: <path d="M5 41h38M8 41V20h9v21M31 41V20h9v21M17 24h14M8 20v-4h2v2h2v-2h2v2h2v-2h1v4M31 20v-4h1v2h2v-2h2v2h2v-2h2v4M17 24v-3h3v3M22.5 24v-3h3v3M28 24v-3h3v3M19 41V34c0-6 10-6 10 0v7M24 41V29.5"/>,
 };
-export const CityIcon = ({ name }) => lines(56, 48, 1.9, LANDMARKS[name]);
+export const CityIcon = ({ name, size = 56 }) => lines(size, 48, 1.9, LANDMARKS[name]);
 
 // ---------- Food in the background ----------
 

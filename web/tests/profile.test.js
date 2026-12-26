@@ -1,7 +1,7 @@
 // Run with: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allergenChoices, readProfile } from "../app/profile.js";
+import { allergenChoices, changedFields, readProfile } from "../app/profile.js";
 
 function form(values) {
   const data = new FormData();
@@ -43,4 +43,30 @@ test("the wallet limit is a number, and an empty field turns the wallet off", ()
   assert.equal(readProfile(form([...BASICS, ["wallet_limit", "750"]])).wallet_limit, 750);
   assert.equal(readProfile(form([...BASICS, ["wallet_limit", ""]])).wallet_limit, null);
   assert.ok(!("wallet_limit" in readProfile(form(BASICS)))); // sign-up does not ask for it
+});
+
+// ---------- The profile page: "Save" appears only when something changed ----------
+
+const SAVED = {
+  id: 7, diet: "veg", city: "Pune", address: "12 Test Street", address_line2: null, pincode: "411005", name: "Asha", nickname: null,
+  allergens: ["very_spicy", "peanut"], budget: 350, comfort_food: null, wallet_limit: 2000, wallet_balance: 1200, located: false,
+};
+const shown = (changes = {}) => {
+  const now = { diet: "veg", city: "Pune", address: "12 Test Street", address_line2: "", pincode: "411005", name: "Asha", nickname: "", allergens: ["peanut", "very_spicy"], budget: "350", comfort_food: "", wallet_limit: "2000", ...changes };
+  return readProfile(form(Object.entries(now).flatMap(([field, value]) => [value].flat().map((one) => [field, one]))));
+};
+
+test("nothing changed, also if the allergies come in another order", () => {
+  assert.deepEqual(changedFields(SAVED, shown()), {});
+});
+
+test("only what changed is sent, so the same wallet limit never fills the wallet again", () => {
+  assert.deepEqual(changedFields(SAVED, shown({ nickname: " AJ " })), { nickname: "AJ" });
+  assert.deepEqual(changedFields(SAVED, shown({ budget: "", pincode: "" })), { budget: null, pincode: null });
+  assert.deepEqual(changedFields(SAVED, shown({ wallet_limit: "" })), { wallet_limit: null });
+});
+
+test("a new allergy keeps the saved one that we cannot check", () => {
+  assert.deepEqual(changedFields(SAVED, shown({ allergens: ["egg", "peanut", "very_spicy"] })), { allergens: ["egg", "peanut", "very_spicy"] });
+  assert.deepEqual(changedFields(SAVED, shown({ allergens: [] })), { allergens: [] });
 });

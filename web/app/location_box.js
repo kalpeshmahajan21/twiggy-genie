@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { call } from "./api";
+import { FieldIcon } from "./line_drawings";
 import { shareLocation } from "./share_location";
 
 // Says why, and asks the browser only after a press. onChange: the place on the server is new or gone.
@@ -29,16 +30,15 @@ export default function LocationBox({ located, onChange }) {
   }
 
   return (
-    <section aria-label="Location">
-      <h2>Your location</h2>
+    <div className="location" role="group" aria-label="Your location">
+      <button type="button" className="wide" disabled={busy} onClick={() => run(share)}><FieldIcon name="pin" />{located ? "Update my location" : "Use my location"}</button>
+      {located && <button type="button" className="link" disabled={busy} onClick={() => run(remove)}>Delete my location</button>}
       <p>
         Optional. We use it only to find the nearest restaurants and to show the distance and delivery time.
         We keep it rounded to about 100 metres and never give it to an AI model.
       </p>
-      <button type="button" disabled={busy} onClick={() => run(share)}>{located ? "Update my location" : "Use my location"}</button>
-      {located && <button type="button" className="link" disabled={busy} onClick={() => run(remove)}>Delete my location</button>}
       {busy && <p>One moment...</p>}
       {message && <p role="status">{message}</p>}
-    </section>
+    </div>
   );
 }
