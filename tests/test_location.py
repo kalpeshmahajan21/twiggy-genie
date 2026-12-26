@@ -151,8 +151,9 @@ def test_the_bill_shows_the_distance(demo_chat, script):
     user, say = demo_chat
     share(user)
     script([call("add_to_cart", dish_id="D1053"), call("preview_order")])
-    text = reply(say("butter chicken"))
-    assert f"{user.cart()['restaurant']['distance_km']} km away" in text  # "from 2.3 km away"
+    events = say("butter chicken")
+    bill = of_type(events, "preview")[0]["preview"]  # the bill is on the screen, and the chat says only the total
+    assert bill["restaurant"]["distance_km"] == user.cart()["restaurant"]["distance_km"] is not None
 
 
 # ---------- Never to a model or a log ----------

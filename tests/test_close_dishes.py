@@ -2,7 +2,7 @@
 import pytest
 
 from tests.test_catalog import search_all
-from tests.test_chat import call, chat, last_result, no_ai, quantities, reply, script  # noqa: F401
+from tests.test_chat import call, chat, last_result, no_ai, of_type, quantities, reply, script  # noqa: F401
 
 
 def close(user, **filters):
@@ -88,7 +88,7 @@ def test_the_close_dish_gets_the_quantity(chat, script, make_user, first, second
     script([call("search_restaurants", query="biryani")], "Sorry.", [call("add_to_cart", dish_id=dish["id"], quantity=1)], [call("preview_order")])
     user, say = chat(city="Pune", diet="veg")
     say(first)
-    assert reply(say(second)).splitlines()[1].startswith("10 x ")
+    assert of_type(say(second), "preview")[0]["preview"]["items"][0]["quantity"] == 10
     assert list(quantities(user).values()) == [10]
 
 
