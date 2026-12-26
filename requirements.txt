@@ -4,3 +4,4 @@ psycopg[binary,pool]==3.3.11
 python-dotenv==1.2.4
 mcp==2.4.1
 httpx2==2.18.2
+websockets==17.4

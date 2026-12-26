@@ -4,8 +4,8 @@ import Suggestions from "./suggestions";
 
 const withSign = (text) => text.replace(/\bRs\.? ?(?=\d)/g, "₹");
 
-// All words of the chat. said: how much of the newest answer Genie has already said, from 0 to 1.
-export default function Conversation({ lines, name, suggested, busy, said, onSend, onSeeAll }) {
+// All words of the chat. partial: what the user is saying right now. said: how much of the newest answer Genie has already said, from 0 to 1.
+export default function Conversation({ lines, name, suggested, busy, partial, said, onSend, onSeeAll }) {
   const isEmpty = lines.every((line) => line.role === "update"); // nobody has said anything yet
   const newest = lines.findLastIndex((line) => line.role === "assistant");
   const asked = lines.findLastIndex((line) => line.role === "user");
@@ -21,12 +21,14 @@ export default function Conversation({ lines, name, suggested, busy, said, onSen
         if (!text) return null;
         return (
           <div key={index} className={`line ${line.role}`}>
-            <p>{line.role === "user" ? text : withSign(text)}{line.state === "running" && "..."}</p>
+            <p className={line.understood && "heard"}>{line.role === "user" ? text : withSign(text)}{line.state === "running" && "..."}</p>
+            {line.understood && <b className="understood">{line.understood}</b>}
             {line.role === "assistant" && !busy && <DishCards dishes={dishesUnder(lines, index)} busy={busy} onChoose={onSend} />}
             {index === newest && !busy && isNew && found && <button className="see-all small-only" onClick={onSeeAll}>See all {found.dishes.length} dishes</button>}
           </div>
         );
       })}
+      {partial && <div className="line user" aria-hidden="true"><p>{partial}<i className="cursor" /></p></div>}
       {busy && <p className="line tool">One moment...</p>}
     </div>
   );

@@ -3,12 +3,12 @@ import os
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Query, Request
+from fastapi import Depends, FastAPI, Query, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app import agent, carts, catalog, chat_store, home, learned, location, order_updates, orders, speech, suggestions, users, wallet, why_engine
+from app import agent, carts, catalog, chat_store, home, learned, live_speech, location, order_updates, orders, speech, suggestions, users, wallet, why_engine
 from app.db import close_pool
 from app.errors import ServiceError
 from app.mcp_server import create_mcp_app, mcp
@@ -199,6 +199,15 @@ async def hear(user: CurrentUser, request: Request, interrupted: bool = False):
     if int(request.headers.get("content-length", 0)) > speech.MAX_BYTES:
         raise ServiceError("too_long", "This recording is too long.", 413)
     return await speech.hear(user, await request.body(), interrupted)
+
+
+@app.websocket("/api/voice/live")
+async def hear_live(socket: WebSocket):
+    """The same as /api/voice/hear, but the words come back while the person speaks."""
+    if socket.headers.get("origin") in WEB_ORIGINS:  # a browser does not check this for us, as it does for the other routes
+        await live_speech.talk(socket)
+    else:
+        await socket.close(1008)
 
 
 @app.post("/api/voice/speak", response_class=Response)

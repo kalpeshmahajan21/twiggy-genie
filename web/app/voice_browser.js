@@ -1,7 +1,8 @@
 // The microphone and the loudspeaker. The logic that uses them is in voice.js.
-import { hearSound, speakText } from "./api";
+import { hearSound, openLive, readToken, speakText } from "./api";
 import { createEndOfSpeech, createInterruption, createSpeaker, createVoice, toWav } from "./voice";
 import { loudnessOf } from "./voice_level";
+import { createLive, hearWith } from "./voice_live";
 
 const RATE = 16000; // samples per second. Enough for speech, and small to send
 const BEFORE = 500; // milliseconds that are kept from before Genie noticed the person
@@ -9,27 +10,56 @@ const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, mill
 
 export const canUseVoice = () => Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 
-function createRecorder(context, onLoudness) {
+// Gives the microphone in small pieces for the live connection. Returns null if this browser cannot do it.
+async function createPieces(stream, onPiece) {
+  try {
+    const context = new AudioContext({ sampleRate: RATE });
+    await context.audioWorklet.addModule("/pcm.js");
+    const worklet = new AudioWorkletNode(context, "pcm");
+    worklet.port.onmessage = ({ data }) => onPiece(data);
+    context.createMediaStreamSource(stream).connect(worklet);
+    return context;
+  } catch {
+    return null;
+  }
+}
+
+function createRecorder(context, onLoudness, onPartial) {
   let stream = null;
+  let pieces = null; // the AudioContext of createPieces
+  let recent = []; // the last pieces of 100 milliseconds, from before somebody spoke
+  let live = null;
+
+  function onPiece(piece) {
+    if (live) live.push(piece);
+    else recent = [...recent, piece].slice(-BEFORE / 100);
+  }
+  function startLive(interrupted) {
+    if (!pieces) return;
+    live = createLive({ open: openLive, token: readToken(), interrupted, onPartial });
+    recent.forEach(live.push);
+    recent = [];
+  }
   let stopRunning = () => {};
 
-  // Records until the person stops speaking. Returns a WAV, or null if nobody spoke.
+  // Records until the person stops speaking. Returns {live, wav}, or null if nobody spoke. wav() is for when live does not work.
   // With onTalk it first waits until somebody talks over Genie, and then calls onTalk. If that returns false, it stops.
   async function record(onTalk) {
     stopRunning();
     stream ||= await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    pieces ||= await createPieces(stream, onPiece);
     const meter = context.createAnalyser();
     const source = context.createMediaStreamSource(stream);
     source.connect(meter);
     const media = new MediaRecorder(stream);
-    const pieces = [];
-    media.ondataavailable = (event) => pieces.push(event.data);
+    const parts = [];
+    media.ondataavailable = (event) => parts.push(event.data);
 
     let begin = performance.now(); // of the part we keep
     const ending = await new Promise((resolve) => {
       const wave = new Float32Array(meter.fftSize);
       const isTalking = createInterruption();
-      let isOver = onTalk ? null : createEndOfSpeech();
+      let isOver = onTalk ? null : createEndOfSpeech(1, false, () => startLive(false));
       const timer = setInterval(() => {
         meter.getFloatTimeDomainData(wave);
         const loudness = loudnessOf(wave);
@@ -40,6 +70,7 @@ function createRecorder(context, onLoudness) {
           if (!onTalk()) return finish("silence");
           begin = performance.now() - BEFORE;
           isOver = createEndOfSpeech(background, true);
+          startLive(true);
         }
         const answer = isOver(loudness, performance.now() - begin);
         if (answer) finish(answer);
@@ -56,14 +87,24 @@ function createRecorder(context, onLoudness) {
     });
     const kept = performance.now() - begin;
     stopRunning = () => {};
-    if (ending === "silence") return null;
-    const sound = await new Blob(pieces).arrayBuffer();
-    const decoded = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(sound); // also changes the rate
-    return toWav(decoded.getChannelData(0).slice(-Math.ceil((kept / 1000) * RATE)), RATE);
+    const spoken = live;
+    live = null;
+    if (ending === "silence") {
+      spoken?.cancel();
+      return null;
+    }
+    async function wav() {
+      const sound = await new Blob(parts).arrayBuffer();
+      const decoded = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(sound); // also changes the rate
+      return toWav(decoded.getChannelData(0).slice(-Math.ceil((kept / 1000) * RATE)), RATE);
+    }
+    return { live: spoken, wav };
   }
 
   function close() {
     stopRunning();
+    pieces?.close();
+    pieces = null;
     stream?.getTracks().forEach((track) => track.stop()); // the browser's red microphone sign goes away
     stream = null;
   }
@@ -164,11 +205,13 @@ function createEars() {
   return { listen, stop: () => running?.abort() };
 }
 
+// onPartial(text) gets the words while the person still speaks. They are only for the screen.
 // onLoudness gets the loudness (0 to 1) of the person, or of Genie while she speaks, 20 times a second.
 // Call this when the user presses the button: browsers allow sound only after a press.
-export function createBrowserVoice({ onHeard, onChange, onSaid, onLoudness }) {
+export function createBrowserVoice({ onHeard, onPartial, onChange, onSaid, onLoudness }) {
   const context = new AudioContext();
   return createVoice({
-    recorder: createRecorder(context, onLoudness), speaker: createLoudspeaker(context, onLoudness), ears: createEars(), hear: hearSound, onHeard, onChange, onSaid,
+    recorder: createRecorder(context, onLoudness, onPartial), speaker: createLoudspeaker(context, onLoudness), ears: createEars(),
+    hear: hearWith(hearSound), onHeard, onChange, onSaid,
   });
 }

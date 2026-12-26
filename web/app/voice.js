@@ -26,7 +26,7 @@ export function speakable(text) {
     .trim();
 }
 
-// onHeard(text) gets every clear sentence. onChange({state, text, problem}) is for the screen.
+// onHeard(text, understood) gets every clear sentence, and what our code understood of it, such as "2 Masala Dosa". onChange({state, text, problem}) is for the screen.
 // onSaid(share) tells how much of the answer Genie has said, from 0 to 1.
 export function createVoice({ recorder, hear, speaker, ears, onHeard, onChange, onSaid = () => {}, wait = timer }) {
   let state = "off";
@@ -65,10 +65,10 @@ export function createVoice({ recorder, hear, speaker, ears, onHeard, onChange, 
     turnOff("I did not hear anything, so I stopped listening.");
   }
 
-  function pass(text) {
+  function pass(text, understood = "") {
     silences = 0;
     think(text);
-    onHeard(text);
+    onHeard(text, understood);
   }
 
   // The chat works on this message. If that takes long, a short saved line says so, once.
@@ -92,7 +92,7 @@ export function createVoice({ recorder, hear, speaker, ears, onHeard, onChange, 
     }
     if (turn !== myTurn) return;
     if (!heard.clear || !heard.text) return speak(SAY_AGAIN, SAY_AGAIN); // unclear speech never reaches the chat
-    pass(heard.text);
+    pass(heard.text, heard.understood);
   }
 
   // shown: a text that is not in the chat, so the screen has to show it
@@ -186,10 +186,11 @@ export function createSpeaker({ prepare, play, playBackup, playWaitLine, silence
 }
 
 // Decides when a recording is over. Call it again and again with the loudness (0 to 1) and the time in milliseconds.
-// It answers "speech" one second after the last word, "silence" if nobody spoke, or null to go on.
+// It answers "speech" 1.2 seconds after the last word (a short pause does not cut a sentence), "silence" if nobody spoke, or null to go on.
 // Speech is loud for about 0.2 seconds. A click is shorter, and the quiet after it takes its count away again.
 // quietest is the background noise of this room, if it is known. spoke is true if speech was already heard.
-export function createEndOfSpeech(quietest = 1, spoke = false) {
+// onBegin is called once, when somebody begins to speak.
+export function createEndOfSpeech(quietest = 1, spoke = false, onBegin = () => {}) {
   let talking = 0;
   let lastLoud = 0;
   return (loudness, time) => {
@@ -198,8 +199,11 @@ export function createEndOfSpeech(quietest = 1, spoke = false) {
       talking += 1;
       lastLoud = time;
     } else talking = Math.max(0, talking - 1);
-    spoke ||= talking >= 4;
-    if (spoke && (time - lastLoud > 1000 || time >= 20000)) return "speech";
+    if (!spoke && talking >= 4) {
+      spoke = true;
+      onBegin();
+    }
+    if (spoke && (time - lastLoud > 1200 || time >= 20000)) return "speech";
     if (!spoke && ((time >= 8000 && talking === 0) || time >= 20000)) return "silence";
     return null;
   };

@@ -90,6 +90,13 @@ async def ask_sarvam(step, path, read_answer, **request):
     raise ServiceError("voice_busy", "The voice is not available right now. Please type your message.", 503)
 
 
+def checked(text, interrupted):
+    """The answer for the website. While Genie was saying "yes or no", a yes could be her own voice, so we ask again."""
+    if not text or (interrupted and is_clear_yes(text)):
+        return NOT_CLEAR
+    return {"text": text, "clear": True}
+
+
 async def hear(user, recording, interrupted=False):
     """What the person said, as {"text", "clear"}. Unclear speech has no text, so it can never be a yes."""
     if len(recording) > MAX_BYTES:
@@ -106,9 +113,7 @@ async def hear(user, recording, interrupted=False):
         files={"file": ("speech.wav", recording, "audio/wav")},
         # codemix: Hindi words in Devanagari, English words in English letters. unknown: find the language itself
         data={"model": HEAR_MODEL, "mode": "codemix", "language_code": "unknown"})
-    if interrupted and is_clear_yes(text):
-        return NOT_CLEAR  # Genie was saying "yes or no". This yes could be her own voice, so we ask again
-    return {"text": text, "clear": True} if text else NOT_CLEAR
+    return checked(text, interrupted)
 
 
 async def speak(user, text):

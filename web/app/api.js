@@ -32,6 +32,9 @@ export async function call(path, method, body) {
 export const hearSound = (wav, interrupted) => call(`/api/voice/hear?interrupted=${interrupted}`, "POST", wav);
 
 // Text to speech: returns the sound file.
+// The live connection for one sentence. The token goes into the first message, never into the address.
+export const openLive = () => new WebSocket(`${API.replace(/^http/, "ws")}/api/voice/live`);
+export const readToken = () => localStorage.getItem(TOKEN);
 export const speakText = async (text) => (await send("/api/voice/speak", "POST", { text })).arrayBuffer();
 
 // Sends a chat message and calls onEvent for every event while the answer streams in. dish_id: the dish that was pressed.

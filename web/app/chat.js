@@ -48,6 +48,7 @@ export default function Chat({ page, onLogOut }) {
   const [draft, setDraft] = useState("");
   const [talking, setTalking] = useState(false); // is voice mode on?
   const [status, setStatus] = useState(null); // {state, text, problem} from voice.js
+  const [partial, setPartial] = useState(""); // the user's words while they still speak. Never sent anywhere
   const [said, setSaid] = useState(1); // how much of the newest answer Genie has said, from 0 to 1
   const log = useRef(null); // the part of the chat that scrolls
   const field = useRef(null); // the text field
@@ -124,7 +125,7 @@ export default function Chat({ page, onLogOut }) {
 
   useEffect(() => {
     log.current.scrollTop = 0; // the newest words. The list is upside down in style.css, so it also stays there when the panel changes
-  }, [lines, busy, page, talking, said]);
+  }, [lines, busy, page, talking, said, partial]);
 
   // On a phone the chat covers the lower half while the user talks. The total must stay above it.
   useEffect(() => {
@@ -179,12 +180,13 @@ export default function Chat({ page, onLogOut }) {
   }
 
   // Typed, pressed and spoken messages all come here. In voice mode the answer is also read aloud.
-  async function send(text, dishId) {
+  async function send(text, dishId, understood) {
     let answer = ""; // for the voice
     setSaid(now.current.talking ? 0 : 1);
     voice.current?.pause(text);
     setBusy(true);
-    setLines((old) => [...old, { role: "user", text }]);
+    setPartial("");
+    setLines((old) => [...old, { role: "user", text, understood }]);
     try {
       await streamChat(text, dishId, (event) => {
         handle(event);
@@ -218,11 +220,13 @@ export default function Chat({ page, onLogOut }) {
     window.history.pushState(null, ""); // so Back closes the voice and does not leave the page
     setTalking(true);
     voice.current ||= createBrowserVoice({
-      onHeard: (text) => now.current.send(text),
+      onHeard: (text, understood) => now.current.send(text, undefined, understood),
+      onPartial: setPartial,
       onSaid: setSaid,
       onLoudness: (loud) => { loudness.current = loud; },
       onChange: (next) => {
         setStatus(next);
+        if (!["listening", "thinking"].includes(next.state)) setPartial("");
         if (next.state !== "off") return;
         setTalking(false);
         if (next.problem) setLines((old) => [...old, { role: "update", text: next.problem }]);
@@ -296,7 +300,7 @@ export default function Chat({ page, onLogOut }) {
       <section className="panel" aria-label="Genie">
         <div className="chat-head"><b>Genie</b><button className="grey" onClick={newChat} disabled={busy || isEmpty}>New chat</button></div>
         <div className="log" ref={log}>
-          <Conversation lines={lines} name={profile?.name} suggested={suggested} busy={busy} said={said} onSend={send} onSeeAll={() => go("results")} />
+          <Conversation lines={lines} name={profile?.name} suggested={suggested} busy={busy} partial={partial} said={said} onSend={send} onSeeAll={() => go("results")} />
         </div>
         <VoiceLight on={talking} status={status} loudness={loudness} />
         <form className="bar" onSubmit={submit}>
