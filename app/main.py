@@ -15,7 +15,7 @@ from app.mcp_server import create_mcp_app, mcp
 from app.models import (AddToCart, Cart, CartOnScreen, ChatHistory, ChatList, ChatMessage, EvalProfile, Home, Insights, Learned, Login, Menu, MyPlace,
                         NewChat, Order, OrderHistory, PlaceAnswer, PlaceOrder, PlaceResult, Preview, PreviewRequest, Profile, ProfileUpdate,
                         SearchFilters, SearchResult, Signup, SpeakText, Suggestions, Token)
-from app.timing import show_in_logs
+from app.timing import ServerTiming, show_in_logs
 
 
 show_in_logs()
@@ -35,7 +35,8 @@ app = FastAPI(title="CraveGenie, the AI ordering assistant for Twiggy", lifespan
 # Only our own website may call the API from a browser.
 WEB_ORIGINS = os.environ.get("WEB_ORIGINS", "http://localhost:3000,https://cravegenie.vercel.app").split(",")
 app.add_middleware(CORSMiddleware, allow_origins=WEB_ORIGINS, allow_methods=["*"],
-                   allow_headers=["Authorization", "Content-Type"])
+                   allow_headers=["Authorization", "Content-Type"], expose_headers=["Server-Timing"])
+app.add_middleware(ServerTiming)
 
 
 @app.exception_handler(ServiceError)

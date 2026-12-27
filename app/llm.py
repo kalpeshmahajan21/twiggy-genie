@@ -81,7 +81,7 @@ async def stream(system, contents, tools, allow_tools=True):
             await asyncio.sleep(wait)
             started = False
             try:
-                with timed(f"model {model}"):
+                with timed(f"model {model}", "model"):
                     async for event in ask_once(model, system, contents, tools, allow_tools):
                         started = started or event[0] == "text"
                         yield event

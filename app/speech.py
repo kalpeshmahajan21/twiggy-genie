@@ -91,7 +91,7 @@ async def ask_sarvam(step, path, read_answer, **request):
     key = os.environ.get("SARVAM_API_KEY", "")
     if key:
         try:
-            with timed(step):
+            with timed(step, "reading" if step == "hearing" else "voice"):
                 async with httpx2.AsyncClient(timeout=TIMEOUT_SECONDS, transport=TRANSPORT) as http:
                     response = await http.post(API + path, headers={"api-subscription-key": key}, **request)
             if response.status_code == 200:

@@ -1,11 +1,12 @@
 // The microphone and the loudspeaker. The logic that uses them is in voice.js.
 import { call, hearSound, openLive, readToken, speakText } from "./api";
 import { createMicrophone, createPieces, createSilenceCheck, RATE } from "./microphone";
-import { createEndOfSpeech, createInterruption, createSpeaker, createVoice, toWav } from "./voice";
+import { createEndOfSpeech, createInterruption, createSpeaker, createVoice, END_AFTER, toWav } from "./voice";
 import { chooseVoice, hearAlone, hearInBrowser } from "./voice_ears";
 import { evenOut } from "./sound_level";
 import { loudnessOf } from "./voice_level";
 import { createLive, hearWith } from "./voice_live";
+import { createTimes } from "./voice_times";
 
 const BEFORE = 500; // milliseconds that are kept from before Genie noticed the person
 const DELAY = 700; // the same for the browser's own recognition: it gets the sound so much later. It also needs time to start
@@ -144,6 +145,7 @@ function createRecorder(context, onLoudness, onPartial) {
       return record({ backup, onTalk, onBegin, onMic });
     }
     const kept = performance.now() - begin;
+    const lastWord = performance.now() - END_AFTER;
     if (live === mine) live = null;
     const quietWords = ending === "silence" && backup && mine?.text(); // the browser can hear words that were too quiet for us
     if (ending !== "speech" && !quietWords) {
@@ -155,7 +157,7 @@ function createRecorder(context, onLoudness, onPartial) {
       const decoded = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(sound); // also changes the rate
       return toWav(decoded.getChannelData(0).slice(-Math.ceil((kept / 1000) * RATE)), RATE);
     }
-    return { live: mine, wav, backup };
+    return { live: mine, wav, backup, lastWord };
   }
 
   function close() {
@@ -263,15 +265,16 @@ const isReady = () => Promise.race([call("/api/voice/status").then((status) => s
 // Call this when the user presses the button: browsers allow sound only after a press.
 export function createBrowserVoice({ onHeard, onPartial, onChange, onSaid, onLoudness }) {
   const context = new AudioContext();
+  const times = createTimes();
   const recorder = createRecorder(context, onLoudness, onPartial);
   const voice = createVoice({
     recorder, speaker: createLoudspeaker(context, onLoudness), hasBackup: recorder.hasBackup, isReady,
-    hear: hearWith(hearSound), onHeard, onChange, onSaid,
+    hear: hearWith(hearSound), onHeard, onChange, onSaid, mark: times.mark,
   });
   // After a refresh Chrome allows no sound until the first click. Then this is false.
   async function mayPlay() {
     await Promise.race([context.resume(), wait(400)]);
     return context.state === "running";
   }
-  return { ...voice, mayPlay };
+  return { ...voice, mayPlay, times };
 }

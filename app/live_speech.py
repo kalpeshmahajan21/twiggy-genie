@@ -14,7 +14,7 @@ from websockets.exceptions import WebSocketException
 
 from app import quantity, speech, users
 from app.errors import ServiceError
-from app.timing import timed
+from app.timing import current, timed
 
 RATE = 16_000
 SECOND = 2 * RATE  # bytes: every sample has 2
@@ -51,7 +51,7 @@ async def talk(socket):
         answer = speech.NOT_CLEAR
         if speech.has_speech(sound, RATE):
             answer = speech.checked(text, bool(hello.get("interrupted")))
-        await socket.send_json({"type": "heard", **answer, "understood": understood(answer["text"])})
+        await socket.send_json({"type": "heard", **answer, "understood": understood(answer["text"]), "timing": current.get().milliseconds()})
         await socket.close()
     except WebSocketDisconnect:
         pass  # the person left. Nothing was sent to the chat
@@ -74,7 +74,7 @@ async def listen(socket, user):
             sound = await pass_on(socket, sarvam, user)
             await sarvam.send(json.dumps({"event": "speech_end"}))
             await sarvam.send(json.dumps({"event": "end"}))
-            with timed("hearing, live"):
+            with timed("hearing, live", "reading"):
                 return sound, await asyncio.wait_for(answers, WAIT)
         finally:
             answers.cancel()

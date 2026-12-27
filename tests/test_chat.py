@@ -459,7 +459,9 @@ def test_done_event_has_the_token_count(chat, monkeypatch):
         yield "usage", {"model": "m", "input_tokens": 10, "output_tokens": 2}
         yield "parts", [{"text": "hi"}]
     monkeypatch.setattr(llm, "stream", fake)
-    assert chat()[1]("how are you")[-1] == {"type": "done", "usage": [{"model": "m", "input_tokens": 10, "output_tokens": 2}]}
+    done = chat()[1]("tell me a story")[-1]
+    assert done.pop("timing")["all"] >= 0
+    assert done == {"type": "done", "usage": [{"model": "m", "input_tokens": 10, "output_tokens": 2}]}
 
 
 def test_search_stops_after_4_tries_so_the_model_explains(chat, script):

@@ -13,6 +13,7 @@ const MAX_SILENCES = 3;
 const MAX_FALSE_STOPS = 2; // one after the other. After that the loudspeaker is too loud, and only a tap stops her
 const LONG_ECHO = 5; // words. A person can answer "best rated" with her words, but not with a whole sentence of hers
 const WAIT_LINE_AFTER = 3000; // milliseconds without an answer
+export const END_AFTER = 1200; // milliseconds of silence after the last word
 const NOT_HEARD_AFTER = 5000; // milliseconds without a word
 const HINDI = /[\u0900-\u097f]|\b(hai|haan|nahi|kya|kuch|mujhe|mera|chahiye|karo|kar|ek|aur|ke|bhai)\b/i;
 const timer = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -63,7 +64,7 @@ export function isOwnVoice(text, said, at) {
 // interruptedAt is how much of her answer (0 to 1) Genie had said, if the person talked over her.
 // onChange({state, backup, mic, text, problem}) is for the screen. onSaid(share) tells how much of the answer Genie has said.
 // hasBackup: this browser can listen by itself. isReady() asks our server if our voice still works today.
-export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHeard, onChange, onSaid = () => {}, wait = timer }) {
+export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHeard, onChange, onSaid = () => {}, mark = () => {}, wait = timer }) {
   let state = "off";
   let silences = 0;
   let backup = false;
@@ -144,6 +145,7 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
     const myTurn = change("thinking");
     const isInterruption = interruptedAt !== undefined;
     silences = 0;
+    mark("end of speech", sound.lastWord);
     let heard;
     try {
       heard = await hear(sound, isInterruption);
@@ -156,6 +158,7 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
     }
     if (turn !== myTurn) return;
     const isHerself = isInterruption && ((backup && isEcho(heard.text, answer)) || isOwn(heard.text, interruptedAt));
+    mark("final text");
     if (isHerself || !heard.clear || !heard.text) return onNoWords(); // unclear speech never reaches the chat
     pass(withHerName(heard.text), heard.understood, interruptedAt);
   }
@@ -188,6 +191,7 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
       backup,
       onSound() {
         if (turn !== myTurn) return;
+        mark("first sound");
         show({ text: shown || (!canTalkOver ? "Tap Genie to stop her." : backup ? "Talk over me, or tap Genie to stop her." : "You can talk over me.") });
         if (canTalkOver) waitForPerson(myTurn, shown);
       },
@@ -220,7 +224,10 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
   }
 
   return {
-    speak: (text, places) => speak(text, "", null, places),
+    speak(text, places) {
+      mark("answer text");
+      return speak(text, "", null, places);
+    },
     // say: she greets first. heard: the user already said this after "Hey Genie".
     async start({ say, heard } = {}) {
       silences = 0;
@@ -322,7 +329,7 @@ export function createEndOfSpeech(quietest = 1, spoke = false, onBegin = () => {
       spoke = true;
       onBegin();
     }
-    if (spoke && (time - lastLoud > 1200 || time >= 20000)) return "speech";
+    if (spoke && (time - lastLoud > END_AFTER || time >= 20000)) return "speech";
     if (!spoke && ((time >= 8000 && talking === 0) || time >= 20000)) return "silence";
     return null;
   };

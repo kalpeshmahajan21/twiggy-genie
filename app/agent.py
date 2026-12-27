@@ -21,7 +21,7 @@ from app.errors import ServiceError
 from app.hearing import without_name, without_small_talk
 from app.quantity import ASK, Wish, has_number, in_order, one_dish, only_dish, only_polite, without_dropped
 from app.safety import KNOWN_ALLERGENS
-from app.timing import timed
+from app.timing import current, timed
 
 ON_SCREEN = ("dish_id", "name", "price", "rating", "eta_minutes", "restaurant", "restaurant_id")  # what our code remembers of a card
 MAX_TOOL_CALLS = 8
@@ -342,7 +342,7 @@ async def run_tool(turn, name, args, refused=None):
     if refused:
         ok, result = False, refused
     else:
-        with timed(f"tool {name}" if name in turn.tool_names else "tool unknown"):
+        with timed(f"tool {name}" if name in turn.tool_names else "tool unknown", "tools"):
             ok, result = await call_tool(turn, name, args)
     if not ok:
         log.warning("%s refused: %s", name, result.split("\n")[0])  # the next lines can repeat the user's words
@@ -1133,7 +1133,7 @@ async def run_message(user, token, port, text, emit, tapped, again, interrupted_
     note = {} if interrupted_at is None else {"interrupted_at": interrupted_at}
     deadline = asyncio.get_running_loop().time() + AI_SECONDS
     try:
-        with timed("message"):
+        with timed("message", "message"):
             async with asyncio.timeout(MESSAGE_TIMEOUT_SECONDS):
                 await in_thread(chat_store.save, user, ("user", [{"text": text, **note}]))
                 await answer(user, text, token, port, emit, usage, deadline, tapped, again, interrupted_at)
@@ -1142,7 +1142,7 @@ async def run_message(user, token, port, text, emit, tapped, again, interrupted_
         emit({"type": "error", "message": "Something went wrong. Your cart is safe. Please try again."})
     finally:
         busy_users.discard(user["id"])
-        emit({"type": "done", "usage": usage})
+        emit({"type": "done", "usage": usage, "timing": current.get().milliseconds()})
 
 
 def start_message(user, token, port, text, tapped=None, again=None, interrupted_at=None):

@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import * as photos from "../app/photos.js";
 import { draw } from "./draw.js";
+import { createTimes } from "../app/voice_times.js";
 
 const read = (file) => readFileSync(new URL(`../app/${file}`, import.meta.url), "utf8");
 
@@ -62,4 +63,19 @@ test("two dishes in one order are two rows, each with its photo, name, quantity 
   }
   assert.ok(!html.includes("2 dishes"));
   assert.ok(html.includes("3 plates, about 30 min"));
+});
+
+// ---------- Part C: where the time goes ----------
+
+test("the times of one spoken sentence are counted from the last word", () => {
+  const shown = [];
+  let clock = 1000;
+  const times = createTimes({ now: () => clock, show: (line) => shown.push(line) });
+  times.mark("end of speech", 1000);
+  clock = 2700; times.mark("final text");
+  clock = 3900; times.mark("answer text"); times.server({ database: 300, all: 900 });
+  clock = 4600; times.mark("first sound"); times.mark("first sound");
+  assert.deepEqual(shown, [{ "final text": 1700, "answer text": 2900, "first sound": 3600, server: { database: 300, all: 900 } }]);
+  times.mark("first sound"); // she speaks without a question: nothing to count
+  assert.equal(shown.length, 1);
 });

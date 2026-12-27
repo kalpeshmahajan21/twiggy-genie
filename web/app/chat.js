@@ -236,6 +236,7 @@ export default function Chat({ page, invite, onInvited, onLogOut }) {
           setList((old) => cardsOnPage(old, ids));
           answer += event.text;
         }
+        if (event.type === "done") voice.current?.times.server(event.timing);
         if (event.type === "error") answer = `${event.message}\n`;
         if (event.type === "tool_start" && answer) answer += "\n"; // what comes after a step is a new sentence
       });

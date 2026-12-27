@@ -7,6 +7,7 @@ from app.hindi_food import to_english
 from tests.test_chat import call, chat, no_ai, of_type, quantities, reply, script, tool_ends  # noqa: F401
 from tests.test_choices import bill, pune  # noqa: F401
 from tests.test_live_bugs import billed  # noqa: F401
+from tests.test_live_speech import SITE, SPEECH, sarvam, token  # noqa: F401
 from tests.test_orders import count_orders
 
 
@@ -203,3 +204,31 @@ def test_something_spicy_comes_from_our_data(pune, text):
 @pytest.mark.parametrize("text", ["Is it spicy?", "not spicy", "something not too spicy", "teekha hai kya?", "less spicy"])
 def test_a_question_about_spice_is_not_a_search(text):
     assert options.look(text) is None
+
+
+# ---------- Part C: where the time goes ----------
+
+def test_every_answer_says_how_long_each_step_took(pune, server):
+    user, say, _ = pune
+    header = user.get("/api/me").headers["server-timing"]
+    assert "database;dur=" in header and "all;dur=" in header and "-" not in header
+    steps = say("mysore masala dosa")[-1]["timing"]
+    assert {"database", "database_calls", "tools", "all"} <= set(steps) and "model" not in steps
+    assert all(isinstance(value, int) for value in steps.values()) and steps["all"] >= steps["tools"]
+
+
+def test_the_browser_may_read_the_times(server):
+    import httpx2
+    answer = httpx2.get(server + "/api/me", headers={"Origin": "http://localhost:3000"})
+    assert "server-timing" in answer.headers["access-control-expose-headers"].lower() and "server-timing" in answer.headers
+
+
+def test_the_live_words_say_how_long_the_reading_took(client, make_user, sarvam):
+    sarvam("do masala", "दो मसाला डोसा")
+    with client.websocket_connect("/api/voice/live", headers=SITE) as socket:
+        socket.send_json({"token": token(make_user())})
+        socket.send_bytes(SPEECH)
+        socket.send_json({"end": True})
+        while (answer := socket.receive_json())["type"] != "heard":
+            pass
+    assert "reading" in answer["timing"]

@@ -1,9 +1,12 @@
 """Database connections. Nothing connects until the first query."""
 import os
+from contextlib import contextmanager
 
 from dotenv import load_dotenv
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
+
+from app.timing import counted
 
 load_dotenv()
 
@@ -27,9 +30,11 @@ def get_pool():
     return _pool
 
 
+@contextmanager
 def transaction():
     """Use as `with transaction() as conn:`. Commits at the end, undoes everything on error."""
-    return get_pool().connection()
+    with counted("database"), get_pool().connection() as conn:
+        yield conn
 
 
 def close_pool():
