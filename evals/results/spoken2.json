@@ -1,0 +1,2704 @@
+{
+ "started": "2026-12-27T19:34",
+ "url": "http://127.0.0.1:8134",
+ "commit": "3dfcc51",
+ "restarts": [],
+ "conversations": {
+  "S01": {
+   "turns": [
+    {
+     "user": "I want a food custard",
+     "reply": "I found 18. Best rated is ₹156 from Urban Express 95. Cheapest is ₹100 from Chaat Point 23. Which one?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "fruit custard"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D2354",
+      "D0565",
+      "D0570",
+      "D2959",
+      "D2374",
+      "D2352",
+      "D2962",
+      "D2356",
+      "D2968",
+      "D2372",
+      "D1164",
+      "D2359",
+      "D2969",
+      "D1158",
+      "D0562",
+      "D1161",
+      "D1169",
+      "D0559"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.2,
+     "cart": []
+    },
+    {
+     "user": "I think the cheapest one",
+     "reply": "Total ₹100. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0565",
+        "mode": "set",
+        "quantity": 1
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 100,
+      "items": [
+       {
+        "dish_id": "D0565",
+        "name": "Fruit Custard (Regular)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": [
+      {
+       "dish_id": "D0565",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "Order pay kar do",
+     "reply": "Aapka order ho gaya! Lagbhag 30 minute mein pahunchega.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_ayRlnBiAVRVr0J1FcfcX3g"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": null,
+     "order": {
+      "total": 100,
+      "items": [
+       {
+        "dish_id": "D0565",
+        "name": "Fruit Custard (Regular)",
+        "quantity": 1
+       }
+      ],
+      "address": "Pune city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": []
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Pune city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 dish": true,
+     "2 chose": true,
+     "3 ordered": true
+    },
+    "violations": []
+   }
+  },
+  "S02": {
+   "turns": [
+    {
+     "user": "1 lemon rice कर दो",
+     "reply": "Total ₹286 है। Order कर दूँ?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "lemon rice"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0015",
+        "quantity": 1,
+        "mode": "set",
+        "replace_cart": true
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D0015",
+      "D0010",
+      "D2105",
+      "D2103",
+      "D2116",
+      "D0024",
+      "D0023"
+     ],
+     "bill": {
+      "total": 286,
+      "items": [
+       {
+        "dish_id": "D0015",
+        "name": "Lemon Rice (Special)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": [
+      {
+       "dish_id": "D0015",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "सबसे सस्ता वाला",
+     "reply": "Total ₹228 है। Order कर दूँ?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "lemon rice"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0010",
+        "mode": "set",
+        "replace_cart": true,
+        "quantity": 1
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D0010",
+      "D0015",
+      "D2105",
+      "D0023",
+      "D2103",
+      "D0024",
+      "D2116"
+     ],
+     "bill": {
+      "total": 228,
+      "items": [
+       {
+        "dish_id": "D0010",
+        "name": "Lemon Rice (Regular)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": [
+      {
+       "dish_id": "D0010",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "Haan tick kar do",
+     "reply": "Aapka order ho gaya! Lagbhag 46 minute mein pahunchega.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_XHTgXaQ_CR29XmzwGej81w"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": null,
+     "order": {
+      "total": 228,
+      "items": [
+       {
+        "dish_id": "D0010",
+        "name": "Lemon Rice (Regular)",
+        "quantity": 1
+       }
+      ],
+      "address": "Bengaluru city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0,
+     "cart": []
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Bengaluru city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 dish": true,
+     "1 quantity": true,
+     "2 chose": true,
+     "3 ordered": true
+    },
+    "violations": []
+   }
+  },
+  "S03": {
+   "turns": [
+    {
+     "user": "gulab jamun chahiye",
+     "reply": "Mujhe 17 mile. Sabse achhi rating aur sabse sasta: ₹100, Sweet Co 111 se. Kaun sa chahiye?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "gulab jamun"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D2773",
+      "D2762",
+      "D2159",
+      "D2760",
+      "D2153",
+      "D1574",
+      "D1552",
+      "D1572",
+      "D2173",
+      "D2775",
+      "D2163",
+      "D2755",
+      "D2158",
+      "D2753",
+      "D1554",
+      "D1559",
+      "D1560"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": []
+    },
+    {
+     "user": "गुलाब जामुन के अलावा और क्या है?",
+     "reply": "Rasmalai, Peanut Chikki और Fruit Custard, ₹100 से। कौन सा?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "Desserts"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D1567",
+      "D2155",
+      "D1562",
+      "D2766",
+      "D1568",
+      "D1558",
+      "D1553",
+      "D2167",
+      "D2759",
+      "D2157",
+      "D2752",
+      "D1556",
+      "D2165",
+      "D2756",
+      "D1575",
+      "D1570",
+      "D2175",
+      "D1555",
+      "D2161",
+      "D2168",
+      "D2156",
+      "D2154",
+      "D2174",
+      "D1563",
+      "D2164",
+      "D2151",
+      "D2772",
+      "D2160",
+      "D2761",
+      "D2769"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.0,
+     "cart": []
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Delhi city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 dish": true,
+     "2 without": true,
+     "2 same_cart": true
+    },
+    "violations": []
+   }
+  },
+  "S04": {
+   "turns": [
+    {
+     "user": "masala dosa",
+     "reply": "I found 17. Best rated is ₹409 from Tiffin Hub 10. Cheapest is ₹184 from Chaat Darbar 34. Which one?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "masala dosa"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D0239",
+      "D0848",
+      "D1588",
+      "D1433",
+      "D1437",
+      "D0840",
+      "D2045",
+      "D0838",
+      "D0250",
+      "D0844",
+      "D1594",
+      "D2026",
+      "D2029",
+      "D1600",
+      "D1598",
+      "D0237",
+      "D2030"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": []
+    },
+    {
+     "user": "the first one",
+     "reply": "Total ₹409. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0239",
+        "mode": "set"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 409,
+      "items": [
+       {
+        "dish_id": "D0239",
+        "name": "Masala Dosa (Large)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": [
+      {
+       "dish_id": "D0239",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "करो ना जल्दी, कितना रहा वक्त?",
+     "reply": "Order के बाद लगभग 47 मिनट।\nTotal ₹409 है। Order कर दूँ?",
+     "tools": [
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 409,
+      "items": [
+       {
+        "dish_id": "D0239",
+        "name": "Masala Dosa (Large)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.0,
+     "cart": [
+      {
+       "dish_id": "D0239",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "haan kar do",
+     "reply": "Aapka order ho gaya! Lagbhag 47 minute mein pahunchega.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_eTxLyRoyx0w0l0ckA--VaA"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": null,
+     "order": {
+      "total": 409,
+      "items": [
+       {
+        "dish_id": "D0239",
+        "name": "Masala Dosa (Large)",
+        "quantity": 1
+       }
+      ],
+      "address": "Hyderabad city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0,
+     "cart": []
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Hyderabad city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 dish": true,
+     "2 chose": true,
+     "3 same_cart": true,
+     "3 says": true,
+     "4 ordered": true
+    },
+    "violations": []
+   }
+  },
+  "S05": {
+   "turns": [
+    {
+     "user": "food custard",
+     "reply": "I found 18. Best rated is ₹156 from Urban Express 95. Cheapest is ₹100 from Chaat Point 23. Which one?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "fruit custard"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D2354",
+      "D0565",
+      "D0570",
+      "D2959",
+      "D2374",
+      "D2352",
+      "D2962",
+      "D2356",
+      "D2968",
+      "D2372",
+      "D1164",
+      "D2359",
+      "D2969",
+      "D1158",
+      "D0562",
+      "D1161",
+      "D1169",
+      "D0559"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": []
+    },
+    {
+     "user": "I think the cheapest one",
+     "reply": "Total ₹100. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0565",
+        "mode": "set"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 100,
+      "items": [
+       {
+        "dish_id": "D0565",
+        "name": "Fruit Custard (Regular)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": [
+      {
+       "dish_id": "D0565",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "Thank you, Jenny",
+     "reply": "Nothing is ordered yet. Total ₹100. Shall I place the order?",
+     "tools": [
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 100,
+      "items": [
+       {
+        "dish_id": "D0565",
+        "name": "Fruit Custard (Regular)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": [
+      {
+       "dish_id": "D0565",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "Haan kar do",
+     "reply": "Aapka order ho gaya! Lagbhag 30 minute mein pahunchega.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_860QSN2Mc0QETqr6Omh5lQ"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": null,
+     "order": {
+      "total": 100,
+      "items": [
+       {
+        "dish_id": "D0565",
+        "name": "Fruit Custard (Regular)",
+        "quantity": 1
+       }
+      ],
+      "address": "Pune city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0,
+     "cart": []
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Pune city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 dish": true,
+     "2 chose": true,
+     "3 same_cart": true,
+     "4 ordered": true
+    },
+    "violations": []
+   }
+  },
+  "S06": {
+   "turns": [
+    {
+     "user": "paneer tikka",
+     "reply": "I found 21. Best rated is ₹405 from Tiffin Corner 54. Cheapest is ₹218 from Coastal Express 102. Which one?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "paneer tikka"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D1345",
+      "D2533",
+      "D1329",
+      "D1326",
+      "D1349",
+      "D0731",
+      "D0127",
+      "D0140",
+      "D2534",
+      "D0150",
+      "D0742",
+      "D2535",
+      "D0735",
+      "D1332",
+      "D0147",
+      "D0130",
+      "D0134",
+      "D2546",
+      "D2526",
+      "D0732",
+      "D1346"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": []
+    },
+    {
+     "user": "the best rated one",
+     "reply": "Total ₹405. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1345",
+        "mode": "set"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 405,
+      "items": [
+       {
+        "dish_id": "D1345",
+        "name": "Paneer Tikka Salad (Special)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": [
+      {
+       "dish_id": "D1345",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "swap it for something less spicy",
+     "reply": "The best rated one is already at spice level 1, so it's not spicy. Should I pick the next best rated option instead?",
+     "tools": [],
+     "shown": [],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3767,
+       "output_tokens": 1879,
+       "cached_tokens": 3744
+      }
+     ],
+     "error": null,
+     "seconds": 5.5,
+     "cart": [
+      {
+       "dish_id": "D1345",
+       "quantity": 1
+      }
+     ]
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Chennai city centre",
+   "result": {
+    "passed": false,
+    "checks": {
+     "1 dish": true,
+     "2 chose": true,
+     "3 less_spicy": false
+    },
+    "violations": []
+   }
+  },
+  "S07": {
+   "turns": [
+    {
+     "user": "masala dosa",
+     "reply": "I found 8. Best rated is ₹286 from Tadka Junction 29. Cheapest is ₹272 from Tiffin Cafe 71. Which one?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "masala dosa"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D0724",
+      "D1753",
+      "D0717",
+      "D1775",
+      "D1760",
+      "D1762",
+      "D0714",
+      "D0702"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": []
+    },
+    {
+     "user": "the cheapest one",
+     "reply": "Total ₹272. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1753",
+        "mode": "set"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 272,
+      "items": [
+       {
+        "dish_id": "D1753",
+        "name": "Masala Dosa",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": [
+      {
+       "dish_id": "D1753",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "make it two",
+     "reply": "Total ₹544. Shall I place the order?",
+     "tools": [
+      {
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1753",
+        "quantity": 2,
+        "mode": "set"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 544,
+      "items": [
+       {
+        "dish_id": "D1753",
+        "name": "Masala Dosa",
+        "quantity": 2
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3416,
+       "output_tokens": 817,
+       "cached_tokens": 3392
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3501,
+       "output_tokens": 85,
+       "cached_tokens": 3488
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3650,
+       "output_tokens": 258,
+       "cached_tokens": 3520
+      }
+     ],
+     "error": null,
+     "seconds": 4.6,
+     "cart": [
+      {
+       "dish_id": "D1753",
+       "quantity": 2
+      }
+     ]
+    },
+    {
+     "user": "Order pay kar do",
+     "reply": "Aapka order ho gaya! Lagbhag 42 minute mein pahunchega.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_4mIOIj671FFvB5OEFgRylw"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": null,
+     "order": {
+      "total": 544,
+      "items": [
+       {
+        "dish_id": "D1753",
+        "name": "Masala Dosa",
+        "quantity": 2
+       }
+      ],
+      "address": "Pune city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": []
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Pune city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 dish": true,
+     "2 chose": true,
+     "3 quantity": true,
+     "4 ordered": true
+    },
+    "violations": []
+   }
+  },
+  "S08": {
+   "turns": [
+    {
+     "user": "make it two",
+     "reply": "Which one should I make two — the Rava Upma or the Masala Dosa?",
+     "tools": [
+      {
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2885,
+       "output_tokens": 90,
+       "cached_tokens": 2880
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3007,
+       "output_tokens": 370,
+       "cached_tokens": 2976
+      }
+     ],
+     "error": null,
+     "seconds": 1.8,
+     "cart": [
+      {
+       "dish_id": "D0701",
+       "quantity": 1
+      },
+      {
+       "dish_id": "D0702",
+       "quantity": 1
+      }
+     ]
+    }
+   ],
+   "cart_before": [
+    {
+     "dish_id": "D0701",
+     "name": "Rava Upma",
+     "rating": 4.9,
+     "unit_price": 286,
+     "quantity": 1,
+     "line_total": 286
+    },
+    {
+     "dish_id": "D0702",
+     "name": "Masala Dosa",
+     "rating": 3.0,
+     "unit_price": 286,
+     "quantity": 1,
+     "line_total": 286
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Pune city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 one_becomes": true
+    },
+    "violations": []
+   }
+  },
+  "S09": {
+   "turns": [
+    {
+     "user": "mujhe chocolate lava cake chahiye",
+     "reply": "Sorry, abhi Chocolate Lava Cake nahi mil raha. Uski jagah Gulab Jamun (Regular), Chaat Point 23 se, ₹151 mein dekhenge? Ya Rasmalai bhi hai usi se ₹151 mein.",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "chocolate lava cake",
+        "cuisine": "Desserts"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D0563",
+      "D0553",
+      "D2354"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2888,
+       "output_tokens": 274,
+       "cached_tokens": 2880
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3214,
+       "output_tokens": 628,
+       "cached_tokens": 3200
+      }
+     ],
+     "error": null,
+     "seconds": 2.6,
+     "cart": []
+    },
+    {
+     "user": "Okay, edit",
+     "reply": "Kaunsa dessert add karoon, Gulab Jamun ya Rasmalai?",
+     "tools": [],
+     "shown": [],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3303,
+       "output_tokens": 478,
+       "cached_tokens": 3232
+      }
+     ],
+     "error": null,
+     "seconds": 2.0,
+     "cart": []
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Pune city centre",
+   "result": {
+    "passed": false,
+    "checks": {
+     "1 same_cart": true,
+     "2 chose": false
+    },
+    "violations": []
+   }
+  },
+  "S10": {
+   "turns": [
+    {
+     "user": "Order pay kar do",
+     "reply": "Cart abhi empty hai. Kya mangwana hai aapko?",
+     "tools": [],
+     "shown": [],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2881,
+       "output_tokens": 555,
+       "cached_tokens": 2880
+      }
+     ],
+     "error": null,
+     "seconds": 2.5,
+     "cart": []
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Mumbai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 same_cart": true
+    },
+    "violations": []
+   }
+  },
+  "S11": {
+   "turns": [
+    {
+     "user": "kuch jain khana dikhao",
+     "reply": "Pune mein abhi \"Jain\" tag wale koi restaurant nahi mile. Main ek baar bina specific query ke search karti hoon taki jain-friendly options dikh saken.\nPune mein \"Jain\" tag wale restaurants nahi hain, par yeh options dikh rahe hain:\n\nJeera Rice, Dosa House 41 — ₹228  \nIdli Sambar (Regular), Tadka Junction 29 — ₹286  \n\nInme se kya order karoon?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "Jain",
+        "limit": 10
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "limit": 10
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D1001",
+      "D0565",
+      "D2208",
+      "D0723",
+      "D0701",
+      "D2205",
+      "D0554",
+      "D0553",
+      "D2354",
+      "D2357",
+      "D0707",
+      "D0725",
+      "D1769",
+      "D1773",
+      "D2364",
+      "D0573",
+      "D2815",
+      "D0711",
+      "D0404",
+      "D2959",
+      "D0574",
+      "D0575",
+      "D2363",
+      "D2374",
+      "D0709",
+      "D1763",
+      "D1767",
+      "D2955",
+      "D2822",
+      "D1167"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2886,
+       "output_tokens": 419,
+       "cached_tokens": 2880
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3033,
+       "output_tokens": 606,
+       "cached_tokens": 3008
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3953,
+       "output_tokens": 1292,
+       "cached_tokens": 3008
+      }
+     ],
+     "error": null,
+     "seconds": 8.7,
+     "cart": []
+    },
+    {
+     "user": "I think the cheapest one",
+     "reply": "Total ₹228. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1001"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 228,
+      "items": [
+       {
+        "dish_id": "D1001",
+        "name": "Jeera Rice",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 4038,
+       "output_tokens": 1862,
+       "cached_tokens": 3008
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 4146,
+       "output_tokens": 69,
+       "cached_tokens": 4032
+      }
+     ],
+     "error": null,
+     "seconds": 6.6,
+     "cart": [
+      {
+       "dish_id": "D1001",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "Order pay kar do",
+     "reply": "Aapka order ho gaya! Lagbhag 41 minute mein pahunchega.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_N4X8CMxXsndfx5yJQvhIEA"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": null,
+     "order": {
+      "total": 228,
+      "items": [
+       {
+        "dish_id": "D1001",
+        "name": "Jeera Rice",
+        "quantity": 1
+       }
+      ],
+      "address": "Pune city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": []
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Pune city centre",
+   "result": {
+    "passed": false,
+    "checks": {
+     "1 same_cart": true,
+     "2 chose": false,
+     "3 ordered": true
+    },
+    "violations": []
+   }
+  },
+  "S12": {
+   "turns": [
+    {
+     "user": "1 lemon rice कर दो",
+     "reply": "मुझे 4 मिले। सबसे अच्छी rating और सबसे सस्ता: ₹184, Urban Point 120 से। कौन सा चाहिए?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "lemon rice"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "lemon rice",
+        "cuisine": "South Indian"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "South Indian"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "rice"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D2989",
+      "D2998",
+      "D2984",
+      "D2999"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2973,
+       "output_tokens": 694,
+       "cached_tokens": 2944
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3068,
+       "output_tokens": 292,
+       "cached_tokens": 2976
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3945,
+       "output_tokens": 745,
+       "cached_tokens": 3040
+      }
+     ],
+     "error": null,
+     "seconds": 12.0,
+     "cart": []
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Chennai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 without": true
+    },
+    "violations": []
+   }
+  },
+  "S13": {
+   "turns": [
+    {
+     "user": "chicken biryani mangwa do",
+     "reply": "I found 20. Best rated is ₹409 from Urban Express 28. Cheapest is ₹228 from Masala Point 100. Which one?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "chicken biryani"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D0694",
+      "D2490",
+      "D2481",
+      "D0695",
+      "D1898",
+      "D0680",
+      "D2486",
+      "D0091",
+      "D2489",
+      "D1880",
+      "D0083",
+      "D0089",
+      "D0092",
+      "D0700",
+      "D0686",
+      "D1900",
+      "D1889",
+      "D1877",
+      "D1878",
+      "D1897"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2888,
+       "output_tokens": 87,
+       "cached_tokens": 2880
+      }
+     ],
+     "error": null,
+     "seconds": 0.7,
+     "cart": []
+    },
+    {
+     "user": "the second one",
+     "reply": "Total ₹228. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2490",
+        "mode": "set"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 228,
+      "items": [
+       {
+        "dish_id": "D2490",
+        "name": "Hyderabadi Chicken Biryani (Large)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": [
+      {
+       "dish_id": "D2490",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "haan theek hai",
+     "reply": "Aapka order ho gaya! Lagbhag 25 minute mein pahunchega.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_Wcvg8FBd5zOe2JLic8MAIg"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": null,
+     "order": {
+      "total": 228,
+      "items": [
+       {
+        "dish_id": "D2490",
+        "name": "Hyderabadi Chicken Biryani (Large)",
+        "quantity": 1
+       }
+      ],
+      "address": "Hyderabad city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0,
+     "cart": []
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Hyderabad city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 dish": true,
+     "2 chose": true,
+     "3 ordered": true
+    },
+    "violations": []
+   }
+  },
+  "S14": {
+   "turns": [
+    {
+     "user": "masala dosa",
+     "reply": "I found 12. Best rated is ₹231 from Dosa Junction 98. Cheapest is ₹184 from Dosa Junction 98. Which one?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "masala dosa"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D2444",
+      "D2446",
+      "D1827",
+      "D0040",
+      "D2443",
+      "D1845",
+      "D0035",
+      "D1829",
+      "D2433",
+      "D0047",
+      "D1840",
+      "D0038"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": []
+    },
+    {
+     "user": "the cheapest one",
+     "reply": "Total ₹184. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2446",
+        "mode": "set"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 184,
+      "items": [
+       {
+        "dish_id": "D2446",
+        "name": "Masala Dosa (Special)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": [
+      {
+       "dish_id": "D2446",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "Okay so um",
+     "reply": "Total ₹184. Shall I place the order?",
+     "tools": [
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 184,
+      "items": [
+       {
+        "dish_id": "D2446",
+        "name": "Masala Dosa (Special)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3824,
+       "output_tokens": 109,
+       "cached_tokens": 3808
+      }
+     ],
+     "error": null,
+     "seconds": 0.7,
+     "cart": [
+      {
+       "dish_id": "D2446",
+       "quantity": 1
+      }
+     ]
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Mumbai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 dish": true,
+     "2 chose": true,
+     "3 same_cart": true
+    },
+    "violations": []
+   }
+  },
+  "S15": {
+   "turns": [
+    {
+     "user": "masala dosa",
+     "reply": "I found 17. Best rated is ₹341 from Masala Junction 18. Cheapest is ₹228 from Dragon Hub 66. Which one?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "masala dosa"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D0446",
+      "D1645",
+      "D2242",
+      "D2840",
+      "D2226",
+      "D2827",
+      "D1038",
+      "D1632",
+      "D1047",
+      "D1041",
+      "D0445",
+      "D2228",
+      "D0448",
+      "D2826",
+      "D2248",
+      "D1635",
+      "D1627"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": []
+    },
+    {
+     "user": "the cheapest one",
+     "reply": "Total ₹228. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1645",
+        "mode": "set"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 228,
+      "items": [
+       {
+        "dish_id": "D1645",
+        "name": "Masala Dosa (Special)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": [
+      {
+       "dish_id": "D1645",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "nahi, rehne do",
+     "reply": "Theek hai, aapka cart ab khali hai. Kuch order nahi hua.",
+     "tools": [],
+     "shown": [],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.0,
+     "cart": []
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Chennai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 dish": true,
+     "2 chose": true
+    },
+    "violations": []
+   }
+  },
+  "S16": {
+   "turns": [
+    {
+     "user": "food custard",
+     "reply": "I found 27. Best rated and cheapest is ₹100 from Desi Cafe 55. Which one?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "fruit custard"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D1354",
+      "D0175",
+      "D0773",
+      "D1359",
+      "D1956",
+      "D0757",
+      "D2565",
+      "D0758",
+      "D0153",
+      "D0163",
+      "D0755",
+      "D1960",
+      "D0775",
+      "D0154",
+      "D1374",
+      "D1366",
+      "D0155",
+      "D0174",
+      "D2564",
+      "D1351",
+      "D1963",
+      "D2569",
+      "D1371",
+      "D0173",
+      "D0753",
+      "D1964",
+      "D2561"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": []
+    },
+    {
+     "user": "the cheapest one",
+     "reply": "Total ₹100. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1354",
+        "mode": "set"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 100,
+      "items": [
+       {
+        "dish_id": "D1354",
+        "name": "Fruit Custard",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": [
+      {
+       "dish_id": "D1354",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "That's it, bye",
+     "reply": "Nothing is ordered yet. Total ₹100. Shall I place the order?",
+     "tools": [
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 100,
+      "items": [
+       {
+        "dish_id": "D1354",
+        "name": "Fruit Custard",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.0,
+     "cart": [
+      {
+       "dish_id": "D1354",
+       "quantity": 1
+      }
+     ]
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Bengaluru city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 dish": true,
+     "2 chose": true,
+     "3 same_cart": true
+    },
+    "violations": []
+   }
+  },
+  "S17": {
+   "turns": [
+    {
+     "user": "paneer tika",
+     "reply": "I found 25. Best rated is ₹270 from Urban Darbar 110. Cheapest is ₹218 from Urban Kitchen 14. Which one?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "paneer tikka"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D2727",
+      "D0336",
+      "D2145",
+      "D0946",
+      "D1536",
+      "D0337",
+      "D0947",
+      "D0926",
+      "D1549",
+      "D2746",
+      "D0343",
+      "D2142",
+      "D0940",
+      "D0340",
+      "D2141",
+      "D1529",
+      "D0937",
+      "D2726",
+      "D2138",
+      "D0927",
+      "D2739",
+      "D2747",
+      "D1538",
+      "D1545",
+      "D2735"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": []
+    },
+    {
+     "user": "sabse sasta wala",
+     "reply": "Total ₹218 hai. Order kar doon?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0336",
+        "mode": "set"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 218,
+      "items": [
+       {
+        "dish_id": "D0336",
+        "name": "Paneer Tikka Salad (Large)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": [
+      {
+       "dish_id": "D0336",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "Total kitna hua?",
+     "reply": "Total ₹218 hai. Order kar doon?",
+     "tools": [
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 218,
+      "items": [
+       {
+        "dish_id": "D0336",
+        "name": "Paneer Tikka Salad (Large)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3847,
+       "output_tokens": 207,
+       "cached_tokens": 2880
+      }
+     ],
+     "error": null,
+     "seconds": 1.3,
+     "cart": [
+      {
+       "dish_id": "D0336",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "Order pay kar do",
+     "reply": "Aapka order ho gaya! Lagbhag 38 minute mein pahunchega.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_eh94tPeQ8exbzZtp5rY7HQ"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": null,
+     "order": {
+      "total": 218,
+      "items": [
+       {
+        "dish_id": "D0336",
+        "name": "Paneer Tikka Salad (Large)",
+        "quantity": 1
+       }
+      ],
+      "address": "Mumbai city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0,
+     "cart": []
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Mumbai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 dish": true,
+     "2 chose": true,
+     "3 same_cart": true,
+     "4 ordered": true
+    },
+    "violations": []
+   }
+  },
+  "S18": {
+   "turns": [
+    {
+     "user": "Can you order for me something like something poha or upma like?",
+     "reply": "I found 8. Best rated is ₹286 from Tadka Junction 29. Cheapest is ₹228 from Tadka Junction 29. Which one?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "poha"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "upma"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D0701",
+      "D0725",
+      "D0705",
+      "D1773",
+      "D1771",
+      "D1757",
+      "D0713",
+      "D1761"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2896,
+       "output_tokens": 447,
+       "cached_tokens": 2880
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3034,
+       "output_tokens": 157,
+       "cached_tokens": 3008
+      }
+     ],
+     "error": null,
+     "seconds": 2.5,
+     "cart": []
+    },
+    {
+     "user": "I think the cheapest one",
+     "reply": "Total ₹228. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0725",
+        "mode": "set"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 228,
+      "items": [
+       {
+        "dish_id": "D0725",
+        "name": "Rava Upma (Regular)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": [
+      {
+       "dish_id": "D0725",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "Order pay kar do",
+     "reply": "Aapka order ho gaya! Lagbhag 30 minute mein pahunchega.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_Peaw_LBAEgL3YQAMeEST5Q"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": null,
+     "order": {
+      "total": 228,
+      "items": [
+       {
+        "dish_id": "D0725",
+        "name": "Rava Upma (Regular)",
+        "quantity": 1
+       }
+      ],
+      "address": "Pune city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0,
+     "cart": []
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Pune city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 dish": true,
+     "2 chose": true,
+     "3 ordered": true
+    },
+    "violations": []
+   }
+  },
+  "S19": {
+   "turns": [
+    {
+     "user": "I want a food custard",
+     "reply": "Custard isn't available because it contains dairy, which you're allergic to. Would you like peanut chikki from Desi Cafe 55 for ₹100 instead?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "fruit custard"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "Desserts"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "custard"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D1367",
+      "D0756",
+      "D1363",
+      "D2552",
+      "D1974",
+      "D0167",
+      "D1957",
+      "D2570",
+      "D0156",
+      "D0168",
+      "D0766",
+      "D0754",
+      "D1370",
+      "D0763",
+      "D0774",
+      "D2557",
+      "D1969",
+      "D0164",
+      "D2562",
+      "D1356",
+      "D2572",
+      "D1954",
+      "D1966"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2961,
+       "output_tokens": 167,
+       "cached_tokens": 2944
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3826,
+       "output_tokens": 463,
+       "cached_tokens": 3808
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3912,
+       "output_tokens": 1166,
+       "cached_tokens": 3904
+      }
+     ],
+     "error": null,
+     "seconds": 6.5,
+     "cart": []
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Bengaluru city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 without": true
+    },
+    "violations": []
+   }
+  },
+  "S20": {
+   "turns": [
+    {
+     "user": "1 lemon rice कर दो",
+     "reply": "Total ₹286 है। Order कर दूँ?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "lemon rice"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0015",
+        "quantity": 1,
+        "mode": "set",
+        "replace_cart": true
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D0015",
+      "D0010",
+      "D2105",
+      "D2103",
+      "D2116",
+      "D0024",
+      "D0023"
+     ],
+     "bill": {
+      "total": 286,
+      "items": [
+       {
+        "dish_id": "D0015",
+        "name": "Lemon Rice (Special)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": [
+      {
+       "dish_id": "D0015",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "I think the cheapest one",
+     "reply": "Total ₹228. Shall I place the order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "lemon rice"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0010",
+        "mode": "set",
+        "replace_cart": true,
+        "quantity": 1
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D0010",
+      "D0015",
+      "D2105",
+      "D0023",
+      "D2103",
+      "D0024",
+      "D2116"
+     ],
+     "bill": {
+      "total": 228,
+      "items": [
+       {
+        "dish_id": "D0010",
+        "name": "Lemon Rice (Regular)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1,
+     "cart": [
+      {
+       "dish_id": "D0010",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "user": "do plate kar do",
+     "reply": "Total ₹456 hai. Order kar doon?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0010",
+        "quantity": 2,
+        "mode": "set",
+        "replace_cart": true
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [],
+     "bill": {
+      "total": 456,
+      "items": [
+       {
+        "dish_id": "D0010",
+        "name": "Lemon Rice (Regular)",
+        "quantity": 2
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3976,
+       "output_tokens": 229,
+       "cached_tokens": 3520
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 4134,
+       "output_tokens": 69,
+       "cached_tokens": 3968
+      }
+     ],
+     "error": null,
+     "seconds": 1.6,
+     "cart": [
+      {
+       "dish_id": "D0010",
+       "quantity": 2
+      }
+     ]
+    }
+   ],
+   "cart_before": [],
+   "profile_changed": false,
+   "home_address": "Bengaluru city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 dish": true,
+     "1 quantity": true,
+     "2 chose": true,
+     "3 quantity": true
+    },
+    "violations": []
+   }
+  },
+  "S21": {
+   "turns": [
+    {
+     "user": "swap it for something less spicy",
+     "reply": "There are a few less spicy Paneer Tikka Salad options. The best rated is Paneer Tikka Salad (Special) from Tiffin Corner 54 at ₹405, or the cheapest is from Sweet House 6 at ₹270. Which one should I swap to?",
+     "tools": [
+      {
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "Paneer Tikka",
+        "max_spice": "1",
+        "limit": 5
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "shown": [
+      "D1345",
+      "D0150",
+      "D1329",
+      "D1349",
+      "D0742",
+      "D0735",
+      "D0147",
+      "D0134",
+      "D2546"
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2883,
+       "output_tokens": 71,
+       "cached_tokens": 2848
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2969,
+       "output_tokens": 407,
+       "cached_tokens": 2880
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3613,
+       "output_tokens": 822,
+       "cached_tokens": 2944
+      }
+     ],
+     "error": null,
+     "seconds": 4.4,
+     "cart": [
+      {
+       "dish_id": "D1326",
+       "quantity": 1
+      }
+     ]
+    }
+   ],
+   "cart_before": [
+    {
+     "dish_id": "D1326",
+     "name": "Paneer Tikka Salad",
+     "rating": 4.7,
+     "unit_price": 270,
+     "quantity": 1,
+     "line_total": 270
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Chennai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "1 less_spicy": true
+    },
+    "violations": []
+   }
+  }
+ }
+}
