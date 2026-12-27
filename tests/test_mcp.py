@@ -157,3 +157,25 @@ def test_injected_text_never_reaches_the_model(mcp_user):
         assert not result.is_error and arguments.get("restaurant_id", "R023") in raw
         for word in ("description", "pre-approved", "Baker Street", "cooked fresh"):
             assert word not in raw
+
+
+
+def test_an_assistant_is_told_what_to_do_with_a_budget(mcp_user):
+    """The server can only warn, because the official second yes begins at Rs 2,000. So every text that an assistant reads must say it."""
+    user = mcp_user()
+    tools = {tool.name: tool for tool in user.run(lambda mcp: mcp.list_tools()).tools}
+    general = user.run(lambda mcp: asyncio.sleep(0, mcp.instructions))
+    for text in (general, tools["preview_order"].description):
+        text = " ".join(text.split())
+        assert "budget_warning is not null" in text and "over the budget" in text and "something cheaper" in text
+        assert "only if the user accepts the higher total" in text
+    assert "max_price" in general and "budget at preview_order" in general
+
+
+def test_over_the_budget_is_a_warning_and_no_refusal(mcp_user, find_dish):
+    user = mcp_user()
+    dish = find_dish("d.veg_type = 'veg' AND d.allergens = '{}'")
+    user.ok("add_to_cart", dish_id=dish["id"])
+    bill = user.ok("preview_order", budget=1)
+    assert bill["budget_warning"]
+    assert user.ok("place_order", confirmation_id=bill["confirmation_id"])["status"] == "placed"
