@@ -14,6 +14,7 @@ YES_WORDS = {
 }
 # These count only as a whole. "haan do" is not a clear yes, because "do" is also the number two.
 YES_PHRASES = [
+    "order pay kar do", "order pe kar do",  # both heard in real recordings
     "go ahead", "do it", "place it", "place order", "place the order", "place my order", "order it",
     "order place", "kar do", "kar de", "kijiye", "kijie", "kar dijiye", "kar dijie", "mangwa do", "manga do", "theek hai", "thik hai",
     "प्लेस ऑर्डर", "ठीक है", "कर दो", "कर दे", "कर दें", "कीजिए", "कीजिये", "कर दीजिए", "कर दीजिये", "मंगवा दो", "मँगवा दो", "मंगा दो", "मंगवा दीजिए",
@@ -29,6 +30,8 @@ YES_WITH_ORDER = {"एस"}  # how speech recognition can write "yes". Alone it 
 ORDER_WORDS = {"order", "ऑर्डर", "आर्डर"}
 
 
+# "theek kar do" alone can mean "correct it", so it is a yes only together with one
+YES_AND_FINE = re.compile(r" (?:yes|haan|हाँ|हां) (?:theek|thik|tick|ठीक) (?:kar do|कर दो) ")
 AT_ONCE = re.compile(r" (?:right now|right away|immediately) $")  # only at the end: "place the right order" is no yes
 
 
@@ -38,6 +41,7 @@ def is_clear_yes(text):
         return False
     sentence = f" {' '.join(re.sub(r'[.,!;:।]', ' ', normal(text)).split())} "
     sentence = AT_ONCE.sub(" ", sentence)
+    sentence = YES_AND_FINE.sub(" yes ", sentence)
     for phrase in YES_PHRASES:
         sentence = sentence.replace(f" {normal(phrase)} ", " yes ")
     words = set(sentence.split())

@@ -83,6 +83,11 @@ def cuisine_with(user, foods):
     return cuisines.pop() if len(cuisines) == 1 else None
 
 
+def restaurant_names(city):
+    with transaction() as conn:
+        return [row["name"] for row in conn.execute("SELECT name FROM restaurants WHERE city = %s", (city,))]
+
+
 def tapped_dish(city, message):
     """The search words for a message that is exactly "dish from restaurant", as the buttons of the website send it. Else None."""
     with transaction() as conn:

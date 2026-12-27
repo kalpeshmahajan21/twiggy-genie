@@ -16,6 +16,7 @@ QUESTIONS = {  # the order counts: the first one that fits wins
     "last": rf".*{LAST} {ORDER}.*(?:what|kya|क्या)|.*what.*{LAST} {ORDER}",
     "spent": rf".*how much (?:have i|did i|i have|i) (?:spent|spend)|.*{HOW_MUCH} (?:paisa |paise |पैसा |पैसे )?(?:kharch|खर्च)",
     "time": r".*how (?:long|much time|many minutes)|.*(?:kitna|कितना) (?:aur |और )?(?:time|samay|टाइम|समय)|.*(?:kitni|कितनी) (?:der|देर)|"
+            r".*(?:kitna|कितना) (?:\S+ )?(?:waqt|vaqt|वक्त|वक़्त)|"
             r".*(?:kab|कब) (?:tak |तक )?(?:a+y?ega|pahunchega|आएगा|आयेगा|पहुँचेगा|पहुंचेगा)|.*when will (?:it|my (?:food|order)) (?:come|arrive|be here)",
 }
 PAID = re.compile(r".*how (?:did i|have i|did we|is it|was it|is this|was this) (?:pay|paid)|"
@@ -27,6 +28,7 @@ MOST_WORDS = 10  # a longer message says more than the question
 WORDS = {
     "English": {
         "time": "About {minutes} minutes: {rider} is {km} km away.",
+        "bill_time": "About {minutes} minutes after you order.",
         "no_time": "No order is on its way right now.",
         "wallet": "Your demo wallet has Rs {balance:,}.",
         "by_wallet": "You paid Rs {total:,} from your demo wallet.",
@@ -39,6 +41,7 @@ WORDS = {
     },
     "Hinglish": {
         "time": "Lagbhag {minutes} minute: {rider} {km} km door hain.",
+        "bill_time": "Order ke baad lagbhag {minutes} minute.",
         "no_time": "Abhi koi order raaste mein nahi hai.",
         "wallet": "Aapke demo wallet mein Rs {balance:,} hain.",
         "by_wallet": "Aapne demo wallet se Rs {total:,} diye.",
@@ -51,6 +54,7 @@ WORDS = {
     },
     "Hindi in Devanagari script": {
         "time": "लगभग {minutes} मिनट: {rider} {km} km दूर हैं।",
+        "bill_time": "Order के बाद लगभग {minutes} मिनट।",
         "no_time": "अभी कोई order रास्ते में नहीं है।",
         "wallet": "आपके demo wallet में Rs {balance:,} हैं।",
         "by_wallet": "आपने demo wallet से Rs {total:,} दिए।",

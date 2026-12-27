@@ -14,6 +14,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 from app import carts, catalog, chat_store, choices, dish_list, glow, learned, leave_out, llm, location, mood, no_ai, not_possible, options, orders, own_data, refusal, shortcuts, speech, spoken, suggestions, thanks, wallet
 from app.catalog import name_words
+from app.change_words import wants_change
 from app.chat_rules import (ANY_PRICE, OTHER_SCRIPT, WALLET_WORDS, accepts_offer, asks_about_charges, asks_again, bill_text, genie_is_female, in_one_language, is_clear_yes, is_other_script, is_question, money_back_text,
                             only_about_payment, payment_wish, placed_text, remove_bill, remove_charges, remove_health_claims, remove_questions,
                             stated_budget, without_budget)
@@ -621,10 +622,15 @@ async def order_again(turn, order_id):
 async def answer_own_data(turn, message, side_question):
     """The user asked about an order or the wallet. If a bill was waiting for a yes, it is shown again. True if our code answered."""
     text = await in_thread(own_data.answer, turn.user, message, turn.language)
-    if text is None:
+    about_bill = side_question and text is None and own_data.topic(message) == "time"  # "how long will it take?" beside a bill
+    if text is None and not about_bill:
         return False
     if side_question:
         ok, bill = await run_tool(turn, "preview_order", {})
+        if about_bill:
+            if not ok:
+                return False
+            text = own_data.WORDS[turn.language]["bill_time"].format(minutes=bill["eta_minutes"])
         text += f"\n{bill_text(bill, turn.language)}" if ok else ""
     await finish(turn, text)
     return True
@@ -982,7 +988,9 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
             return
         if agreed and await place_agreed(turn, agreed):
             return
-        if await order_from_screen(turn, message):
+        bill_waits = await in_thread(chat_store.bill_was_asked, user)
+        may_change = not bill_waits or wants_change(message, await in_thread(catalog.restaurant_names, user["city"]))
+        if may_change and await order_from_screen(turn, message):
             return
         if await answer_options(turn, message):
             return
@@ -1025,7 +1033,7 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
             try:
                 async with asyncio.timeout_at(deadline):
                     async for kind, value in llm.stream(system, history, [*tools, mood.CARE_TOOL_FOR_MODEL], allow_tools=may_call_tools):
-                        if kind == "text" and not bill and not side_question:  # else we send the text at the end
+                        if kind == "text" and not bill and not side_question and may_change:  # else we send the text at the end
                             waiting += value
                             if "?" not in waiting:  # a question waits until we know that no tool call follows it
                                 ready, waiting = complete_sentences(waiting)
@@ -1052,7 +1060,7 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
             if not calls or not may_call_tools:
                 said = chat_store.message_text(parts)
                 text = clean(said, message, language).strip()
-                if side_question and not bill and not cart_changed:
+                if (side_question or not may_change) and not bill and not cart_changed:
                     # The model only answered. Show the bill again, so the user can still say yes to it.
                     ok, result = await run_tool(turn, "preview_order", {})
                     bill = bill_text(result, language) if ok else ""
@@ -1072,6 +1080,10 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
             answers, money_back, sorry = [], "", ""
             for call in calls:
                 name = call["name"]
+                if name == "add_to_cart" and not may_change:  # nobody asked for another dish, so the same bill waits on
+                    log.warning("add_to_cart refused: the message has no wish to change something")
+                    await ask_yes_again(turn)
+                    return
                 searches += name == "search_restaurants"
                 refused = None
                 if calls_made >= MAX_TOOL_CALLS:
