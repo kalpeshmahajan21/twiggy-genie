@@ -232,7 +232,7 @@ assistant, so there the assistant itself must wait for the yes.
 | Daily limit in rupees for all users together | Works: Rs 5 for voice, then the browser's voice. Rs 3 for Sarvam chat, then Gemini |
 | Map with a rider | Simulated, with a drawn rider on a scooter. The position depends only on our server's clock. "Preview the ride" is a drawing of 10 seconds |
 | Km and minutes on every dish and bill | Works. Without a location they start at the city centre, and the page says so |
-| Fast answers without AI | Our code answers most sentences in 0.5 to 0.9 s on the live site. With the voice, the first sound came 2.1 to 3.3 s after the end of speech in those cases (27 December, recorded sentences). If the AI model is needed, as for a dish that is closed now, it took 4.7 to 5.2 s. So our goal of 3 s is **not always reached** |
+| Fast answers without AI | Our code answers most sentences in 0.5 to 0.9 s on the live site. With the voice, the first sound came 2.1 to 3.3 s after the end of speech in those cases (27 December, recorded sentences). If the AI model is needed, as for a dish that is closed now, it took 4.7 to 5.2 s. In the last test on the same day the cases without AI were slower: 3.6 to 4.4 s for one user, up to 5.4 s for two at once. Our code makes the same number of database calls as before, and we did not find the reason. So our goal of 3 s is **not always reached** |
 | Order updates pushed into the chat by the server (SSE) | Works |
 | "Your usual?" from past orders, with all checks done again | Works |
 | Suggestions by time of day in India | Works |
