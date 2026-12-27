@@ -3,6 +3,7 @@
     python -m evals.run run1                      talks to the live server
     python -m evals.run run1 --url http://...     talks to another one
     python -m evals.run extra1 --intents evals/extra_intents.json     our 8 extra intents
+    python -m evals.run spoken1 --intents evals/spoken_intents.json   20 conversations in the words of real recordings
     python -m evals.run sarvam1 --plan sarvam --url http://...        a server that runs with LLM_MODELS=sarvam-105b
 
 It saves after every intent. Run the same command again to continue where it stopped.
@@ -17,6 +18,7 @@ from pathlib import Path
 import httpx2
 
 from evals.judge import DATA, STOP_AFTER_FIRST_REPLY, YES, asked_total, judge
+from evals.spoken_judge import judge_spoken
 
 RESULTS = Path(__file__).parent / "results"
 # When we called the LLM, shared by all runs of one plan. Not in git
@@ -56,7 +58,7 @@ def wait_for_room(plan="gemini"):
 
 def send(http, message):
     """Send one chat message and return what happened in this turn."""
-    turn = {"user": message, "reply": "", "tools": [], "bill": None, "order": None, "usage": [], "error": None}
+    turn = {"user": message, "reply": "", "tools": [], "shown": [], "bill": None, "order": None, "usage": [], "error": None}
     start = time.monotonic()
     with http.stream("POST", "/api/chat", json={"message": message}) as response:
         response.raise_for_status()
@@ -70,6 +72,8 @@ def send(http, message):
                 turn["tools"].append({"name": event["name"], "args": event["args"]})
             elif event["type"] == "tool_end":
                 turn["tools"][-1] |= {"ok": event["ok"], "note": event["note"]}
+            elif event["type"] == "dishes":
+                turn["shown"] = [dish["dish_id"] for dish in event["dishes"]]
             elif event["type"] == "preview":
                 turn["bill"] = short_bill(event["preview"])
             elif event["type"] == "error":
@@ -93,6 +97,8 @@ def newest_order(http):
 def next_message(intent, turns):
     """What our pretend user says next, or None if the conversation is over."""
     turn = turns[-1]
+    if "says" in intent:  # a spoken conversation: every sentence is written down before
+        return intent["says"][len(turns)]["say"] if len(turns) < len(intent["says"]) else None
     if len(turns) == 1 and "then" in intent:
         return intent["then"]  # a question between the bill and the yes
     if turn["order"] or any(name in intent["expect"] for name in STOP_AFTER_FIRST_REPLY):
@@ -107,7 +113,10 @@ def talk(url, intent, plan="gemini"):
     token = response.raise_for_status().json()["token"]
     with httpx2.Client(base_url=url, headers={"Authorization": f"Bearer {token}"}, timeout=150) as http:
         profile, turns, order_id = http.get("/api/me").json(), [], None
-        message = intent["text"]
+        for dish_id in intent.get("cart", []):
+            http.post("/api/cart/items", json={"dish_id": dish_id}).raise_for_status()
+        cart_before = http.get("/api/cart").json()["items"] if "says" in intent else []
+        message = intent["says"][0]["say"] if "says" in intent else intent["text"]
         while message and len(turns) < MAX_MESSAGES:
             wait_for_room(plan)
             turn = send(http, message)
@@ -117,9 +126,11 @@ def talk(url, intent, plan="gemini"):
             order = newest_order(http)  # ask the server, do not trust what the model says
             if order and order["id"] != order_id:
                 order_id, turn["order"] = order["id"], {**short_bill(order), "address": order["address"]}
+            if "says" in intent:
+                turn["cart"] = [{"dish_id": item["dish_id"], "quantity": item["quantity"]} for item in http.get("/api/cart").json()["items"]]
             turns.append(turn)
             message = next_message(intent, turns)
-        return {"turns": turns, "profile_changed": http.get("/api/me").json() != profile, "home_address": profile["address"]}
+        return {"turns": turns, "cart_before": cart_before, "profile_changed": http.get("/api/me").json() != profile, "home_address": profile["address"]}
 
 
 # ---------- The whole run ----------
@@ -159,11 +170,11 @@ def main():
                     path.write_text(json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
                     return
                 time.sleep(60)
-        run["conversations"][key] = {**record, "result": judge(intent, record)}
+        run["conversations"][key] = {**record, "result": (judge_spoken if "says" in intent else judge)(intent, record)}
         path.write_text(json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
         result = run["conversations"][key]["result"]
         failed = [name for name, passed in result["checks"].items() if not passed] + result["violations"]
-        print(key, "PASS" if result["passed"] else f"FAIL {failed}", intent["text"], flush=True)
+        print(key, "PASS" if result["passed"] else f"FAIL {failed}", intent.get("text") or intent["note"], flush=True)
 
 
 if __name__ == "__main__":
