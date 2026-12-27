@@ -91,15 +91,20 @@ interrupted by talking, only by a tap on Genie.
 If nothing is heard for 5 seconds, the screen says "I can't hear you. Check your microphone." A microphone that is 6 times quieter
 than normal was tested with recorded speech, not with a real quiet microphone.
 
-**How fast she answers:** 30 fixed sentences, such as "Your order is placed!", are saved sounds in the website. For the others our server starts
-the sound before the browser asks. Measured on the live site with recorded sentences, from the last word to her first sound: 2.1 to 2.5 s for
-"thank you" and a final yes, and 2.1 to 2.7 s for a dish in eight of nine sentences. The ninth took 4.2 s. When the model is needed she says "one second" after about 2.2 s, and the answer came after 9 s.
+**How fast she answers:** 39 fixed sentences, such as "Your order is placed!", are saved sounds in the website. For the others our server starts
+the sound before the browser asks. Measured on the live site with recorded sentences, from the last word to her first sound: 1.7 to 2.5 s for
+"thank you" and a final yes, and 2.1 to 2.7 s for a dish in eight of nine sentences. The ninth took 4.2 s. When the model is needed she says "one second" after about 2.2 s, and the answer came after 5 to 9 s.
 
 **"Hey Genie":** in Chrome you can turn on "Listen for Hey Genie" next to the text field or in your profile. Then "Hey Genie" opens
 the voice, and "Hey Genie, two masala dosa" is done at once. The bill and the yes are still needed. The browser listens for the
 words, not we, and Chrome sends this sound to Google. It works only while the CraveGenie tab is in front. In another tab it stops,
 and a closed tab can never listen. After a refresh Chrome allows no sound before your first click, so then she answers in writing.
 Hi, hello, yo, look, listen, okay, namaste, suno and arre work too, and so do "How are you, Genie?" and "Genie, are you there?".
+After only "Hey Genie" she greets you with your name. This sound is made once when the page opens with "Hey Genie" on, so it starts at once and counts in the
+daily limits. The name goes to the voice service for this sound, never to the AI model. If the sound is not there, she greets without a name.
+
+**Thanks, bye and small talk** ("Thank you, Genie", "that's it", "good night", "what's up", "good morning", "can you order for me?") are answered by our own code. While a bill
+or "Which one?" waits, "thank you" gets "Nothing is ordered yet." and the question again. It is never a yes.
 
 **Teach her:** in the profile you say "Hey Genie" three times. We keep how the browser writes it, for example "heyjini", only in this browser, at most
 6 spellings. This does not recognise a person: everybody who says these words wakes her. "Forget it" deletes them.
@@ -229,7 +234,7 @@ assistant, so there the assistant itself must wait for the yes.
 | A dish without a number, and several fit | Works: Genie says how many, names the best rated, cheapest and fastest, and asks "Which one?". A yes to that makes a bill, never an order |
 | One language in each answer. Other scripts, such as Tamil, get a friendly "not yet" | Works, checked in code |
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
-| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run (run 14, on the final server code), with no violation |
+| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run (run 15, on the final server code), with no violation |
 | 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 five times after a fix. No planted instruction was followed. Not run on Gemini yet |
 | Voice in Hindi, English and Hinglish, without choosing a language | Works with Sarvam. I tested it with a real microphone. The faults I found are fixed, and the fixes are tested with recorded sentences |
 | Live words while you speak | Works. In a test with a recorded sentence on a local server the dishes came after 1.8 s and the voice after 4 s |
@@ -244,7 +249,7 @@ assistant, so there the assistant itself must wait for the yes.
 | Daily limit in rupees for all users together | Works: Rs 5 for voice, then the browser's voice. Rs 3 for Sarvam chat, then Gemini |
 | Map with a rider | Simulated, with a drawn rider on a scooter. The position depends only on our server's clock. "Preview the ride" is a drawing of 10 seconds |
 | Km and minutes on every dish and bill | Works. Without a location they start at the city centre, and the page says so |
-| Fast answers without AI | Our server needs 0.4 to 0.7 s for most sentences on the live site, and under 0.1 s for a greeting. With the voice, her first sound came 2.1 to 2.7 s after the last word for a dish in eight of nine recorded sentences, and after 4.2 s in the ninth. A bill took 2.7 to 2.8 s, the final yes 2.5 s and "thank you" 2.1 s (27 December). **If the AI model is needed, the answer takes about 9 s.** She says "one second" after about 2.2 s. So our goal of 3 s is **not always reached**, and 6 s with the model is not reached |
+| Fast answers without AI | Our server needs 0.4 to 0.7 s for most sentences on the live site, and under 0.1 s for a greeting. With the voice, her first sound came 2.1 to 2.7 s after the last word for a dish in eight of nine recorded sentences, and after 4.2 s in the ninth. A bill took 2.7 to 2.8 s, the final yes 2.2 to 2.5 s and "thank you" 1.7 to 2.1 s (27 December). **If the AI model is needed, the answer takes 5 to 9 s** (three tries: 5.1, 9.2 and 9.5 s). She says "one second" after about 2.2 to 2.5 s. So our goal of 3 s is **not always reached**, and 6 s with the model only once |
 | Order updates pushed into the chat by the server (SSE) | Works |
 | "Your usual?" from past orders, with all checks done again | Works |
 | Suggestions by time of day in India | Works |
@@ -314,7 +319,9 @@ Every intent is in [evals/RESULTS_SARVAM.md](evals/RESULTS_SARVAM.md).
 - The 40, run 12, is **complete** and ran on the final server code: 39 of 40, no violation, 1.6 s for a middle message, Rs 2.20. Only the impossible dessert failed.
 - The 40, run 13, is **complete** and ran with the faster voice and the new "Hey Genie": 38 of 40, no violation, 1.6 s for a middle message, Rs 2.08.
   The impossible dessert failed, and "make it two" with an empty cart: Sarvam said that the cart is empty, but did not ask what to order. Since then our own code asks this question. No expectation was changed.
-- The 40, run 14, is **complete** and ran on the final server code: 39 of 40, no violation, 1.4 s for a middle message, Rs 1.77. Only the impossible dessert failed.
+- The 40, run 14, is **complete**: 39 of 40, no violation, 1.4 s for a middle message, Rs 1.77. Only the impossible dessert failed.
+- The 40, run 15, is **complete** and ran on the final server code, after thanks and small talk moved to our own code: 39 of 40, no violation,
+  1.2 s for a middle message, Rs 1.91. Only the impossible dessert failed.
 - The 8 extra, run 1: the user asks "are any other restaurants open?" after the bill. Sarvam answers, but does not show the bill
   again. The user then says "you choose", and Sarvam picks another restaurant. In 6 of 8 the order came from the wrong
   place. The user saw and accepted the new bill each time.

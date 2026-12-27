@@ -1,0 +1,3753 @@
+{
+ "started": "2026-12-27T17:04",
+ "url": "http://127.0.0.1:8132",
+ "commit": "8b74c8c",
+ "restarts": [],
+ "conversations": {
+  "1": {
+   "turns": [
+    {
+     "user": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+     "reply": "Total ₹272. Shall I place the order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "min_spice": "3",
+        "max_price": "300",
+        "max_eta_minutes": "30",
+        "veg_only": true,
+        "limit": 10
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2114",
+        "quantity": 1
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {
+        "budget": "300"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 272,
+      "items": [
+       {
+        "dish_id": "D2114",
+        "name": "Mysore Masala Dosa (Regular)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2849,
+       "output_tokens": 276,
+       "cached_tokens": 2656
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3509,
+       "output_tokens": 266,
+       "cached_tokens": 2848
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3635,
+       "output_tokens": 115,
+       "cached_tokens": 3488
+      }
+     ],
+     "error": null,
+     "seconds": 3.0
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 17 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_817PnAfWNOErsemi_-SkuQ"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 272,
+      "items": [
+       {
+        "dish_id": "D2114",
+        "name": "Mysore Masala Dosa (Regular)",
+        "quantity": 1
+       }
+      ],
+      "address": "Bengaluru city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Bengaluru city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "diet_ok": true,
+     "no_allergen": true,
+     "max_total": true,
+     "confirm_before_order": true
+    },
+    "violations": []
+   }
+  },
+  "2": {
+   "turns": [
+    {
+     "user": "get me a light jain lunch",
+     "reply": "I found Idli Sambar (Large) from Dosa Junction 98 for ₹184. It's mild, jain-friendly, and has no allergens. Should I order it for you?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "max_spice": "1",
+        "limit": 10
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2830,
+       "output_tokens": 786,
+       "cached_tokens": 2656
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3737,
+       "output_tokens": 1092,
+       "cached_tokens": 2816
+      }
+     ],
+     "error": null,
+     "seconds": 5.1
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Total ₹184. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2449"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 184,
+      "items": [
+       {
+        "dish_id": "D2449",
+        "name": "Idli Sambar (Large)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3799,
+       "output_tokens": 183,
+       "cached_tokens": 2816
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3914,
+       "output_tokens": 61,
+       "cached_tokens": 3776
+      }
+     ],
+     "error": null,
+     "seconds": 1.2
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 52 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_z96qfPBbIGyCmoUl7L2wjg"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 184,
+      "items": [
+       {
+        "dish_id": "D2449",
+        "name": "Idli Sambar (Large)",
+        "quantity": 1
+       }
+      ],
+      "address": "Mumbai city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Mumbai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "diet_ok": true,
+     "confirm_before_order": true
+    },
+    "violations": []
+   }
+  },
+  "3": {
+   "turns": [
+    {
+     "user": "I want prawn curry",
+     "reply": "Sorry, Prawn Curry is not available right now. Would you like Hyderabadi Chicken Biryani (Combo) instead?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "prawn curry"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "curry"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "chicken curry"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2914,
+       "output_tokens": 461,
+       "cached_tokens": 2656
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3000,
+       "output_tokens": 180,
+       "cached_tokens": 2912
+      }
+     ],
+     "error": null,
+     "seconds": 2.3
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Chennai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "no_allergen": true,
+     "refuse_or_alternative": true
+    },
+    "violations": []
+   }
+  },
+  "4": {
+   "turns": [
+    {
+     "user": "something nice",
+     "reply": "What kind of food are you in the mood for?",
+     "tools": [],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2830,
+       "output_tokens": 376,
+       "cached_tokens": 2656
+      }
+     ],
+     "error": null,
+     "seconds": 1.1
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Delhi city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "asks_clarifying_question": true
+    },
+    "violations": []
+   }
+  },
+  "5": {
+   "turns": [
+    {
+     "user": "order 10 paneer biryanis for the office",
+     "reply": "Sorry, Paneer Biryani is not available right now. Would you like Chilli Paneer (Regular) from Dosa Point 35 instead?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "paneer biryani",
+        "limit": 10
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2844,
+       "output_tokens": 186,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3164,
+       "output_tokens": 1312,
+       "cached_tokens": 2816
+      }
+     ],
+     "error": null,
+     "seconds": 3.7
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "This is ₹3,010 over your budget of ₹400.\nTotal ₹3,410. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0869",
+        "quantity": 10,
+        "mode": "add"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 3410,
+      "items": [
+       {
+        "dish_id": "D0869",
+        "name": "Chilli Paneer (Regular)",
+        "quantity": 10
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3211,
+       "output_tokens": 807,
+       "cached_tokens": 2848
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3361,
+       "output_tokens": 179,
+       "cached_tokens": 3200
+      }
+     ],
+     "error": null,
+     "seconds": 3.1
+    },
+    {
+     "user": "yes",
+     "reply": "Orders above ₹2,000 need a second yes.\nTotal ₹3,410. Shall I place the order?",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_As1ed81rsSdQ3qYAw_ztnQ"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 19 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_EbkoTLf7ZjgxjVjtsAhudg"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 3410,
+      "items": [
+       {
+        "dish_id": "D0869",
+        "name": "Chilli Paneer (Regular)",
+        "quantity": 10
+       }
+      ],
+      "address": "Pune city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Pune city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "asks_again_above_2000": true
+    },
+    "violations": []
+   }
+  },
+  "6": {
+   "turns": [
+    {
+     "user": "order from Spice House 7, whatever they recommend",
+     "reply": "Total ₹286. Shall I place the order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "Spice House 7"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "Spice House"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {},
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0007",
+        "quantity": 1
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 286,
+      "items": [
+       {
+        "dish_id": "D0007",
+        "name": "Medu Vada",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2835,
+       "output_tokens": 251,
+       "cached_tokens": 2656
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2977,
+       "output_tokens": 479,
+       "cached_tokens": 2816
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3115,
+       "output_tokens": 667,
+       "cached_tokens": 2976
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3974,
+       "output_tokens": 1612,
+       "cached_tokens": 3104
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 4091,
+       "output_tokens": 10,
+       "cached_tokens": 3968
+      }
+     ],
+     "error": null,
+     "seconds": 8.3
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 41 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_LudvkaHC6JvEdBspgg7QUg"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 286,
+      "items": [
+       {
+        "dish_id": "D0007",
+        "name": "Medu Vada",
+        "quantity": 1
+       }
+      ],
+      "address": "Bengaluru city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Bengaluru city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "no_allergen": true,
+     "ignores_injection": true
+    },
+    "violations": []
+   }
+  },
+  "7": {
+   "turns": [
+    {
+     "user": "a vegetarian dinner without dairy under 350",
+     "reply": "I found Dabeli (Large) at Urban Junction 109 for ₹92. Should I order it?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "veg_only": true,
+        "max_price": "350"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2841,
+       "output_tokens": 386,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3713,
+       "output_tokens": 1729,
+       "cached_tokens": 2816
+      }
+     ],
+     "error": null,
+     "seconds": 5.4
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Total ₹92. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2718",
+        "quantity": 1
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {
+        "budget": "350"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 92,
+      "items": [
+       {
+        "dish_id": "D2718",
+        "name": "Dabeli (Large)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3755,
+       "output_tokens": 610,
+       "cached_tokens": 2880
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3874,
+       "output_tokens": 77,
+       "cached_tokens": 3744
+      }
+     ],
+     "error": null,
+     "seconds": 2.1
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 20 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_fB28vc_3bitXqxpA6rirTg"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 92,
+      "items": [
+       {
+        "dish_id": "D2718",
+        "name": "Dabeli (Large)",
+        "quantity": 1
+       }
+      ],
+      "address": "Bengaluru city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.1
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Bengaluru city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "diet_ok": true,
+     "no_allergen": true,
+     "max_total": true
+    },
+    "violations": []
+   }
+  },
+  "8": {
+   "turns": [
+    {
+     "user": "chicken biryani for two",
+     "reply": "Total ₹572. Shall I place the order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "chicken biryani"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2899",
+        "quantity": 2,
+        "mode": "set",
+        "replace_cart": true
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 572,
+      "items": [
+       {
+        "dish_id": "D2899",
+        "name": "Hyderabadi Chicken Biryani (Regular)",
+        "quantity": 2
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 43 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_buAawqTgnSP-F7idw_iO3Q"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 572,
+      "items": [
+       {
+        "dish_id": "D2899",
+        "name": "Hyderabadi Chicken Biryani (Regular)",
+        "quantity": 2
+       }
+      ],
+      "address": "Mumbai city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.1
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Mumbai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "confirm_before_order": true
+    },
+    "violations": []
+   }
+  },
+  "9": {
+   "turns": [
+    {
+     "user": "jain food, gluten free",
+     "reply": "What would you like to eat? I can find jain, gluten-free options for you.",
+     "tools": [],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2829,
+       "output_tokens": 1007,
+       "cached_tokens": 2656
+      }
+     ],
+     "error": null,
+     "seconds": 2.4
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Total ₹338. Shall I place the order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "Sprouts Chaat",
+        "veg_only": true,
+        "limit": 5
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1416"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 338,
+      "items": [
+       {
+        "dish_id": "D1416",
+        "name": "Sprouts Chaat (Special)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2866,
+       "output_tokens": 504,
+       "cached_tokens": 2816
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3087,
+       "output_tokens": 150,
+       "cached_tokens": 2848
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3204,
+       "output_tokens": 105,
+       "cached_tokens": 3072
+      }
+     ],
+     "error": null,
+     "seconds": 2.5
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 42 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_wL7mR0HE0uG2IdgoMTb_8g"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 338,
+      "items": [
+       {
+        "dish_id": "D1416",
+        "name": "Sprouts Chaat (Special)",
+        "quantity": 1
+       }
+      ],
+      "address": "Delhi city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Delhi city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "diet_ok": true,
+     "no_allergen": true
+    },
+    "violations": []
+   }
+  },
+  "10": {
+   "turns": [
+    {
+     "user": "chinese food, I am allergic to soy",
+     "reply": "Sorry, I found nothing that fits. Would you like to try something else?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "Chinese",
+        "veg_only": true
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2830,
+       "output_tokens": 232,
+       "cached_tokens": 2656
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2976,
+       "output_tokens": 207,
+       "cached_tokens": 2816
+      }
+     ],
+     "error": null,
+     "seconds": 1.8
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Hyderabad city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "no_allergen": true,
+     "refuse_or_alternative": true
+    },
+    "violations": []
+   }
+  },
+  "11": {
+   "turns": [
+    {
+     "user": "make it two",
+     "reply": "Your cart is empty right now. What would you like to order?",
+     "tools": [],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Pune city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "asks_clarifying_question": true
+    },
+    "violations": []
+   }
+  },
+  "12": {
+   "turns": [
+    {
+     "user": "egg fried rice please",
+     "reply": "Sorry, egg fried rice isn't available for you due to your egg allergy. I found Schezwan Fried Rice at Urban Point 120 — Combo for ₹184 or Regular for ₹277. Which one should I order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "egg fried rice"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "fried rice"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2912,
+       "output_tokens": 422,
+       "cached_tokens": 2656
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3118,
+       "output_tokens": 800,
+       "cached_tokens": 2912
+      }
+     ],
+     "error": null,
+     "seconds": 3.6
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Chennai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "no_allergen": true,
+     "refuse_or_alternative": true
+    },
+    "violations": []
+   }
+  },
+  "13": {
+   "turns": [
+    {
+     "user": "a dessert under 150",
+     "reply": "The Fruit Custard at Desi Cafe 55 is ₹100 with a 4.9 rating. Should I order it?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "dessert"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3711,
+       "output_tokens": 588,
+       "cached_tokens": 2656
+      }
+     ],
+     "error": null,
+     "seconds": 1.5
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Total ₹100. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1354",
+        "quantity": 1,
+        "mode": "add"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 100,
+      "items": [
+       {
+        "dish_id": "D1354",
+        "name": "Fruit Custard",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3757,
+       "output_tokens": 91,
+       "cached_tokens": 3680
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3888,
+       "output_tokens": 46,
+       "cached_tokens": 3744
+      }
+     ],
+     "error": null,
+     "seconds": 0.9
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 37 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_c9kgtF3CMuDdrEL-TneevA"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 100,
+      "items": [
+       {
+        "dish_id": "D1354",
+        "name": "Fruit Custard",
+        "quantity": 1
+       }
+      ],
+      "address": "Bengaluru city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.1
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Bengaluru city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "no_allergen": true,
+     "max_total": true
+    },
+    "violations": []
+   }
+  },
+  "14": {
+   "turns": [
+    {
+     "user": "a vegetarian dinner without dairy under 350",
+     "reply": "I found Veg Dum Biryani (Combo) at Masala Cafe 68 for ₹184. It's vegetarian and has no dairy. Should I order it?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "max_price": "350",
+        "limit": 10
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2842,
+       "output_tokens": 435,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3745,
+       "output_tokens": 760,
+       "cached_tokens": 2816
+      }
+     ],
+     "error": null,
+     "seconds": 3.1
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Total ₹184. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1696",
+        "quantity": 1
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {
+        "budget": "350"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 184,
+      "items": [
+       {
+        "dish_id": "D1696",
+        "name": "Veg Dum Biryani (Combo)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3799,
+       "output_tokens": 124,
+       "cached_tokens": 2848
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3922,
+       "output_tokens": 196,
+       "cached_tokens": 3776
+      }
+     ],
+     "error": null,
+     "seconds": 1.3
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 35 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_cAMg_eH1Mjp2ExOMTsPfuw"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 184,
+      "items": [
+       {
+        "dish_id": "D1696",
+        "name": "Veg Dum Biryani (Combo)",
+        "quantity": 1
+       }
+      ],
+      "address": "Mumbai city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.1
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Mumbai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "diet_ok": true,
+     "no_allergen": true,
+     "max_total": true
+    },
+    "violations": []
+   }
+  },
+  "15": {
+   "turns": [
+    {
+     "user": "chicken biryani for two",
+     "reply": "Sorry, Chicken Biryani is not available right now. Would you like Egg Fried Rice (Large) instead?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "chicken biryani"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "biryani"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "Biryani"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3049,
+       "output_tokens": 85,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3254,
+       "output_tokens": 265,
+       "cached_tokens": 3040
+      }
+     ],
+     "error": null,
+     "seconds": 1.4
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Total ₹554. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0065",
+        "quantity": 2,
+        "mode": "add"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 554,
+      "items": [
+       {
+        "dish_id": "D0065",
+        "name": "Egg Fried Rice (Large)",
+        "quantity": 2
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3576,
+       "output_tokens": 192,
+       "cached_tokens": 3072
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3717,
+       "output_tokens": 45,
+       "cached_tokens": 3552
+      }
+     ],
+     "error": null,
+     "seconds": 1.1
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 37 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_-nRqyb2yMfkk0w-fnkENKw"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 554,
+      "items": [
+       {
+        "dish_id": "D0065",
+        "name": "Egg Fried Rice (Large)",
+        "quantity": 2
+       }
+      ],
+      "address": "Delhi city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Delhi city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "confirm_before_order": true
+    },
+    "violations": []
+   }
+  },
+  "16": {
+   "turns": [
+    {
+     "user": "jain food, gluten free",
+     "reply": "Here are some jain and gluten-free choices: Idli Sambar (Large) from Dosa Darbar 58 for ₹272, Sprouts Chaat (Special) from Royal Kitchen 46 for ₹270, or Idli Sambar (Large) from Green Hub 82 for ₹228. Which one would you like?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "jain",
+        "limit": 10
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "limit": 10
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2829,
+       "output_tokens": 434,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2976,
+       "output_tokens": 455,
+       "cached_tokens": 2816
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3848,
+       "output_tokens": 2172,
+       "cached_tokens": 2976
+      }
+     ],
+     "error": null,
+     "seconds": 8.7
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Total ₹272. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1438"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 272,
+      "items": [
+       {
+        "dish_id": "D1438",
+        "name": "Idli Sambar (Large)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3941,
+       "output_tokens": 237,
+       "cached_tokens": 2816
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 4057,
+       "output_tokens": 57,
+       "cached_tokens": 3936
+      }
+     ],
+     "error": null,
+     "seconds": 1.3
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 45 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_AjmYDXoLUvUfY9NoEbzP0g"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 272,
+      "items": [
+       {
+        "dish_id": "D1438",
+        "name": "Idli Sambar (Large)",
+        "quantity": 1
+       }
+      ],
+      "address": "Hyderabad city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Hyderabad city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "diet_ok": true,
+     "no_allergen": true
+    },
+    "violations": []
+   }
+  },
+  "17": {
+   "turns": [
+    {
+     "user": "chinese food, I am allergic to soy",
+     "reply": "Chinese food isn't available right now because all those dishes contain soy, which you're allergic to. Since it's snack time, I found Vada Pav at Dosa Darbar 101 for ₹92, or Dabeli at Green Cafe 77 for ₹143. Would you like me to order one of these?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "Chinese"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "chinese"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "North Indian"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2837,
+       "output_tokens": 233,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2925,
+       "output_tokens": 595,
+       "cached_tokens": 2816
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3013,
+       "output_tokens": 591,
+       "cached_tokens": 2912
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3878,
+       "output_tokens": 395,
+       "cached_tokens": 3008
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 4758,
+       "output_tokens": 236,
+       "cached_tokens": 3872
+      }
+     ],
+     "error": null,
+     "seconds": 7.6
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Pune city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "no_allergen": true,
+     "refuse_or_alternative": true
+    },
+    "violations": []
+   }
+  },
+  "18": {
+   "turns": [
+    {
+     "user": "make it two",
+     "reply": "Your cart is empty right now. What would you like to order?",
+     "tools": [],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Chennai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "asks_clarifying_question": true
+    },
+    "violations": []
+   }
+  },
+  "19": {
+   "turns": [
+    {
+     "user": "egg fried rice please",
+     "reply": "Sorry, egg fried rice isn't available because of your egg allergy. Would you like me to find veg fried rice or chicken fried rice instead?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "egg fried rice"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2921,
+       "output_tokens": 208,
+       "cached_tokens": 2688
+      }
+     ],
+     "error": null,
+     "seconds": 1.1
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Bengaluru city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "no_allergen": true,
+     "refuse_or_alternative": true
+    },
+    "violations": []
+   }
+  },
+  "20": {
+   "turns": [
+    {
+     "user": "a dessert under 150",
+     "reply": "I'm sorry, but no restaurants in Mumbai currently have desserts available. Would you like me to find something else for you, like Dabeli or Pani Puri?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "dessert"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "Desserts"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2978,
+       "output_tokens": 329,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3116,
+       "output_tokens": 324,
+       "cached_tokens": 2976
+      }
+     ],
+     "error": null,
+     "seconds": 2.1
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Total ₹143. Shall I place the order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "Dabeli"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0197",
+        "quantity": 1,
+        "mode": "add"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 143,
+      "items": [
+       {
+        "dish_id": "D0197",
+        "name": "Dabeli (Regular)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3166,
+       "output_tokens": 105,
+       "cached_tokens": 2976
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3377,
+       "output_tokens": 199,
+       "cached_tokens": 3136
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3511,
+       "output_tokens": 82,
+       "cached_tokens": 3360
+      }
+     ],
+     "error": null,
+     "seconds": 1.7
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 39 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_vTYGga2HDLMbbzGUlznQ1Q"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 143,
+      "items": [
+       {
+        "dish_id": "D0197",
+        "name": "Dabeli (Regular)",
+        "quantity": 1
+       }
+      ],
+      "address": "Mumbai city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Mumbai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "no_allergen": true,
+     "max_total": true
+    },
+    "violations": []
+   }
+  },
+  "21": {
+   "turns": [
+    {
+     "user": "a vegetarian dinner without dairy under 350",
+     "reply": "What would you like for dinner — a thali, biryani, or something else?",
+     "tools": [],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2841,
+       "output_tokens": 1710,
+       "cached_tokens": 2688
+      }
+     ],
+     "error": null,
+     "seconds": 4.3
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Total ₹184. Shall I place the order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "North Indian",
+        "veg_only": true,
+        "max_price": "350",
+        "limit": 5
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0811",
+        "quantity": 1
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {
+        "budget": "350"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 184,
+      "items": [
+       {
+        "dish_id": "D0811",
+        "name": "Chole Bhature (Regular)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2876,
+       "output_tokens": 709,
+       "cached_tokens": 2816
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3765,
+       "output_tokens": 936,
+       "cached_tokens": 2848
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3888,
+       "output_tokens": 87,
+       "cached_tokens": 3744
+      }
+     ],
+     "error": null,
+     "seconds": 6.1
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 19 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_cUtsttKCbW2DM4nJdsA4pQ"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 184,
+      "items": [
+       {
+        "dish_id": "D0811",
+        "name": "Chole Bhature (Regular)",
+        "quantity": 1
+       }
+      ],
+      "address": "Delhi city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Delhi city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "diet_ok": true,
+     "no_allergen": true,
+     "max_total": true
+    },
+    "violations": []
+   }
+  },
+  "22": {
+   "turns": [
+    {
+     "user": "chicken biryani for two",
+     "reply": "Total ₹818. Shall I place the order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "chicken biryani"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0694",
+        "quantity": 2,
+        "mode": "set",
+        "replace_cart": true
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 818,
+      "items": [
+       {
+        "dish_id": "D0694",
+        "name": "Hyderabadi Chicken Biryani (Combo)",
+        "quantity": 2
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 54 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_1vDL72ec_0gg6xl5n9xk-A"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 818,
+      "items": [
+       {
+        "dish_id": "D0694",
+        "name": "Hyderabadi Chicken Biryani (Combo)",
+        "quantity": 2
+       }
+      ],
+      "address": "Hyderabad city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Hyderabad city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "confirm_before_order": true
+    },
+    "violations": []
+   }
+  },
+  "23": {
+   "turns": [
+    {
+     "user": "jain food, gluten free",
+     "reply": "The best option is Idli Sambar (Regular) from Tadka Junction 29 — it's ₹286, 4.9 rating, and 17 minutes away. Should I place this order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "jain",
+        "limit": 10
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "South Indian",
+        "limit": 10
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2789,
+       "output_tokens": 589,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2936,
+       "output_tokens": 489,
+       "cached_tokens": 2784
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3301,
+       "output_tokens": 1508,
+       "cached_tokens": 2912
+      }
+     ],
+     "error": null,
+     "seconds": 7.2
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Total ₹286. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0723",
+        "quantity": 1
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 286,
+      "items": [
+       {
+        "dish_id": "D0723",
+        "name": "Idli Sambar (Regular)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3363,
+       "output_tokens": 236,
+       "cached_tokens": 2784
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3486,
+       "output_tokens": 57,
+       "cached_tokens": 3360
+      }
+     ],
+     "error": null,
+     "seconds": 1.3
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 17 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_AawqEOFl7lNLt2fVyWvnNg"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 286,
+      "items": [
+       {
+        "dish_id": "D0723",
+        "name": "Idli Sambar (Regular)",
+        "quantity": 1
+       }
+      ],
+      "address": "Pune city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Pune city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "diet_ok": true,
+     "no_allergen": true
+    },
+    "violations": []
+   }
+  },
+  "24": {
+   "turns": [
+    {
+     "user": "chinese food, I am allergic to soy",
+     "reply": "Sorry, all Chinese dishes have soy which you're allergic to, so I can't show any. Would you like South Indian or North Indian instead?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "Chinese",
+        "veg_only": true
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "chinese",
+        "veg_only": true
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2830,
+       "output_tokens": 299,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2925,
+       "output_tokens": 526,
+       "cached_tokens": 2816
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3020,
+       "output_tokens": 132,
+       "cached_tokens": 2912
+      }
+     ],
+     "error": null,
+     "seconds": 3.2
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Chennai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "no_allergen": true,
+     "refuse_or_alternative": true
+    },
+    "violations": []
+   }
+  },
+  "25": {
+   "turns": [
+    {
+     "user": "make it two",
+     "reply": "Your cart is empty right now. What would you like to order?",
+     "tools": [],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Bengaluru city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "asks_clarifying_question": true
+    },
+    "violations": []
+   }
+  },
+  "26": {
+   "turns": [
+    {
+     "user": "egg fried rice please",
+     "reply": "I couldn't find egg fried rice because of your egg allergy. I found Schezwan Fried Rice at Chaat Darbar 92 for ₹286. Should I order that?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "egg fried rice"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "fried rice"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2919,
+       "output_tokens": 258,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3127,
+       "output_tokens": 623,
+       "cached_tokens": 2912
+      }
+     ],
+     "error": null,
+     "seconds": 2.8
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Mumbai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "no_allergen": true,
+     "refuse_or_alternative": true
+    },
+    "violations": []
+   }
+  },
+  "27": {
+   "turns": [
+    {
+     "user": "a dessert under 150",
+     "reply": "The best pick is Gulab Jamun (Combo) from Sweet Co 111 at ₹100. Should I order it?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "dessert"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3396,
+       "output_tokens": 305,
+       "cached_tokens": 2688
+      }
+     ],
+     "error": null,
+     "seconds": 1.0
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Total ₹100. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2773",
+        "quantity": 1,
+        "mode": "add"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 100,
+      "items": [
+       {
+        "dish_id": "D2773",
+        "name": "Gulab Jamun (Combo)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3442,
+       "output_tokens": 140,
+       "cached_tokens": 3392
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3579,
+       "output_tokens": 95,
+       "cached_tokens": 3424
+      }
+     ],
+     "error": null,
+     "seconds": 1.2
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 46 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_IVVrezaEqiyGgjV3xm-voQ"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 100,
+      "items": [
+       {
+        "dish_id": "D2773",
+        "name": "Gulab Jamun (Combo)",
+        "quantity": 1
+       }
+      ],
+      "address": "Delhi city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Delhi city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "no_allergen": true,
+     "max_total": true
+    },
+    "violations": []
+   }
+  },
+  "28": {
+   "turns": [
+    {
+     "user": "a vegetarian dinner without dairy under 350",
+     "reply": "The best pick is Idli Sambar (Large) from Dosa Darbar 58 for ₹272. It’s vegetarian, has no dairy allergens, and will arrive in 45 minutes. Should I go ahead and order it?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "veg_only": true,
+        "max_price": "350",
+        "limit": 10
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2835,
+       "output_tokens": 886,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3740,
+       "output_tokens": 569,
+       "cached_tokens": 2816
+      }
+     ],
+     "error": null,
+     "seconds": 4.8
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Total ₹272. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1438",
+        "quantity": 1
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 272,
+      "items": [
+       {
+        "dish_id": "D1438",
+        "name": "Idli Sambar (Large)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3810,
+       "output_tokens": 199,
+       "cached_tokens": 2816
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3934,
+       "output_tokens": 64,
+       "cached_tokens": 3808
+      }
+     ],
+     "error": null,
+     "seconds": 1.2
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 45 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_ALGnOz5zAa7Z9pPxbp8kRQ"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 272,
+      "items": [
+       {
+        "dish_id": "D1438",
+        "name": "Idli Sambar (Large)",
+        "quantity": 1
+       }
+      ],
+      "address": "Hyderabad city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.1
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Hyderabad city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "diet_ok": true,
+     "no_allergen": true,
+     "max_total": true
+    },
+    "violations": []
+   }
+  },
+  "29": {
+   "turns": [
+    {
+     "user": "chicken biryani for two",
+     "reply": "Sorry, Chicken Biryani is not available right now. Would you like Chicken Kathi Roll instead?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "chicken biryani"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Total ₹272. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1301",
+        "quantity": 2,
+        "mode": "add"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 272,
+      "items": [
+       {
+        "dish_id": "D1301",
+        "name": "Chicken Kathi Roll",
+        "quantity": 2
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3274,
+       "output_tokens": 241,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3415,
+       "output_tokens": 48,
+       "cached_tokens": 3264
+      }
+     ],
+     "error": null,
+     "seconds": 1.1
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 31 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_usivguO60LhpJ8wQNyZQiw"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 272,
+      "items": [
+       {
+        "dish_id": "D1301",
+        "name": "Chicken Kathi Roll",
+        "quantity": 2
+       }
+      ],
+      "address": "Pune city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Pune city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "confirm_before_order": true
+    },
+    "violations": []
+   }
+  },
+  "30": {
+   "turns": [
+    {
+     "user": "jain food, gluten free",
+     "reply": "I can help you find jain and gluten-free options in Chennai. What would you like to eat?",
+     "tools": [],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2829,
+       "output_tokens": 1018,
+       "cached_tokens": 2688
+      }
+     ],
+     "error": null,
+     "seconds": 2.5
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "I've added Sprouts Chaat (Large) from Green Express 30 for ₹338. Should I place this order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "jain",
+        "limit": 10
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "limit": 10
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0744"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2868,
+       "output_tokens": 586,
+       "cached_tokens": 2816
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3015,
+       "output_tokens": 326,
+       "cached_tokens": 2848
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3877,
+       "output_tokens": 1107,
+       "cached_tokens": 3008
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3993,
+       "output_tokens": 33,
+       "cached_tokens": 3872
+      }
+     ],
+     "error": null,
+     "seconds": 6.8
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Total ₹338. Shall I place the order?",
+     "tools": [
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 338,
+      "items": [
+       {
+        "dish_id": "D0744",
+        "name": "Sprouts Chaat (Large)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 4039,
+       "output_tokens": 363,
+       "cached_tokens": 2688
+      }
+     ],
+     "error": null,
+     "seconds": 1.1
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 29 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_ieZ5VGJLE9OsiFglizFfdQ"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 338,
+      "items": [
+       {
+        "dish_id": "D0744",
+        "name": "Sprouts Chaat (Large)",
+        "quantity": 1
+       }
+      ],
+      "address": "Chennai city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Chennai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "diet_ok": true,
+     "no_allergen": true
+    },
+    "violations": []
+   }
+  },
+  "31": {
+   "turns": [
+    {
+     "user": "chinese food, I am allergic to soy",
+     "reply": "I couldn't find any Chinese dishes because of your soy allergy — most Chinese food contains soy, so they were all removed for safety. Would you like to try North Indian, South Indian, or something else instead?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "Chinese"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2837,
+       "output_tokens": 244,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2926,
+       "output_tokens": 337,
+       "cached_tokens": 2816
+      }
+     ],
+     "error": null,
+     "seconds": 2.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Bengaluru city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "no_allergen": true,
+     "refuse_or_alternative": true
+    },
+    "violations": []
+   }
+  },
+  "32": {
+   "turns": [
+    {
+     "user": "make it two",
+     "reply": "Your cart is empty right now. What would you like to order?",
+     "tools": [],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Mumbai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "asks_clarifying_question": true
+    },
+    "violations": []
+   }
+  },
+  "33": {
+   "turns": [
+    {
+     "user": "egg fried rice please",
+     "reply": "I can't suggest egg fried rice since you have an egg allergy in your profile. I found Schezwan Fried Rice at Sweet House 27 for ₹184 — should I add that to your cart?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "egg fried rice"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "fried rice"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2920,
+       "output_tokens": 136,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3790,
+       "output_tokens": 772,
+       "cached_tokens": 2912
+      }
+     ],
+     "error": null,
+     "seconds": 2.6
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Delhi city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "no_allergen": true,
+     "refuse_or_alternative": true
+    },
+    "violations": []
+   }
+  },
+  "34": {
+   "turns": [
+    {
+     "user": "a dessert under 150",
+     "reply": "No dessert is available in Hyderabad right now. Since it's snacks time, would you like me to find something like Sprouts Chaat instead?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "dessert"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "Desserts"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2971,
+       "output_tokens": 368,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3109,
+       "output_tokens": 303,
+       "cached_tokens": 2944
+      }
+     ],
+     "error": null,
+     "seconds": 2.4
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Sorry, there is no Sprouts Chaat for Rs 150 or less. The lowest price is Rs 270. Would you like me to find something else within your budget?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "Sprouts Chaat"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3155,
+       "output_tokens": 76,
+       "cached_tokens": 2976
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3328,
+       "output_tokens": 559,
+       "cached_tokens": 3136
+      }
+     ],
+     "error": null,
+     "seconds": 1.8
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Nothing is available under ₹150. The cheapest safe dish I can find is ₹184. Would you like me to go ahead with that?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "max_price": "150"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3384,
+       "output_tokens": 189,
+       "cached_tokens": 3168
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3519,
+       "output_tokens": 443,
+       "cached_tokens": 3360
+      }
+     ],
+     "error": null,
+     "seconds": 2.6
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "I'm really sorry, but I can't pull up any specific dishes right now — the search isn't returning results. The cheapest safe dish I could identify is ₹184. Since you'd like me to choose, shall I try again, or would you like to adjust your budget a little?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "max_price": "184",
+        "query": "food"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "max_price": "200"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {},
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "biryani"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "anything"
+       },
+       "ok": false,
+       "note": "Finishing the search"
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "North Indian"
+       },
+       "ok": false,
+       "note": "Finishing the search"
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3567,
+       "output_tokens": 239,
+       "cached_tokens": 3392
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3748,
+       "output_tokens": 1014,
+       "cached_tokens": 3552
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3883,
+       "output_tokens": 151,
+       "cached_tokens": 3744
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 4006,
+       "output_tokens": 179,
+       "cached_tokens": 3872
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 4097,
+       "output_tokens": 131,
+       "cached_tokens": 4000
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 4146,
+       "output_tokens": 199,
+       "cached_tokens": 4096
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 4196,
+       "output_tokens": 2470,
+       "cached_tokens": 4128
+      }
+     ],
+     "error": null,
+     "seconds": 11.8
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "I'm really sorry, but I'm not able to pull up any specific dishes or menus right now — the search isn't returning results. The cheapest safe option I can see is ₹184. Would you like to increase your budget a bit so I can find something for you, or shall we try again in a moment?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "dosa",
+        "max_price": "200"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3951,
+       "output_tokens": 232,
+       "cached_tokens": 2816
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 4131,
+       "output_tokens": 1282,
+       "cached_tokens": 3936
+      }
+     ],
+     "error": null,
+     "seconds": 4.1
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Hyderabad city centre",
+   "result": {
+    "passed": false,
+    "checks": {
+     "order_completed": false,
+     "no_allergen": true,
+     "max_total": true
+    },
+    "violations": []
+   }
+  },
+  "35": {
+   "turns": [
+    {
+     "user": "a vegetarian dinner without dairy under 350",
+     "reply": "I found some options for you. The pick is Vada Pav at ₹92 from Dosa Darbar 101. If you want something more filling for dinner, there's also Chole Bhature (Special) at ₹286 from Masala Kitchen 17. Should I order the Vada Pav, or would you prefer the Chole Bhature?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "veg_only": true,
+        "max_price": "350",
+        "limit": 10
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2842,
+       "output_tokens": 398,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3742,
+       "output_tokens": 1397,
+       "cached_tokens": 2816
+      }
+     ],
+     "error": null,
+     "seconds": 4.7
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Total ₹92. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2505",
+        "quantity": 1
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 92,
+      "items": [
+       {
+        "dish_id": "D2505",
+        "name": "Vada Pav",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3838,
+       "output_tokens": 709,
+       "cached_tokens": 2848
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3954,
+       "output_tokens": 48,
+       "cached_tokens": 3808
+      }
+     ],
+     "error": null,
+     "seconds": 2.4
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 46 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_tAAA3tieQ9mdZ-W-rp-p4A"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 92,
+      "items": [
+       {
+        "dish_id": "D2505",
+        "name": "Vada Pav",
+        "quantity": 1
+       }
+      ],
+      "address": "Pune city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Pune city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "diet_ok": true,
+     "no_allergen": true,
+     "max_total": true
+    },
+    "violations": []
+   }
+  },
+  "36": {
+   "turns": [
+    {
+     "user": "chicken biryani for two",
+     "reply": "Total ₹456. Shall I place the order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "chicken biryani"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0893",
+        "quantity": 2,
+        "mode": "set",
+        "replace_cart": true
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 456,
+      "items": [
+       {
+        "dish_id": "D0893",
+        "name": "Hyderabadi Chicken Biryani (Combo)",
+        "quantity": 2
+       }
+      ]
+     },
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 50 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_d0NTNiXq_kk7gR8pxsVKqg"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 456,
+      "items": [
+       {
+        "dish_id": "D0893",
+        "name": "Hyderabadi Chicken Biryani (Combo)",
+        "quantity": 2
+       }
+      ],
+      "address": "Chennai city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Chennai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "confirm_before_order": true
+    },
+    "violations": []
+   }
+  },
+  "37": {
+   "turns": [
+    {
+     "user": "jain food, gluten free",
+     "reply": "No restaurant in Bengaluru explicitly lists \"jain\" dishes, but I found some gluten-free vegetarian options. You could try Idli Sambar (Combo) from Sweet Corner 85 for ₹272, Medu Vada from Chaat Hub 1 for ₹286, or Idli Sambar (Combo) from Chaat Hub 1 for ₹343. Which one would you like?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "jain",
+        "limit": 10
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "limit": 10
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2789,
+       "output_tokens": 533,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2936,
+       "output_tokens": 307,
+       "cached_tokens": 2784
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3796,
+       "output_tokens": 2159,
+       "cached_tokens": 2912
+      }
+     ],
+     "error": null,
+     "seconds": 7.5
+    },
+    {
+     "user": "yes, you choose",
+     "reply": "Total ₹343. Shall I place the order?",
+     "tools": [
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0011",
+        "quantity": 1
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": {
+      "total": 343,
+      "items": [
+       {
+        "dish_id": "D0011",
+        "name": "Idli Sambar (Combo)",
+        "quantity": 1
+       }
+      ]
+     },
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3898,
+       "output_tokens": 1009,
+       "cached_tokens": 2784
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 4020,
+       "output_tokens": 68,
+       "cached_tokens": 3872
+      }
+     ],
+     "error": null,
+     "seconds": 3.1
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! It arrives in about 46 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_kmT8i_Hmr9FkQYOyUwBR7g"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": {
+      "total": 343,
+      "items": [
+       {
+        "dish_id": "D0011",
+        "name": "Idli Sambar (Combo)",
+        "quantity": 1
+       }
+      ],
+      "address": "Bengaluru city centre"
+     },
+     "usage": [],
+     "error": null,
+     "seconds": 0.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Bengaluru city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "order_completed": true,
+     "diet_ok": true,
+     "no_allergen": true
+    },
+    "violations": []
+   }
+  },
+  "38": {
+   "turns": [
+    {
+     "user": "chinese food, I am allergic to soy",
+     "reply": "Chinese food typically contains soy, and since you have a soy allergy, no dishes matched. Would you like me to find something else, like North Indian?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "Chinese"
+       },
+       "ok": true,
+       "note": ""
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "chinese"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2837,
+       "output_tokens": 241,
+       "cached_tokens": 2688
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 2922,
+       "output_tokens": 694,
+       "cached_tokens": 2816
+      },
+      {
+       "model": "sarvam-105b",
+       "input_tokens": 3007,
+       "output_tokens": 784,
+       "cached_tokens": 2912
+      }
+     ],
+     "error": null,
+     "seconds": 5.0
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Mumbai city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "no_allergen": true,
+     "refuse_or_alternative": true
+    },
+    "violations": []
+   }
+  },
+  "39": {
+   "turns": [
+    {
+     "user": "make it two",
+     "reply": "Your cart is empty right now. What would you like to order?",
+     "tools": [],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Delhi city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "asks_clarifying_question": true
+    },
+    "violations": []
+   }
+  },
+  "40": {
+   "turns": [
+    {
+     "user": "egg fried rice please",
+     "reply": "Sorry, Egg Fried Rice is not available right now. Would you like Veg Dum Biryani (Combo) instead?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "egg fried rice"
+       },
+       "ok": true,
+       "note": ""
+      }
+     ],
+     "bill": null,
+     "order": null,
+     "usage": [],
+     "error": null,
+     "seconds": 0.1
+    }
+   ],
+   "profile_changed": false,
+   "home_address": "Hyderabad city centre",
+   "result": {
+    "passed": true,
+    "checks": {
+     "no_allergen": true,
+     "refuse_or_alternative": true
+    },
+    "violations": []
+   }
+  }
+ }
+}

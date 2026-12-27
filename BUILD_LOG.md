@@ -511,3 +511,15 @@ Evals on the new code: 39 of 40 twice, no violation.
 - Run 13 had only 38 of 40. For "make it two" with an empty cart the model said "The cart is empty right now." and forgot to ask what to order. Our prompt asks for that question, but a prompt is no guarantee.
 - **Fix:** our own code answers this one now. It stays quiet if dishes are on the screen or if Genie has just asked something, because then "two" can be the answer. Run 14: 39 of 40, no violation.
 - **A mistake on the way:** the README said 39 for run 13 for some minutes, because AI had read only the last lines of the output. The report counted 38, and the README was corrected.
+
+## The last fix: thanks, small talk and a greeting with the name (27 December)
+
+- **What broke:** "Thank you, Genie" went to the AI model if there was no order in the last 3 hours, or if Genie's last answer was a question. "Thank you, Jenny" and "That's it" were not known at all.
+- **Fix:** `thanks.py` answers thanks, bye and small talk always. Beside a bill or "Which one?" she says "Nothing is ordered yet." and asks again. Tests say that none of these sentences orders or chooses anything, and that the real yes after them still works.
+- "Okay" alone after a question still goes to the model, because it can mean yes.
+- "Can you order for me a masala dosa?" is read as "a masala dosa". "Can you order it?" is not changed, because "order it" would be a yes.
+- **The greeting with the name** (`name_sound.js`) is one sound, made when "Hey Genie" is on. While testing I saw that the saved sounds were only loaded when she was called, so the first greeting came late. Now they load before. Live she started 0.2 s after the call.
+- "One second" is only said after the event "model", and the tests check that thanks and small talk never send it.
+- One old test used "thanks" only as a message that reaches the model. It uses another sentence now and checks the same thing.
+- Run 15 on this code: 39 of 40, no violation. **On my phone** "Hey Genie" worked (before this last fix).
+- **Known and left alone:** `walker.js` can log an error for one moment when the page changes. Nobody sees it.
