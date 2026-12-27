@@ -60,6 +60,11 @@ It is always in one state: off, listening, thinking or speaking.
   go straight to the cart and the bill, through the same tools and checks. One unknown word is enough to ask the model instead.
 - **"Hey Genie"** (`wake.js`): the browser's own recognition listens for the words. It stops before Genie speaks, while the voice is
   on and when the tab is hidden, so she never hears herself. The words after "Hey Genie" go through the normal chat.
+  It reads the browser's five best ideas of what was said, because Chrome often writes "hey Jini" or "hey Jenny" first.
+- **What she says and what the page shows** (`spelling.js`): the voice gets its own spelling of the dish names. `dishNow` in `glow.js` uses the same
+  spelling to find the dish she is at, so the right card glows. `glow.py` finds the dishes in an answer of the model, only among dishes that a search found.
+- **Even loudness** (`sound_level.js`): every part of an answer is brought to the same loudness before it plays.
+- **Photos** (`photo.js`): kept by the browser for a year under an address with a version, a small one for rows, and two more tries after a failure.
 - **Talking over Genie:** while she speaks, the microphone waits for about a quarter of a second of loud speech. Then she stops, and
   the half second before that is kept too, so the first word is not lost. The browser removes most of her own voice from
   the microphone. In case some is left, a yes from such a recording does not count, and she asks again. The website sends

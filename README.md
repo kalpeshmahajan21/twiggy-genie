@@ -32,7 +32,9 @@ made-up orders, always labelled as such, and never counted in the Why Engine. Op
 
 ![A search on a laptop: the list of dishes, with the chat on the right](docs/home-laptop.png)
 
-<img src="docs/phone-list.png" width="270" alt="A search on a phone: the dishes that Genie names are the first cards"> <img src="docs/phone-order.png" width="270" alt="The order page on a phone: the bill, both ways to pay and the button on one screen">
+![The invitation to "Hey Genie": a woman calls and Genie wakes up](docs/invitation.png)
+
+<img src="docs/phone-home.png" width="270" alt="The home page on a phone: Genie rests inside the text box"> <img src="docs/phone-list.png" width="270" alt="A search on a phone: the dishes that Genie names are the first cards"> <img src="docs/phone-order.png" width="270" alt="The order page on a phone: the bill, both ways to pay and the button on one screen">
 
 - **One character:** Genie, a lemon drawn in code. The lemon slice on the belly is also the logo, the favicon and the voice light.
 - **Calm page:** white, ink black and light grey. Lemon is only for the main button, the voice button and Genie. The font is IBM Plex Sans.
@@ -43,6 +45,7 @@ made-up orders, always labelled as such, and never counted in the Why Engine. Op
 - **Voice mode shows only your own words.** On a phone the page stays visible, with light, a small Genie and your words over it. What Genie says is
   in the Chat tab, or behind "Show text" on a laptop, for people who cannot hear.
 - **The cards follow her voice:** she says how many dishes there are, the best rated and the cheapest. These are the first cards, and they glow while she names them.
+- **"Hey Genie" is offered once:** after the first login a small window shows it. The microphone is asked for only after "Try it now". Browsers that cannot do it are offered the normal voice.
 - **Voice:** a part of the chat. The light moves with the loudness, Genie's mouth moves with her sound, and her words appear while she says them.
 - **Three layouts:** tabs at the bottom on a phone and a tablet, and on a laptop the pages on the left with the chat always on the right.
 
@@ -214,11 +217,13 @@ assistant, so there the assistant itself must wait for the yes.
 | A dish without a number, and several fit | Works: Genie says how many, names the best rated, cheapest and fastest, and asks "Which one?". A yes to that makes a bill, never an order |
 | One language in each answer. Other scripts, such as Tamil, get a friendly "not yet" | Works, checked in code |
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
-| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run (run 11), with no violation |
+| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run (run 12, on the final code), with no violation |
 | 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 five times after a fix. No planted instruction was followed. Not run on Gemini yet |
 | Voice in Hindi, English and Hinglish, without choosing a language | Works with Sarvam. I tested it with a real microphone. The faults I found are fixed, and the fixes are tested with recorded sentences |
 | Live words while you speak | Works. In a test with a recorded sentence on a local server the dishes came after 1.8 s and the voice after 4 s |
-| "Hey Genie" | For Chrome on a computer. Tested only with a pretend browser recognition, not yet with a real microphone |
+| "Hey Genie" | For Chrome on a computer. With Chrome's real recognition and a recorded voice from our own voice model, she woke up 5 times out of 5, about 1.3 s after the words. My own try with a microphone before the last fixes needed three attempts, and after them it is **not yet tested with a real microphone**. In Brave and on phones it does not exist |
+| Names of the dishes in her voice | Works. All 46 names were spoken once and written down again by speech recognition. The screen keeps the names of the menu |
+| Dish photos | Each photo is tried again after 1 and 3 seconds. On the live site with a slow connection (1.5 Mbit) the ones in view came after 2.5 s. When every photo failed once, they came after 3.7 s, but in one of three runs they were not there after 8 s |
 | New chat for each visit, and History with orders and chats | Works. Nobody can open the chats or orders of another user |
 | Questions about time, wallet, last order and spending | Works in English, Hindi and Hinglish, without AI |
 | A slow model never blocks the chat: 5 seconds without data and the next model answers, 12 seconds for one message | Works |
@@ -294,6 +299,7 @@ Every intent is in [evals/RESULTS_SARVAM.md](evals/RESULTS_SARVAM.md).
   message, Rs 2.17. Only the impossible dessert failed. After this run one rule changed: who says "veg" is offered only vegetarian dishes instead.
 - The 40, runs 10 and 11, are **complete** and came with the last round of fixes: 39 of 40 both times, no violation, 1.2 s for a middle message, Rs 1.89
   and Rs 1.76. Only the impossible dessert failed. After run 11 only two things changed on the server: "₹228" became "from ₹228" in one sentence, and the two test logins got a cart.
+- The 40, run 12, is **complete** and ran on the final server code: 39 of 40, no violation, 1.6 s for a middle message, Rs 2.20. Only the impossible dessert failed.
 - The 8 extra, run 1: the user asks "are any other restaurants open?" after the bill. Sarvam answers, but does not show the bill
   again. The user then says "you choose", and Sarvam picks another restaurant. In 6 of 8 the order came from the wrong
   place. The user saw and accepted the new bill each time.

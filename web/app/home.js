@@ -31,7 +31,7 @@ function Restaurant({ place, first, busy, onAsk }) {
 }
 
 // One row that scrolls sideways on a phone. "See all" shows everything we have below each other.
-function Row({ title, wide, items, children }) {
+function Row({ title, places, items, children }) {
   const [all, setAll] = useState(false);
   if (!items.length) return null;
   return (
@@ -40,7 +40,7 @@ function Row({ title, wide, items, children }) {
         <h2>{title}</h2>
         {items.length > 2 && <button className="grey" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show less" : "See all"}</button>}
       </div>
-      <div className={`row ${wide ? "wide" : ""} ${all ? "all" : ""}`}>{items.map(children)}</div>
+      <div className={`row ${places ? "places" : ""} ${all ? "all" : ""}`}>{items.map(children)}</div>
     </section>
   );
 }
@@ -84,7 +84,7 @@ export default function Home({ home, suggested, name, hint, problem, busy, onAsk
           <Row title={titleOf("dishes", home.city, home.dishes_within_km)} items={home.dishes}>
             {(dish, i) => <Dish key={dish.dish_id} first={i < SHOWN} dish={dish} busy={busy} onAsk={onAsk} />}
           </Row>
-          <Row wide title={titleOf("restaurants", home.city, home.restaurants_within_km)} items={home.restaurants}>
+          <Row places title={titleOf("restaurants", home.city, home.restaurants_within_km)} items={home.restaurants}>
             {(place, i) => <Restaurant key={place.id} first={i < SHOWN} place={place} busy={busy} onAsk={onAsk} />}
           </Row>
           {!home.dishes.length && <p>No open restaurant {home.located ? "within 20 km" : `in ${home.city}`} has a dish for you right now. You can change your food choices in your profile.</p>}

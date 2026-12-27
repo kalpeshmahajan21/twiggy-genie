@@ -179,3 +179,10 @@ test("on a phone she rests inside the text box, and the words begin after her", 
   assert.match(rule(".walker"), /left: 20px; bottom: 1\dpx; width: 40px;/);
   assert.match(rule(".walker + .quick .bar"), /padding-left: 5\dpx;/);
 });
+
+test("the row of restaurants has its own class, so it does not get the black border of the big buttons", () => {
+  const home = readFileSync(new URL("../app/home.js", import.meta.url), "utf8");
+  assert.match(rule(".wide"), /box-shadow: inset/);
+  assert.match(home, /className=\{`row \$\{places \? "places" : ""\}/);
+  assert.doesNotMatch(css, /\.row\.wide/);
+});

@@ -459,7 +459,7 @@ Evals on the new code: 39 of 40 twice, no violation.
 - **A restaurant is said without its number**, unless the list has two with the same name.
 - **Her volume jumped.** `sound_level.js` brings every part to the same loudness before it plays, measured without the pauses, and never above 0.95, so nothing is cut. Both ends fade for 10 ms.
 - **Photos stayed empty.** I let every photo request fail once: after 9 seconds 0 of 27 photos were there. `onError` hid the photo for good. Now it is tried again after 1 and 3 seconds. The site also told the browser to keep no photo (`max-age=0`); now it keeps them for a year, with a version in the address. Rows and small cards use a photo of 160 pixels.
-- **The black frame.** Not the row had it, but the page area behind it: Chrome gives the focus also to parts that only scroll. These parts have no ring now. Buttons and fields keep theirs.
+- **The black frame around "Top restaurants".** My first explanation was wrong. I found that Chrome can give the focus, and so the ring, to the page area that scrolls, and removed that ring. But a picture for the README still showed the frame. The real cause: the row and the big buttons had the same class name, `wide`, so the row got the black border of the buttons. The row is called `places` now. It had nothing to do with the keyboard.
 - Changed on purpose in old tests: the voice no longer says "71" after "Tiffin Cafe", and the address of a photo has `?v=1`.
 
 ## Round 6, part C: design (27 December)
