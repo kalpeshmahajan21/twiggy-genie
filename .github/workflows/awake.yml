@@ -1,0 +1,18 @@
+# Render's free server sleeps when nobody uses it, and then the first request waits 25 seconds or more.
+# So we call it every 5 minutes. /health does not touch the database. GitHub can start late, so sleeping is rare but not impossible.
+name: Keep the server awake
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  awake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call /health, 3 tries of at most 60 seconds
+        run: curl --fail --silent --show-error --max-time 60 --retry 2 --retry-delay 5 --retry-all-errors https://cravegenie-api.onrender.com/health

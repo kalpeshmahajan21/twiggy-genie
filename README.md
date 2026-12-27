@@ -27,8 +27,9 @@ Built solo for India AI Open, Round 2, AI Engineer (Build).
 | API docs | https://cravegenie-api.onrender.com/docs |
 | MCP server | `https://cravegenie-api.onrender.com/mcp` (Streamable HTTP, bearer token) |
 
-The backend runs on a free plan and sleeps when nobody uses it. The first request can then take about 25 seconds or
-more. Open the health link first and wait for `{"status":"ok"}`.
+The backend runs on a free plan that sleeps when nobody uses it. A small job on GitHub (`.github/workflows/awake.yml`) calls it every
+5 minutes, so it is usually awake. GitHub can start such a job late, so sleeping is rare, not impossible. Then the first request can take
+about 25 seconds or more: open the health link first and wait for `{"status":"ok"}`.
 
 ## Try it without an account
 
