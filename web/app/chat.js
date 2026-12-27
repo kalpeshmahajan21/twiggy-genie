@@ -304,17 +304,16 @@ export default function Chat({ page, invite, onInvited, onLogOut }) {
     },
   });
 
-  // The invitation to "Hey Genie". On a phone there is no switch for it, so there she offers the normal voice.
-  const canWake = wake.can && isLaptop();
+  // The invitation to "Hey Genie". A browser that cannot do it gets the normal voice.
   const invites = invite && page === "home" && !talking && !waits(bill);
   useEffect(() => { if (invite && !invites) onInvited(); }, [invite, invites]); // something else is more important, so it does not come later
   function tryVoice() {
     onInvited();
-    if (!canWake) return startTalking();
+    if (!wake.can) return startTalking();
     setTried(true);
     if (!wake.on) wake.toggle(); // the browser asks for the microphone now
   }
-  const hint = tried && wake.listening && (wake.ready ? "Say: “Hey Genie”" : "One moment, the microphone opens.");
+  const hint = wake.asleep ? "Tap Genie to wake me." : tried && wake.listening && (wake.ready ? "Say: “Hey Genie”" : "One moment, the microphone opens.");
 
   function stopTalking() {
     voice.current?.stop();
@@ -422,7 +421,7 @@ export default function Chat({ page, invite, onInvited, onLogOut }) {
           {draft.trim() ? <button className="round" disabled={busy} aria-label="Send"><Send /></button> : micButton}
         </form>
       </section>
-      {invites && <Invitation can={canWake} onTry={tryVoice} onClose={onInvited} />}
+      {invites && <Invitation can={wake.can} onTry={tryVoice} onClose={onInvited} />}
     </div>
   );
 }

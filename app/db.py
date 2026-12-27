@@ -1,5 +1,6 @@
 """Database connections. Nothing connects until the first query."""
 import os
+import time
 from contextlib import contextmanager
 
 from dotenv import load_dotenv
@@ -13,6 +14,17 @@ load_dotenv()
 _pool = None
 
 
+CHECK_AFTER = 20  # seconds
+
+
+def check(conn):
+    """Neon closes connections that nobody uses. So after a pause we ask first if it still works. In one message that would only cost time."""
+    now = time.monotonic()
+    if now - getattr(conn, "used_at", 0) > CHECK_AFTER:
+        ConnectionPool.check_connection(conn)
+    conn.used_at = now
+
+
 def get_pool():
     global _pool
     if _pool is None:
@@ -23,7 +35,7 @@ def get_pool():
             url,
             min_size=0,  # hold no idle connections, so Neon can sleep
             max_size=10,
-            check=ConnectionPool.check_connection,  # drop connections Neon closed
+            check=check,
             kwargs={"row_factory": dict_row, "prepare_threshold": None},
             open=True,
         )

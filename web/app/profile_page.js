@@ -12,6 +12,7 @@ import { mayLeave, useCloseGuard } from "./leave_guard";
 import LocationBox from "./location_box";
 import { changedFields, CITIES, readProfile } from "./profile";
 import { callName, STATES } from "./steps";
+import WakeCard from "./wake_card";
 import { balanceLine } from "./wallet";
 
 const FIRST_LIMIT = 2000; // rupees of demo money, offered when the wallet is switched on
@@ -143,6 +144,7 @@ export default function ProfilePage({ onChanged, onClose, onLogOut }) {
                 <Field label="Usual budget for one order" icon="rs"><input name="budget" type="number" min="1" placeholder="Optional" defaultValue={profile.budget ?? ""} /></Field>
                 <WalletFields profile={profile} busy={busy} onFill={fillWallet} />
               </Card>
+              <Card title="Hey Genie" icon={<FieldIcon name="mic" />}><WakeCard /></Card>
               <Card title="What Genie learned" icon={<FieldIcon name="book" />}><Learned onProblem={showProblem} /></Card>
               <section className="sheet links">
                 <Link href="/why" onClick={askFirst}>Why dishes were left out</Link>

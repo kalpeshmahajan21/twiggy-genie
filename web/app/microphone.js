@@ -5,10 +5,17 @@
 
 export const RATE = 16000; // samples per second. Enough for speech, and small to send
 const SLOW_FILE = 1500; // milliseconds that we wait for /pcm.js
+const FREE_AFTER = 600; // milliseconds
 const DEAD_AFTER = 4500; // milliseconds with nothing but zeros. A little before "I can't hear you"
 
 // getStream() opens the microphone. isAllowed() tells if the browser will do that without a question.
-export function createMicrophone({ getStream, isAllowed }) {
+export function createMicrophone({ getStream: ask, isAllowed, wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)) }) {
+  // On a phone the recognition for "Hey Genie" can still hold the microphone for a moment. The normal voice is more important, so we try again.
+  const getStream = () => ask().catch(async (error) => {
+    if (!["NotReadableError", "AbortError"].includes(error.name)) throw error;
+    await wait(FREE_AFTER);
+    return ask();
+  });
   let opened = null; // a promise of the stream, so two recordings that start together share it
   let wasAllowed = false;
   const stop = (stream) => stream.getTracks().forEach((track) => track.stop());

@@ -965,7 +965,7 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
         swap = shortcuts.says_swap(message) and await in_thread(chat_store.refused_swap, user)
         if swap and await add_offered(turn, swap):
             return
-        says_thanks = thanks.kind(message) in ("thanks", "bye", "hello") and await in_thread(chat_store.bill_was_asked, user)
+        says_thanks = thanks.kind(message) in ("thanks", "bye", "hello", "fine") and await in_thread(chat_store.bill_was_asked, user)
         if says_thanks or interrupted_at is not None and is_clear_yes(message):
             await ask_yes_again(turn)
             return

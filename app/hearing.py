@@ -4,7 +4,7 @@ import re
 from app.chat_rules import normal
 from app.hindi_numbers import SMALL
 
-HELLO = "hey|hi|hello|he|hay|ok|okay|yo|हे|है|हाय|हेलो|हैलो|ओके|ए"
+HELLO = "hey|hi|hello|he|hay|ok|okay|yo|look|listen|namaste|suno|arre|are|अरे|सुनो|नमस्ते|हे|है|हाय|हेलो|हैलो|ओके|ए"
 GENIE = "genie|genies|geni|geenie|jeni|jenie|jeany|jeannie|jeanni|jeanie|jeanne|jenny|jennie|jini|jinni|jinny|ginny|ginni|जिनी|जीनी|जिन्नी|जेनी|जैनी|जीनि|जिनि|जेनि|जैनि|जेन्नी|जेनीं"
 HELLOS = "hey|hi|hii|hello|hay|हाय|हेलो|हैलो|namaste|namaskar|नमस्ते|नमस्कार".split("|")
 AT_THE_START = re.compile(rf"\s*(?:(?:(?:{HELLO})[\s,.!]+)?(?:{GENIE})|hygiene|हाइजीन)[\s,.!?।]+(?=\S)", re.IGNORECASE)
@@ -21,14 +21,21 @@ SMALL_TALK = [(re.compile(rf"(?<!\S)(?:{pattern})(?!\S)[\s,]*", re.IGNORECASE), 
 TWICE = re.compile(r"(?<!\S)([^\W\d]\S*)(?:[\s,]+\1(?!\S))+", re.IGNORECASE)
 
 
+ONLY_WITH_HER_NAME = "ok|okay|yo|look|listen|suno|arre|are|अरे|सुनो|ओके|ए|हे".split("|")  # alone they are no greeting
+HINDI_CALL = {"suno", "arre", "सुनो", "अरे"}  # these tell the language. "हे जिनी" does not: it is how "Hey Genie" can be written
+THERE = {"are", "you", "there"}
+
+
 def words_of(text):
     return set(re.sub(r"[.,!?;:।]", " ", normal(text)).split())
 
 
 def only_hello(text):
-    """True for "Hey Genie", "Hi there" and "Genie?"."""
+    """True for "Hey Genie", "Hi there", "Genie?", "Suno Genie" and "Genie, are you there?"."""
     said, hellos, names = words_of(text), {normal(word) for word in HELLOS}, {normal(word) for word in GENIE.split("|")}
-    return bool(said) and (said <= names or bool(said & hellos) and said <= hellos | names | {"there", "ji", "जी"})
+    if said & names:
+        hellos |= {normal(word) for word in ONLY_WITH_HER_NAME} | THERE
+    return said == THERE or bool(said) and (said <= names or bool(said & hellos) and said <= hellos | names | {"there", "ji", "जी"})
 
 
 def without_small_talk(text):

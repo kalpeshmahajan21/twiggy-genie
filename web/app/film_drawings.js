@@ -114,7 +114,7 @@ const MOUTHS = {
 };
 
 // The lemon slice on her belly. sizes: how long each of the 8 pieces is
-const slice = (r, sizes) => `<circle r="${r}" fill="${LEMON}"/><circle r="${r * 0.93}" fill="#fffbe2"/>${sizes.map((size, i) => {
+export const slice = (r, sizes) => `<circle r="${r}" fill="${LEMON}"/><circle r="${r * 0.93}" fill="#fffbe2"/>${sizes.map((size, i) => {
   const long = 0.84 * size;
   const piece = `M0,${-r * 0.13}L${r * 0.32 * long},${-r * (long - 0.14)}Q${r * 0.3 * long},${-r * long} 0,${-r * long}Q${-r * 0.3 * long},${-r * long} ${-r * 0.32 * long},${-r * (long - 0.14)}Z`;
   return `<path transform="rotate(${i * 45})" d="${piece}" fill="#ffcf00"/>`;

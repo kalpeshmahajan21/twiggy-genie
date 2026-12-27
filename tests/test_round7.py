@@ -6,7 +6,7 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from app import chat_rules, chat_store, leave_out, no_ai as without_model, options, speech, spoken, thanks, users
+from app import chat_rules, chat_store, db, leave_out, no_ai as without_model, options, speech, spoken, thanks, users
 from app.complete import is_complete
 from app.db import transaction
 from app.hearing import without_small_talk
@@ -382,3 +382,51 @@ def test_the_rows_that_one_message_remembers_are_new_after_every_save(pune):
         chat_store.save(user, ("model", [{"text": "two"}]))
         assert [row["parts"][0]["text"] for row in chat_store.newest_rows(user, 5)] == ["one", "two"]
         assert [row["parts"][0]["text"] for row in chat_store.newest_rows(user, 1)] == ["two"]
+
+
+def test_a_connection_is_only_tested_after_a_pause(monkeypatch):
+    tested, clock = [], [1000.0]
+    monkeypatch.setattr(db.ConnectionPool, "check_connection", staticmethod(lambda conn: tested.append(1)))
+    monkeypatch.setattr(db.time, "monotonic", lambda: clock[0])
+
+    class Connection:
+        pass
+    conn = Connection()
+    for seconds, expected in ((0, 1), (5, 1), (5, 1), (60, 2)):  # Neon closes connections, but not within seconds
+        clock[0] += seconds
+        db.check(conn)
+        assert len(tested) == expected
+
+
+# ---------- Part D: "Hey Genie" in the chat ----------
+
+@pytest.mark.parametrize("text", ["Yo Genie", "Look Genie", "Listen, Genie", "Suno Genie", "Okay Genie", "Namaste Genie", "Arre Genie", "सुनो जिनी", "अरे जिनी", "Genie, are you there?", "Hey Genie, are you there?"])
+def test_more_ways_to_call_her_are_answered_without_the_model(pune, text):
+    language = "Hindi in Devanagari script" if not text.isascii() else "Hinglish" if text.startswith(("Suno", "Arre")) else "English"
+    assert reply(pune[1](text)) == thanks.ANSWERS[language]["hello"]
+
+
+@pytest.mark.parametrize("text, answer", [
+    ("How are you, Genie?", "I am great! What are you craving?"), ("how are you", "I am great! What are you craving?"), ("Hey Genie, how are you?", "I am great! What are you craving?"),
+    ("Kaisi ho Genie?", "Main badhiya hoon! Aaj kya khaane ka mann hai?"), ("जिनी, कैसी हो?", "मैं बढ़िया हूँ! आज क्या खाने का मन है?"),
+])
+def test_how_are_you(pune, text, answer):
+    assert reply(pune[1](text)) == answer
+
+
+@pytest.mark.parametrize("text", ["how are you and what is in my cart", "look", "listen", "okay", "yo", "how are your dosas"])
+def test_other_words_are_no_greeting(text):
+    assert thanks.kind(text) not in ("hello", "fine")
+
+
+@pytest.mark.parametrize("text", ["Look Genie, 2 masala dosa", "Suno Genie 2 masala dosa", "Yo Genie, 2 masala dosa"])
+def test_the_words_before_her_name_do_not_change_an_order(text):
+    from app.hearing import without_name
+    assert without_name(text) == "2 masala dosa"
+
+
+@pytest.mark.parametrize("text", ["How are you, Genie?", "Suno Genie", "Genie, are you there?"])
+def test_a_greeting_never_says_yes_to_a_bill(billed, text):
+    user, say, _ = billed
+    assert "?" in reply(say(text))
+    assert count_orders(user) == 0

@@ -1,16 +1,16 @@
 import { useEffect, useRef } from "react";
-import { invitationText, inviteAt, markInvited } from "./invitation_film";
+import { invitationText, inviteAt, markInvited, neverInvite } from "./invitation_film";
 
 const STILL = 3.8; // the second of the still picture: she is awake
 
-// One window, once: "Hey Genie" exists. <dialog> keeps the focus inside, gives it back afterwards, and closes with Escape.
+// One window, once a day: "Hey Genie" exists. <dialog> keeps the focus inside, gives it back afterwards, and closes with Escape.
 export default function Invitation({ can, onTry, onClose }) {
   const box = useRef(null);
   const picture = useRef(null);
   const { title, text, small } = invitationText(can);
 
   useEffect(() => {
-    markInvited();
+    markInvited(can);
     const dialog = box.current;
     dialog.showModal();
     let frame;
@@ -35,6 +35,7 @@ export default function Invitation({ can, onTry, onClose }) {
         <p>{text}</p>
         <div className="two"><button className="wide lemon" autoFocus onClick={onTry}>Try it now</button><button className="wide" onClick={onClose}>Maybe later</button></div>
         <small>{small}</small>
+        <button className="link" onClick={() => { neverInvite(); onClose(); }}>Do not ask again</button>
       </div>
     </dialog>
   );

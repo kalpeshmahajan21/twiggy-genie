@@ -19,6 +19,7 @@ const FIELD = {
   rs: <path d="M7 5h10M7 9h10M7 5h3.5a4 4 0 0 1 0 8H7l7 7"/>,
   book: <path d="M12 6c-2-1.5-5-1.5-8-1v13c3-.5 6-.5 8 1 2-1.5 5-1.5 8-1V5c-3-.5-6-.5-8 1zM12 6v13"/>,
   food: <path d="M7 3v7a2.5 2.5 0 0 0 2.5 0M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 10v11M17 21v-7h-3c0-6 1-10 3-11z"/>,
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></>,
   out: <path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>,
 };
 export const FieldIcon = ({ name }) => lines(22, 24, 1.8, FIELD[name]);

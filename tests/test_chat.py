@@ -129,10 +129,10 @@ def test_llm_failure_is_explained_and_the_chat_still_works(chat, script, monkeyp
         raise llm.LLMError("busy")
         yield
     monkeypatch.setattr(llm, "stream", broken)
-    events = say("how are you")
+    events = say("tell me a story")
     assert "busy" in of_type(events, "error")[0]["message"] and events[-1]["type"] == "done"
     script("Hello again")
-    assert of_type(say("how are you"), "text")
+    assert of_type(say("tell me a story"), "text")
 
 
 def test_at_most_8_tool_calls(chat, script):
@@ -305,7 +305,7 @@ def test_chat_cannot_change_allergies_or_diet(chat, script, find_dish):
 def test_prompt_has_the_profile_but_no_restaurant_text(chat, script):
     seen = script("hi")
     user, say = chat(diet="jain", allergens=["peanut"], budget=350)
-    say("how are you")
+    say("tell me a story")
     system = seen[0]["system"]
     assert "jain" in system and "peanut" in system and "350" in system and "cart is empty" in system
     assert "Reply language: English" in system
@@ -473,9 +473,9 @@ def test_search_stops_after_4_tries_so_the_model_explains(chat, script):
 
 def test_an_allergy_we_cannot_check_is_explained(chat, script):
     seen = script("hi", "hi")
-    chat(allergens=["very spicy", "peanut"])[1]("how are you")
+    chat(allergens=["very spicy", "peanut"])[1]("tell me a story")
     assert "cannot check these allergies: very_spicy" in seen[0]["system"]
-    chat(allergens=["peanut"])[1]("how are you")
+    chat(allergens=["peanut"])[1]("tell me a story")
     assert "cannot check" not in seen[1]["system"]
 
 
@@ -735,7 +735,7 @@ def test_an_ai_failure_after_adding_does_not_add_twice(chat, monkeypatch):
 def test_100_messages_a_day_for_each_user(server, chat, script):
     script("hi", "hi")
     user, say = chat()
-    say("how are you")
+    say("tell me a story")
     with transaction() as conn:
         conn.execute("UPDATE chat_usage SET messages = 99 WHERE user_id = %s", (user_id(user),))
     say("the last one")
@@ -743,7 +743,7 @@ def test_100_messages_a_day_for_each_user(server, chat, script):
     response = httpx2.post(server + "/api/chat", json={"message": "one more"}, headers=user.headers)
     assert response.status_code == 429 and error_code(response) == "daily_limit"
     assert "100" in response.text
-    assert chat()[1]("how are you")  # another user is not affected
+    assert chat()[1]("tell me a story")  # another user is not affected
     with transaction() as conn:
         conn.execute("UPDATE chat_usage SET day = day - 1 WHERE user_id = %s", (user_id(user),))
     script("hi")
@@ -773,7 +773,7 @@ def test_a_male_verb_split_over_two_pieces_is_corrected(chat, script):
 
 def test_genie_is_told_to_speak_as_a_woman(chat, script):
     seen = script("Hi")
-    chat()[1]("how are you")
+    chat()[1]("tell me a story")
     assert "सकती हूँ" in seen[0]["system"]
 
 

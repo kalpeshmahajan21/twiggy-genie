@@ -11,7 +11,7 @@ from psycopg.types.json import Jsonb
 from app.chat_rules import asks_for_yes, is_other_script, is_clear_yes, is_question, payment_wish, reply_language, stated_budget
 from app.db import transaction
 from app.errors import ServiceError
-from app.hearing import only_hello, without_name
+from app.hearing import HINDI_CALL, only_hello, without_name, words_of
 from app.quantity import Wish
 
 HISTORY_ROWS = 24  # how much of the conversation the model sees
@@ -262,7 +262,7 @@ def language_of_chat(user):
         rows = conn.execute("SELECT parts FROM chat_messages WHERE chat_id = %s AND role = 'user' "
                             "ORDER BY id DESC LIMIT 5", (chat_id,)).fetchall()
     texts = [row["parts"][0]["text"] for row in rows]  # "Hey Genie" is the same in every language
-    return reply_language([without_name(text) for text in texts if not only_hello(text)])
+    return reply_language([without_name(text) for text in texts if not only_hello(text) or HINDI_CALL & words_of(text)])
 
 
 def why_not_place(user, confirmation_id):

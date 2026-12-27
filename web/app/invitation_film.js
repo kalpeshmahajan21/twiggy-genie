@@ -7,20 +7,27 @@ const LOOP = 6; // seconds
 const FULL = Array(8).fill(1);
 const TIRED = [1, 1, 0.35, 0.35, 0.35, 0.35, 0.35, 0.35]; // the lemon on her belly while she sleeps
 
-// Once in this browser, and only if the user came to the home page. If the browser keeps nothing, it never comes, or it would come every time.
-export function mayInvite(path, store) {
+// Once a day, and only if the user came to the home page and "Hey Genie" is off. If the browser keeps nothing, it never comes, or it would come every time.
+const dayOf = (date) => `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+const NEVER = "never";
+
+export function mayInvite(path, store, now = new Date()) {
   try {
     const saved = store ?? localStorage;
-    return path === "/" && !saved.getItem(INVITED) && saved.getItem("cravegenie_wake") !== "on";
+    const last = saved.getItem(INVITED);
+    return path === "/" && last !== NEVER && last !== dayOf(now) && saved.getItem("cravegenie_wake") !== "on";
   } catch {
     return false;
   }
 }
-export function markInvited(store) {
+function write(value, store) {
   try {
-    (store ?? localStorage).setItem(INVITED, "yes");
+    (store ?? localStorage).setItem(INVITED, value);
   } catch {} // then mayInvite is false too
 }
+// can: see invitationText. A browser that cannot do it gets the window only once.
+export const markInvited = (can, store, now = new Date()) => write(can ? dayOf(now) : NEVER, store);
+export const neverInvite = (store) => write(NEVER, store);
 
 // can: this browser can listen for her name.
 export const invitationText = (can) => (can ? {

@@ -43,11 +43,11 @@ def test_a_new_chat_is_empty_and_the_old_one_is_kept(talk, script):  # noqa: F81
     user, say = talk()
     script("Hello", "Again")
     first = new_chat(user)
-    say("how are you", first)
+    say("tell me a story", first)
     second = new_chat(user)
-    assert words_of(user, second) == [] and words_of(user, first) == ["how are you", "Hello"]
+    assert words_of(user, second) == [] and words_of(user, first) == ["tell me a story", "Hello"]
     say("second talk", second)
-    assert [chat["first_words"] for chat in user.get("/api/chats").json()["chats"]] == ["second talk", "how are you"]
+    assert [chat["first_words"] for chat in user.get("/api/chats").json()["chats"]] == ["second talk", "tell me a story"]
 
 
 def test_opening_the_site_again_and_again_makes_no_empty_chats(talk):
@@ -112,7 +112,7 @@ def test_the_model_sees_only_this_chat(talk, script):  # noqa: F811
     script("Noted")
     say("my secret word is mango", new_chat(user))
     seen = script("Hi")
-    say("how are you", new_chat(user))
+    say("tell me a story", new_chat(user))
     assert "mango" not in json.dumps(seen[0]["contents"])
 
 

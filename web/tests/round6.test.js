@@ -149,7 +149,7 @@ test("the invitation comes once, only on the home page, and never to somebody wh
   const browser = store();
   assert.equal(mayInvite("/", browser), true);
   assert.equal(mayInvite("/order", browser), false);
-  markInvited(browser);
+  markInvited(true, browser);
   assert.equal(mayInvite("/", browser), false);
   assert.equal(mayInvite("/", store({ cravegenie_wake: "on" })), false);
   assert.equal(mayInvite("/", { getItem() { throw new Error("blocked"); } }), false);

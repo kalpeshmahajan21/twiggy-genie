@@ -27,6 +27,10 @@ export default function Page() {
   useEffect(() => {
     if (hasToken()) markVisited(); // no film for somebody who was here before
     setLoggedIn(hasToken());
+    if (!hasToken()) return;
+    // The app opens. First we wait a moment, because a bill that still waits for an answer is more important.
+    const timer = setTimeout(() => setInvite(mayInvite(window.location.pathname)), 1500);
+    return () => clearTimeout(timer);
   }, []);
 
   // Changes the page and its address without loading anything again.

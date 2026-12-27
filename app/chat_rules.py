@@ -151,7 +151,7 @@ def without_budget(text):
 
 
 # Common Hindi words in English letters. Words that are also English ("me", "do", "hi", "to") are left out.
-HINGLISH_WORDS = {
+HINGLISH_WORDS = {"suno", "arre", "kaisi", "kaise", 
     "hai", "hain", "haan", "haanji", "hanji", "nahi", "nahin", "kya", "kuch", "koi", "mujhe", "mera", "bhai", "yaar",
     "chahiye", "karo", "kardo", "karna", "kar", "ke", "ki", "ka", "ko", "se", "aur", "lekin", "andar", "kam", "tak",
     "khana", "khane", "accha", "acha", "theek", "thik", "tum", "aap", "mein", "wala", "wali", "bilkul", "abhi", "bhi",
