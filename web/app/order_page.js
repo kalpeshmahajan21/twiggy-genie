@@ -10,7 +10,7 @@ function Dishes({ items, minutes, km }) {
   const [first, ...others] = items;
   return (
     <div className="order-row">
-      <span className="order-photos">{items.map((item) => <Photo key={item.dish_id} dish={item.name} />)}</span>
+      <span className="order-photos">{items.map((item) => <Photo small key={item.dish_id} dish={item.name} />)}</span>
       <span><b>{others.length ? `${items.length} dishes` : first.name}</b><span className="grey">{platesLine(plates(items), minutes, km)}</span></span>
       {!others.length && <b>{first.rating} ★</b>}
     </div>

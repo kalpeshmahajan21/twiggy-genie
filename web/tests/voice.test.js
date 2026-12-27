@@ -625,6 +625,7 @@ test("nothing heard for 5 seconds: the screen says so, until somebody speaks", a
 // ---------- A stop that brings no words ----------
 
 const ANSWER = "I found 6 dishes for you. Best rated is 272 rupees from Tiffin Cafe 71. Which one?";
+const SPOKEN = ANSWER.replace(" 71", ""); // she says a restaurant without its number
 
 // She is in the middle of the second sentence when something stops her.
 async function stopped(options, text = ANSWER, share = 0.5) {
@@ -642,7 +643,7 @@ async function stopped(options, text = ANSWER, share = 0.5) {
 test("after a stop without words she goes on from the start of that sentence", async () => {
   const t = await stopped();
   await t.record(null);
-  assert.equal(t.log.at(-1), "say Best rated is 272 rupees from Tiffin Cafe 71. Which one?");
+  assert.equal(t.log.at(-1), "say Best rated is 272 rupees from Tiffin Cafe. Which one?");
   assert.equal(t.last().state, "speaking");
   assert.equal(t.sent.length, 1);
 });
@@ -651,7 +652,7 @@ test("unclear sound after a stop never makes her say \"please say that again\"",
   const t = await stopped();
   await t.record("noise");
   await t.hears("", false);
-  assert.equal(t.log.at(-1), "say Best rated is 272 rupees from Tiffin Cafe 71. Which one?");
+  assert.equal(t.log.at(-1), "say Best rated is 272 rupees from Tiffin Cafe. Which one?");
   assert.equal(t.log.some((line) => /say that again|फिर से/.test(line)), false);
 });
 
@@ -660,7 +661,7 @@ test("her own sentence from the loudspeaker is no message", async () => {
   await t.record("noise");
   await t.hears("Best rated is 272 rupees from");
   assert.equal(t.sent.length, 1);
-  assert.equal(t.log.at(-1), "say Best rated is 272 rupees from Tiffin Cafe 71. Which one?");
+  assert.equal(t.log.at(-1), "say Best rated is 272 rupees from Tiffin Cafe. Which one?");
 });
 
 test("a short answer with her own words is still an answer", async () => {
@@ -675,7 +676,7 @@ test("after going on, the share is still of the whole answer", async () => {
   await t.record(null);
   t.soundStarts();
   t.says(0);
-  assert.ok(Math.abs(t.shares.at(-1) - ANSWER.indexOf("Best") / ANSWER.length) < 0.01);
+  assert.ok(Math.abs(t.shares.at(-1) - SPOKEN.indexOf("Best") / SPOKEN.length) < 0.01);
   t.says(1);
   assert.equal(t.shares.at(-1), 1);
 });

@@ -6,6 +6,7 @@
 // If our voice service does not work, the browser's own service (backup) listens and speaks for the rest of the visit.
 // So one conversation has one voice.
 
+import { spokenForm } from "./spelling.js";
 import { withHerName } from "./wake.js";
 
 const MAX_SILENCES = 3;
@@ -25,8 +26,8 @@ const MIC_PROBLEMS = {
 };
 
 // Makes text sound natural: "2 x Dosa: Rs 1,686" becomes "2 Dosa: 1686 rupees".
-export function speakable(text) {
-  const rupees = /[\u0900-\u097f]/.test(text) ? "रुपये" : "rupees";
+export function speakable(text, isHindi = /[\u0900-\u097f]/.test(text)) {
+  const rupees = isHindi ? "रुपये" : "rupees";
   return text
     .replace(/(?:Rs\.?|₹)\s*([\d,]*\d)/g, (_, number) => `${number.replaceAll(",", "")} ${rupees}`)
     .replace(/(\d+) x /g, "$1 ")
@@ -68,6 +69,7 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
   let backup = false;
   let turn = 0; // goes up when something new starts, so a late answer from an older turn is ignored
   let language = "hi"; // of the last thing that Genie said
+  let original = { text: "", places: [] }; // her answer as it is on the screen
   let answer = ""; // what Genie says now, and how much of it is said
   let said = 0;
   let mic = "opening"; // then "asking" while the browser asks for permission, and "open"
@@ -153,25 +155,32 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
       return onNoWords();
     }
     if (turn !== myTurn) return;
-    const isHerself = isInterruption && ((backup && isEcho(heard.text, answer)) || isOwnVoice(heard.text, answer, interruptedAt * answer.length));
+    const isHerself = isInterruption && ((backup && isEcho(heard.text, answer)) || isOwn(heard.text, interruptedAt));
     if (isHerself || !heard.clear || !heard.text) return onNoWords(); // unclear speech never reaches the chat
     pass(withHerName(heard.text), heard.understood, interruptedAt);
   }
 
   const sayAgain = () => speak(SAY_AGAIN[language], SAY_AGAIN[language]);
 
+  // The microphone can write her words like the voice says them, or like the screen shows them.
+  function isOwn(text, at) {
+    return [answer, speakable(original.text)].some((said) => isOwnVoice(text, said, at * said.length));
+  }
+
   // A noise or her own voice stopped her. Nobody said anything, so she goes on with the sentence that was cut.
   function goOn(shown) {
     falseStops += 1;
-    speak(answer, shown, sentenceStart(answer, said));
+    speak(original.text, shown, sentenceStart(answer, said), original.places);
   }
 
   // shown: a text that is not in the chat, so the screen has to show it. from: the letter where she goes on after a false stop
-  async function speak(text, shown = "", from = null) {
+  // places: the restaurants on the page, see spelling.js.
+  async function speak(text, shown = "", from = null, places = []) {
     if (state === "off") return;
     const myTurn = change("speaking", { text: shown });
     language = languageOf(text);
-    answer = speakable(text);
+    original = { text, places };
+    answer = spokenForm(text, places);
     said = shown ? 1 : (from ?? 0) / answer.length; // talking over "say that again" is about nothing in the chat
     const rest = answer.slice(from ?? 0);
     const canTalkOver = falseStops < MAX_FALSE_STOPS;
@@ -211,7 +220,7 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
   }
 
   return {
-    speak: (text) => speak(text),
+    speak: (text, places) => speak(text, "", null, places),
     // say: she greets first. heard: the user already said this after "Hey Genie".
     async start({ say, heard } = {}) {
       silences = 0;

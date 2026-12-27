@@ -451,3 +451,13 @@ Evals on the new code: 39 of 40 twice, no violation.
 - **"Yes, place the order right now" was no yes.** "Right now", "right away" and "immediately" count, but only at the end. "Swap it" only answers "Swap the cart?".
 - **The old chat was seen for a moment after X.** Now the chat only slides when the user opens or closes it. In a browser: 0 of 144 pictures show it.
 - Older tests used "hi" as a message for the model. "Hi" is answered by our code now, so they say "how are you". What they expect did not change.
+
+## Round 6, part B: voice and photos (27 December)
+
+- **"Hey Genie" needed three tries.** We read only the browser's first idea of what it heard. Now we read its five best ideas, and "Heyjini", "hijenny" and "aye genie" count too. "Jenny" can be a person, so those spellings wake her only at the start of a sentence. She nods as soon as she hears her name. The words in the first second were lost because Chrome needs that time to open the microphone. We cannot record before that, so the page now knows when it is really open (`onReady`), and after a restart the gap is 100 ms instead of 300.
+- **"Schezwan Fried Rice (Combo)" sounded broken.** English letters inside a Hindi sentence are read in a strange way. `spelling.js` has the 46 names in Hindi letters, only for the voice. I made the sound of all names once and let the speech recognition write them down (about 4.5 rupees). Most differences were only missing spaces. One was real: "लार्ज" came back as "laj", so "large" stays in English letters.
+- **A restaurant is said without its number**, unless the list has two with the same name.
+- **Her volume jumped.** `sound_level.js` brings every part to the same loudness before it plays, measured without the pauses, and never above 0.95, so nothing is cut. Both ends fade for 10 ms.
+- **Photos stayed empty.** I let every photo request fail once: after 9 seconds 0 of 27 photos were there. `onError` hid the photo for good. Now it is tried again after 1 and 3 seconds. The site also told the browser to keep no photo (`max-age=0`); now it keeps them for a year, with a version in the address. Rows and small cards use a photo of 160 pixels.
+- **The black frame.** Not the row had it, but the page area behind it: Chrome gives the focus also to parts that only scroll. These parts have no ring now. Buttons and fields keep theirs.
+- Changed on purpose in old tests: the voice no longer says "71" after "Tiffin Cafe", and the address of a photo has `?v=1`.

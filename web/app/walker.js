@@ -31,8 +31,8 @@ function freeOf(kind, genie, low = 0) {
 }
 
 // Genie walks along the bottom of the page. On a phone she stands small in the corner, see style.css. A tap starts talking.
-// It writes CSS variables, so React does not draw anything again.
-export default function Walker({ mood, disabled, onTalk }) {
+// heard: she nods, because she heard "Hey Genie". It writes CSS variables, so React does not draw anything again.
+export default function Walker({ mood, heard, disabled, onTalk }) {
   const button = useRef(null);
   const mayWalk = useRef(true);
   mayWalk.current = mood === "hello";
@@ -88,5 +88,5 @@ export default function Walker({ mood, disabled, onTalk }) {
     };
   }, []);
 
-  return <button ref={button} className="walker" disabled={disabled} onClick={onTalk} aria-label="Talk to Genie"><Genie mood={mood} /></button>;
+  return <button ref={button} className={`walker ${heard ? "heard" : ""}`} disabled={disabled} onClick={onTalk} aria-label="Talk to Genie"><Genie mood={mood} /></button>;
 }

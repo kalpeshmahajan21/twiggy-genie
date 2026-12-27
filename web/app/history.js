@@ -63,7 +63,7 @@ export default function History({ busy, onAgain, onContinue, onDeleted }) {
             {!orders.length && <p className="grey">No orders yet.</p>}
             {orders.map((order) => (
               <article className="past" key={order.id}>
-                <Photo dish={order.items[0].name} />
+                <Photo small dish={order.items[0].name} />
                 <div>
                   <b>{order.items.map((item) => `${item.quantity} x ${item.name}`).join(", ")}</b>
                   <span className="grey">{order.restaurant_name}</span>

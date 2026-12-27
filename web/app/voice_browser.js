@@ -3,6 +3,7 @@ import { call, hearSound, openLive, readToken, speakText } from "./api";
 import { createMicrophone, createPieces, createSilenceCheck, RATE } from "./microphone";
 import { createEndOfSpeech, createInterruption, createSpeaker, createVoice, toWav } from "./voice";
 import { chooseVoice, hearAlone, hearInBrowser } from "./voice_ears";
+import { evenOut } from "./sound_level";
 import { loudnessOf } from "./voice_level";
 import { createLive, hearWith } from "./voice_live";
 
@@ -182,9 +183,14 @@ function createLoudspeaker(context, onLoudness) {
   let playing = null;
   let backup = null; // the text that the browser reads now
   const woman = window.speechSynthesis ? findVoice() : null; // a promise of the one voice of this visit
+  async function decode(file) {
+    const sound = await context.decodeAudioData(file);
+    evenOut(sound.getChannelData(0), sound.sampleRate); // our voice has one channel
+    return sound;
+  }
   const waitLines = {}; // saved sounds, so they play at once. Until they are loaded we wait quietly
   for (const language of ["hi", "en"]) {
-    fetch(`/wait-${language}.wav`).then((file) => file.arrayBuffer()).then((sound) => context.decodeAudioData(sound))
+    fetch(`/wait-${language}.wav`).then((file) => file.arrayBuffer()).then(decode)
       .then((line) => { waitLines[language] = line; }).catch(() => {});
   }
 
@@ -242,7 +248,7 @@ function createLoudspeaker(context, onLoudness) {
   }
 
   return createSpeaker({
-    prepare: async (text) => context.decodeAudioData(await speakText(text)),
+    prepare: async (text) => decode(await speakText(text)),
     play, playBackup, silence,
     playWaitLine: async (language) => { if (waitLines[language]) await play(waitLines[language]); },
     rest: () => wait(300), // lets the room go quiet before we listen again

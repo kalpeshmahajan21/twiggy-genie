@@ -11,15 +11,15 @@ import { glow, loudnessOf, pieceSizes } from "../app/voice_level.js";
 const DISHES = JSON.parse(readFileSync(new URL("../../data/twiggy_genie_v1/dishes.json", import.meta.url), "utf8"));
 
 test("the size in brackets is not part of the photo name", () => {
-  assert.equal(photoOf("Rasmalai (Large)"), "/food/rasmalai.webp");
-  assert.equal(photoOf("Rasmalai (Combo) (Coastal)"), "/food/rasmalai.webp");
-  assert.equal(photoOf("Paneer Butter Masala"), "/food/paneer-butter-masala.webp");
+  assert.equal(photoOf("Rasmalai (Large)"), "/food/rasmalai.webp?v=1");
+  assert.equal(photoOf("Rasmalai (Combo) (Coastal)"), "/food/rasmalai.webp?v=1");
+  assert.equal(photoOf("Paneer Butter Masala"), "/food/paneer-butter-masala.webp?v=1");
 });
 
 test("every dish of the dataset has a photo", () => {
   const names = new Set(DISHES.map((dish) => dish.name));
   assert.ok(names.size > 46);
-  const missing = [...names].filter((name) => !existsSync(new URL(`../public${photoOf(name)}`, import.meta.url)));
+  const missing = [...names].filter((name) => !existsSync(new URL(`../public${photoOf(name).split("?")[0]}`, import.meta.url)));
   assert.deepEqual(missing, []);
 });
 

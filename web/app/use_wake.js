@@ -4,8 +4,11 @@ import { createWake } from "./wake";
 const SAVED = "cravegenie_wake";
 
 // The switch for "Hey Genie". quiet: the voice is on or Genie is busy, so nobody listens for the words now.
-// Returns {can, on, toggle, listening}. can: this browser is able to do it.
+// Returns {can, on, ready, heard, listening, toggle}. can: this browser is able to do it.
+// ready: the microphone is really open. heard: true for a moment after her name.
 export function useWake({ quiet, onWake, onProblem }) {
+  const [ready, setReady] = useState(false);
+  const [heard, setHeard] = useState(false);
   const [can, setCan] = useState(false);
   const [on, setOn] = useState(false);
   const [visible, setVisible] = useState(true);
@@ -24,6 +27,8 @@ export function useWake({ quiet, onWake, onProblem }) {
     wake.current = createWake({
       Recognition,
       onWake: (text) => now.current.onWake(text),
+      onReady: setReady,
+      onHeard: () => { setHeard(true); setTimeout(() => setHeard(false), 900); },
       onProblem: (text) => { turn(false); now.current.onProblem(text); },
     });
     setCan(true);
@@ -43,5 +48,5 @@ export function useWake({ quiet, onWake, onProblem }) {
     else wake.current?.stop();
   }, [listening]);
 
-  return { can, on, listening, toggle: () => turn(!on) };
+  return { can, on, ready, heard, listening, toggle: () => turn(!on) };
 }

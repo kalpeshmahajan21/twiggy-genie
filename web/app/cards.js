@@ -8,7 +8,7 @@ export function DishCards({ dishes, busy, onChoose }) {
     <div className="results small-only">
       {dishes.map((dish) => (
         <button key={dish.dish_id} className="result" disabled={busy} onClick={() => onChoose(`${dish.name} from ${dish.restaurant}`, dish.dish_id)}>
-          <Photo dish={dish.name} />
+          <Photo small dish={dish.name} />
           <span><b>{dish.name}</b><span className="grey">{dish.restaurant}, {rupees(dish.price)}</span></span>
         </button>
       ))}

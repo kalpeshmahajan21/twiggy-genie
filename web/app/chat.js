@@ -244,8 +244,8 @@ export default function Chat({ page, onLogOut }) {
     }
     setBusy(false);
     setBill(billAfterAnswer);
-    setSpoken({ text: answer, named });
-    if (now.current.talking) voice.current.speak(answer);
+    setSpoken({ text: answer, named, places: now.current.places });
+    if (now.current.talking) voice.current.speak(answer, now.current.places);
     else setSaid(1);
   }
 
@@ -357,7 +357,7 @@ export default function Chat({ page, onLogOut }) {
   const news = [];
   if (waits(bill) || cart?.items.length) news.push("order");
   const talk = lines.slice(talkFrom.current);
-  const glow = talking && status?.state === "speaking" ? dishNow(spoken.named, spoken.text, said) : null;
+  const glow = talking && status?.state === "speaking" ? dishNow(spoken.named, spoken.text, said, spoken.places) : null;
   useGlow(slip, glow);
   if (orders.some((order) => !["DELIVERED", "CANCELLED"].includes(order.status))) news.push("tracking");
   const micButton = (
@@ -377,7 +377,7 @@ export default function Chat({ page, onLogOut }) {
           {left === "tracking" && <TrackingPage orders={orders} />}
           {left === "history" && <History busy={busy} onAgain={(order) => send("Order again", undefined, undefined, order.id)} onContinue={continueChat} onDeleted={afterDelete} />}
         </div>
-        {!talking && !["tracking", "history"].includes(left) && <Walker mood={mood} disabled={busy} onTalk={() => startTalking()} />}
+        {!talking && !["tracking", "history"].includes(left) && <Walker mood={mood} heard={wake.heard} disabled={busy} onTalk={() => startTalking()} />}
         {!talking && ( // on a phone: the way into the chat
           <div className="quick small-only">
             <div className="bar"><button className="grey" onClick={() => { go("chat"); setTimeout(() => field.current.focus(), 100); }}>Ask Genie for anything</button>{micButton}</div>

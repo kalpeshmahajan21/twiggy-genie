@@ -7,7 +7,9 @@ import { Logo } from "./genie";
 import { Back } from "./icons";
 import { CityIcon, FoodPattern } from "./line_drawings";
 import LiveGenie from "./live_genie";
+import { loadSmallPhotos } from "./photos";
 import { CITIES } from "./profile";
+import { HINDI_NAMES } from "./spelling";
 import { callName, firstNameFrom, pageForError, passwordHint, readStep, slicesFor, STATES, STEPS, toSignup } from "./steps";
 import { isFirstVisit, markVisited } from "./visit";
 
@@ -113,6 +115,10 @@ export default function Entrance({ onLogIn }) {
   const [problem, setProblem] = useState("");
   const [sending, setSending] = useState(false);
   const endFilm = useCallback(() => setFilm(false), []);
+  useEffect(() => { // the film and the page come first
+    const timer = setTimeout(() => loadSmallPhotos(Object.keys(HINDI_NAMES)), 1500);
+    return () => clearTimeout(timer);
+  }, []);
   const isQuestion = typeof view === "number";
 
   function show(next) {

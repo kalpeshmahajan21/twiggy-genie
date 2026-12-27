@@ -5,12 +5,13 @@ import Photo from "./photo";
 import { PHOTO_NOTE } from "./photos";
 
 const away = ({ distance_km }) => (distance_km == null ? "" : ` ${distance_km} km`);
+const SHOWN = 5; // cards of a row before "See all", on a wide screen
 const KINDS = { veg: "Vegetarian", egg: "With egg", nonveg: "Not vegetarian" };
 
-function Dish({ dish, busy, onAsk }) {
+function Dish({ dish, first, busy, onAsk }) {
   return (
     <button className="card" disabled={busy} onClick={() => onAsk(`${dish.name} from ${dish.restaurant}`, dish.dish_id)}>
-      <Photo dish={dish.name} />
+      <Photo first={first} dish={dish.name} />
       <b><i className={`kind ${dish.veg_type}`} role="img" aria-label={KINDS[dish.veg_type]} />{dish.name}</b>
       <span className="grey">{dish.restaurant}</span>
       <span className="ends"><b>{rupees(dish.price)}</b><span className="grey">{dish.rating} ★{away(dish)}</span></span>
@@ -18,10 +19,10 @@ function Dish({ dish, busy, onAsk }) {
   );
 }
 
-function Restaurant({ place, busy, onAsk }) {
+function Restaurant({ place, first, busy, onAsk }) {
   return (
     <button className="card" disabled={busy} onClick={() => onAsk(`Show me the menu of ${place.name}`)}>
-      <span className={`pair of-${place.photo_dishes.length}`}>{place.photo_dishes.map((dish) => <Photo key={dish} dish={dish} />)}</span>
+      <span className={`pair of-${place.photo_dishes.length}`}>{place.photo_dishes.map((dish) => <Photo first={first} key={dish} dish={dish} />)}</span>
       <b>{place.name}</b>
       <span className="grey">{place.cuisine}</span>
       <span className="ends"><b>{place.rating} ★</b><span className="grey">{away(place)}</span></span>
@@ -64,7 +65,7 @@ export default function Home({ home, suggested, name, problem, busy, onAsk, onLo
             <span><span className="grey">{home.located ? "Best price nearby" : `Best price in ${home.city}`}</span>
               <strong>{best.name}, {rupees(best.price)}</strong>
               <small>{rupees(best.saving)} under {best.other_restaurant}</small></span>
-            <Photo dish={best.name} />
+            <Photo first dish={best.name} />
           </button>
         )}
         {usual?.can_order && (
@@ -72,7 +73,7 @@ export default function Home({ home, suggested, name, problem, busy, onAsk, onLo
             <span><span className="grey">Your usual</span>
               <strong>{usual.name}, {rupees(usual.price * usual.quantity)}</strong>
               <small>{usual.quantity > 1 && `${usual.quantity} pieces, `}{usual.restaurant}, ordered {usual.times_ordered} times</small></span>
-            <Photo dish={usual.name} />
+            <Photo first dish={usual.name} />
           </button>
         )}
       </div>
@@ -80,10 +81,10 @@ export default function Home({ home, suggested, name, problem, busy, onAsk, onLo
       {home && (
         <>
           <Row title={titleOf("dishes", home.city, home.dishes_within_km)} items={home.dishes}>
-            {(dish) => <Dish key={dish.dish_id} dish={dish} busy={busy} onAsk={onAsk} />}
+            {(dish, i) => <Dish key={dish.dish_id} first={i < SHOWN} dish={dish} busy={busy} onAsk={onAsk} />}
           </Row>
           <Row wide title={titleOf("restaurants", home.city, home.restaurants_within_km)} items={home.restaurants}>
-            {(place) => <Restaurant key={place.id} place={place} busy={busy} onAsk={onAsk} />}
+            {(place, i) => <Restaurant key={place.id} first={i < SHOWN} place={place} busy={busy} onAsk={onAsk} />}
           </Row>
           {!home.dishes.length && <p>No open restaurant {home.located ? "within 20 km" : `in ${home.city}`} has a dish for you right now. You can change your food choices in your profile.</p>}
           <p className="note grey">{PHOTO_NOTE}</p>

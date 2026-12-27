@@ -10,7 +10,7 @@ const SORTS = [["top", "Top rated"], ["low", "Low rated"], ["price", "Lowest pri
 function Result({ dish, tag, glows, busy, onAsk }) {
   return (
     <button className={`found ${glows ? "glow" : ""}`} disabled={busy} onClick={() => onAsk(`${dish.name} from ${dish.restaurant}`, dish.dish_id)}>
-      <Photo dish={dish.name} />
+      <Photo small dish={dish.name} />
       <span>
         {tag && <small className="tag">{tag}</small>}
         <strong>{dish.name}</strong>
@@ -31,7 +31,7 @@ export function Kinds({ list, glow, busy, hasAllergy, onAsk, onBack }) {
       <div className={`kinds ${list.kinds.some((kind) => kind.dish_id === glow) ? "lit" : ""}`}>
         {list.kinds.map((kind) => (
           <button key={kind.name} className={`found dish-kind ${kind.dish_id === glow ? "glow" : ""}`} disabled={busy} onClick={() => onAsk(kind.name)}>
-            <Photo dish={kind.name} />
+            <Photo small dish={kind.name} />
             <span><strong>{kind.name}</strong><span className="grey">{choicesLine(kind)}</span></span>
             <span className="right"><span className="grey">from</span><b className="price">{rupees(kind.price)}</b></span>
           </button>
