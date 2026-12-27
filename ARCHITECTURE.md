@@ -333,7 +333,14 @@ Users of `/api/eval/token` have `is_eval`, so they can never have a wallet.
 | A small, cheap model with a backup | Fast, and it fits the free plan | It sometimes searches more than needed, so we stop it after 4 searches |
 | Search reads all dishes of a city and filters in Python | We can count why each dish was left out | Fine for 3,000 dishes, not for millions |
 
+## Jobs on GitHub
+
+- `awake.yml` calls `/health` every 5 minutes, because the free server sleeps after some quiet time. `/health` does not touch the database, so the database can still sleep.
+- `tests.yml` runs all tests on every push, with a fresh Postgres that lives only during the run. There is no secret in it, and no paid model is called.
+
 ## Known limits
+
+- **Budget over MCP:** `preview_order` only warns. The texts of the server tell the assistant to say the amount and to ask, but we cannot force another assistant to do it.
 
 - **Yes in other MCP clients:** we cannot see what the user typed there. The confirmation id forces a preview, but the
   client must ask its user. Only our own chat can check the yes itself.

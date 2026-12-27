@@ -538,3 +538,15 @@ Evals on the new code: 39 of 40 twice, no violation.
 - Live, with recordings: a dish, "Order pe kar do" twice, "Thank you, Genie", then an engine. The voice closed after 15.2 s and the microphone was off.
 - Run 16 on this code: 39 of 40, no violation.
 - **Known limits:** without a wish the same bill is asked again, also if somebody says a change with a word that is not in our list.
+
+## The last points (27 December, evening)
+
+- **The server sleeps:** a job on GitHub calls `/health` every 5 minutes. I started it once by hand and it was green. GitHub can start it late.
+- **Budget over MCP:** an order of Rs 572 was placed with a budget of Rs 300, because no text told the assistant what `budget_warning` means. Now the instructions and the
+  description say it. I decided not to refuse the order: the official second yes begins at Rs 2,000, and official intent 5 has a budget of 400 with 10 biryanis.
+- **Spoken evals:** 17 of 20, then 18 of 21, no violation in both. "paneer tika" is fixed. S11 (jain) and S06 (already the mildest dish) are not.
+  A fix for S11 would change the central order of the rules just before the end, so I left it.
+- **My judge was wrong once:** it blamed Genie for a right "best rated" dish, because it looked at the stars of the restaurant. AI wrote it, a look into the data found it.
+- **The secret check stopped a push:** the new workflow had a test address with a throwaway password in it. The test database now needs no password. The check stays as strict as before.
+- Tests on GitHub were green on the first try.
+- Run 17 of the 40 on this code: 39 of 40, no violation.
