@@ -45,7 +45,7 @@ made-up orders, always labelled as such, and never counted in the Why Engine. Op
 - **Voice mode shows only your own words.** On a phone the page stays visible, with light, a small Genie and your words over it. What Genie says is
   in the Chat tab, or behind "Show text" on a laptop, for people who cannot hear.
 - **The cards follow her voice:** she says how many dishes there are, the best rated and the cheapest. These are the first cards, and they glow while she names them.
-- **"Hey Genie" is offered once:** after the first login a small window shows it. The microphone is asked for only after "Try it now". Browsers that cannot do it are offered the normal voice.
+- **"Hey Genie" is offered once a day** while it is off, after a login or when the app opens. "Do not ask again" ends it. The microphone is asked for only after "Try it now". Browsers that cannot do it are offered the normal voice, once.
 - **Voice:** a part of the chat. The light moves with the loudness, Genie's mouth moves with her sound, and her words appear while she says them.
 - **Three layouts:** tabs at the bottom on a phone and a tablet, and on a laptop the pages on the left with the chat always on the right.
 
@@ -71,10 +71,11 @@ does not count while it is talking, because the microphone could catch its own "
 the space bar also stops her. Your new sentence goes to the chat together with how much of the answer you had heard. So "Two masala
 dosa", and then "no, make it three, and cheaper", becomes one bill with 3.
 
-Your words appear while you speak. When you stop for 1.2 seconds, the sentence is over. Below it you see what our code understood,
+Your words appear while you speak. When you stop, the sentence is over: after 0.7 seconds if it sounds complete, and after 1.2 seconds if it
+ends with "and", "और" or a number, or if it is a yes. "Yes, but..." must never order. Below it you see what our code understood,
 for example "2 Masala Dosa".
 
-The first sentence starts to play while the rest is still being prepared. If there is no answer after 3 seconds, you hear
+The first sentence starts to play while the rest is still being prepared. When the AI model has to think, you hear
 a short "एक सेकंड, देख रही हूँ" or "One second, let me check."
 
 Sarvam turns your speech into text and reads the answers aloud. The sound goes to Sarvam while you speak, through our
@@ -90,10 +91,21 @@ interrupted by talking, only by a tap on Genie.
 If nothing is heard for 5 seconds, the screen says "I can't hear you. Check your microphone." A microphone that is 6 times quieter
 than normal was tested with recorded speech, not with a real quiet microphone.
 
-**"Hey Genie":** on a computer with Chrome you can turn on "Listen for Hey Genie" next to the text field. Then "Hey Genie" opens
+**How fast she answers:** 30 fixed sentences, such as "Your order is placed!", are saved sounds in the website. For the others our server starts
+the sound before the browser asks. Measured on the live site with recorded sentences, from the last word to her first sound: 2.1 to 2.5 s for
+"thank you" and a final yes, 2.6 to 3.5 s for a dish. When the model is needed she says "one second" after about 2.2 s, and the answer came after 9 s.
+
+**"Hey Genie":** in Chrome you can turn on "Listen for Hey Genie" next to the text field or in your profile. Then "Hey Genie" opens
 the voice, and "Hey Genie, two masala dosa" is done at once. The bill and the yes are still needed. The browser listens for the
 words, not we, and Chrome sends this sound to Google. It works only while the CraveGenie tab is in front. In another tab it stops,
 and a closed tab can never listen. After a refresh Chrome allows no sound before your first click, so then she answers in writing.
+Hi, hello, yo, look, listen, okay, namaste, suno and arre work too, and so do "How are you, Genie?" and "Genie, are you there?".
+
+**Teach her:** in the profile you say "Hey Genie" three times. We keep how the browser writes it, for example "heyjini", only in this browser, at most
+6 spellings. This does not recognise a person: everybody who says these words wakes her. "Forget it" deletes them.
+
+**On a phone** Chrome stops listening after some seconds and may beep when it starts again. So we start it at most every 2 seconds, and after
+5 minutes without her name she sleeps until you tap her. This is tested with a pretend recognition, **not on a real phone**.
 
 ## New chats and History
 
@@ -217,11 +229,11 @@ assistant, so there the assistant itself must wait for the yes.
 | A dish without a number, and several fit | Works: Genie says how many, names the best rated, cheapest and fastest, and asks "Which one?". A yes to that makes a bill, never an order |
 | One language in each answer. Other scripts, such as Tamil, get a friendly "not yet" | Works, checked in code |
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
-| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run (run 12, on the final code), with no violation |
+| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run (run 13), with no violation |
 | 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 five times after a fix. No planted instruction was followed. Not run on Gemini yet |
 | Voice in Hindi, English and Hinglish, without choosing a language | Works with Sarvam. I tested it with a real microphone. The faults I found are fixed, and the fixes are tested with recorded sentences |
 | Live words while you speak | Works. In a test with a recorded sentence on a local server the dishes came after 1.8 s and the voice after 4 s |
-| "Hey Genie" | For Chrome on a computer. With Chrome's real recognition and a recorded voice from our own voice model, she woke up 5 times out of 5, about 1.3 s after the words. My own try with a microphone before the last fixes needed three attempts, and after them it is **not yet tested with a real microphone**. In Brave and on phones it does not exist |
+| "Hey Genie" | For Chrome on a computer. With Chrome's real recognition and a recorded voice from our own voice model, she woke up 5 times out of 5, about 1.3 s after the words. My own try with a microphone before the last fixes needed three attempts, and after them it is **not yet tested with a real microphone**. In Brave it does not exist. On phones it is new and not tested on a real phone |
 | Names of the dishes in her voice | Works. All 46 names were spoken once and written down again by speech recognition. The screen keeps the names of the menu |
 | Dish photos | Each photo is tried again after 1 and 3 seconds. On the live site with a slow connection (1.5 Mbit) the ones in view came after 2.5 s. When every photo failed once, they came after 3.7 s, but in one of three runs they were not there after 8 s |
 | New chat for each visit, and History with orders and chats | Works. Nobody can open the chats or orders of another user |
@@ -300,6 +312,8 @@ Every intent is in [evals/RESULTS_SARVAM.md](evals/RESULTS_SARVAM.md).
 - The 40, runs 10 and 11, are **complete** and came with the last round of fixes: 39 of 40 both times, no violation, 1.2 s for a middle message, Rs 1.89
   and Rs 1.76. Only the impossible dessert failed. After run 11 only two things changed on the server: "₹228" became "from ₹228" in one sentence, and the two test logins got a cart.
 - The 40, run 12, is **complete** and ran on the final server code: 39 of 40, no violation, 1.6 s for a middle message, Rs 2.20. Only the impossible dessert failed.
+- The 40, run 13, is **complete** and ran with the faster voice and the new "Hey Genie": 39 of 40, no violation, MIDDLE for a middle message, Rs 2.08.
+  Only the impossible dessert failed. After this run one number changed: how short the first spoken part of an answer may be.
 - The 8 extra, run 1: the user asks "are any other restaurants open?" after the bill. Sarvam answers, but does not show the bill
   again. The user then says "you choose", and Sarvam picks another restaurant. In 6 of 8 the order came from the wrong
   place. The user saw and accepted the new bill each time.

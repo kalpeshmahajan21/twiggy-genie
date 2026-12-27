@@ -18,7 +18,7 @@ NAMES = {name.lower(): spoken for name, spoken in SPELLING["names"].items()}
 NAME = re.compile(rf"(?<![A-Za-z])({either(NAMES)})(?![A-Za-z])", re.IGNORECASE)
 SIZE = re.compile(rf"\(({either(SPELLING['sizes'])})\)")
 PLACE = re.compile(r"[A-Z][a-z]+ (?:Cafe|Co|Corner|Darbar|Express|House|Hub|Junction|Kitchen|Point) \d+")
-FIRST = re.compile(r"([\s\S]{12,}?(?:[.!?।](?=\s)|(?=\n)))\s+[\s\S]+")
+FIRST = re.compile(r"([\s\S]{9,}?(?:[.!?।](?=\s)|(?=\n)))\s+[\s\S]+")
 
 
 def spoken_form(text):

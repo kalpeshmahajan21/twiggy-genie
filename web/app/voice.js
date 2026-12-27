@@ -273,7 +273,7 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
 export function firstSentence(text) {
   const ready = readyStart(text);
   if (ready) return ready === text ? [text] : [ready, text.slice(ready.length).trim()];
-  const parts = text.match(/^([\s\S]{12,}?(?:[.!?।](?=\s)|(?=\n)))\s+([\s\S]+)$/);
+  const parts = text.match(/^([\s\S]{9,}?(?:[.!?।](?=\s)|(?=\n)))\s+([\s\S]+)$/);
   return parts ? parts.slice(1) : [text];
 }
 

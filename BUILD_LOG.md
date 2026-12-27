@@ -488,3 +488,20 @@ Evals on the new code: 39 of 40 twice, no violation.
 - Three answers to "thank you" changed because they sounded like a greeting. The old tests for these sentences changed with them, on purpose.
 - The order page has one row for each dish: photo, name, quantity, price.
 - **Where AI helped:** the tests and the code. **What I decided:** the list of phrases, and that "no gulab jamun" without a comma is not read as "not this dish", because it is mostly "No, gulab jamun".
+
+## Round 7, part C: speed (27 December)
+
+- **Measured first**, on the live site with recorded sentences, from the last word to her first sound. Before: about 4 s. After: 2.1 to 2.9 s for thanks and a yes, 2.6 to 3.5 s for a dish.
+- What helped: a shorter pause after a complete sentence (0.5 s), a sound that our server starts itself (about 0.5 s), one open connection to the voice service (0.3 s), 30 saved sounds for fixed sentences, MP3 instead of WAV (102 KB became 37 KB), fewer database calls (17 to 20 became 14 to 16).
+- **Left out:** dishes from memory. A search costs about 30 ms, and it is the place of the allergy checks.
+- **Not reached:** an answer of the model under 6 s. The model alone took 5.7 and 6.4 s. She says "one second" after about 2.2 s.
+- What broke: "I found 27." was too short to be spoken first, so that answer took 3.5 s. Both sides now cut from 9 letters on, and one shared list of examples tests both.
+
+## Round 7, part D: "Hey Genie" (27 December)
+
+- More words before her name, and "How are you, Genie?" is answered by our code. "Suno" and "arre" get a Hinglish answer.
+- The window comes once a day while the switch is off. "Do not ask again" ends it.
+- A card in the profile with the same switch as in the chat, and "Teach her your voice".
+- **What I decided:** a taught spelling counts only at the start of a sentence, and never if it holds a dish, a yes or a no. The texts say "only in this browser" and do not promise to know a person.
+- What broke: the switch stayed hidden on the phone, because the CSS showed it only on a laptop. I saw it only in the picture.
+- **Not tested:** a real phone. Chrome may beep there at every start.

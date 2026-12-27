@@ -49,7 +49,8 @@ rules. The provider is in one file, `app/speech.py`. The website part is `web/ap
 
 It is always in one state: off, listening, thinking or speaking.
 
-- **End of speech:** the website measures the loudness 20 times a second. 1.2 seconds of quiet after speech end a recording.
+- **End of speech:** the website measures the loudness 20 times a second. 0.7 seconds of quiet end a complete
+  sentence, and 1.2 seconds end one that `complete.py` finds open ("and", "और", a number) and every yes.
   Speech is about 0.2 seconds of sound, so a short click does not count.
 - **Live words:** the browser sends the sound to our server while the person speaks, and `live_speech.py` passes it to Sarvam. The key
   stays on our server. The first message holds the login, so it is never in an address, and only our own website may connect.
@@ -63,6 +64,12 @@ It is always in one state: off, listening, thinking or speaking.
   It reads the browser's five best ideas of what was said, because Chrome often writes "hey Jini" or "hey Jenny" first.
 - **What she says and what the page shows** (`spelling.js`): the voice gets its own spelling of the dish names. `dishNow` in `glow.js` uses the same
   spelling to find the dish she is at, so the right card glows. `glow.py` finds the dishes in an answer of the model, only among dishes that a search found.
+- **Her name** (`learned_names.js`, `teacher.js`): the user says "Hey Genie" three times, and we save how the browser writes it, only in this browser.
+  At most 6 spellings, never a dish, a yes, a no or a normal word. It does not recognise a person. On a phone `wake.js` starts again at most every 2 seconds and
+  sleeps after 5 minutes without her name. If the microphone is still busy for the normal voice, `microphone.js` tries once more.
+- **Speed** (`timing.py`, `voice_times.js`): every answer has a `Server-Timing` header, and the browser logs the times of a spoken sentence. Fixed sentences are saved sounds
+  (`ready_sentences.json`). For other answers `speech.py` starts the sound of the first sentence before the browser asks for it, within the same limits. Dishes are still
+  read from the database, not from memory: a search costs about 30 ms, and it is the place of the allergy checks.
 - **Even loudness** (`sound_level.js`): every part of an answer is brought to the same loudness before it plays.
 - **Photos** (`photo.js`): kept by the browser for a year under an address with a version, a small one for rows, and two more tries after a failure.
 - **Talking over Genie:** while she speaks, the microphone waits for about a quarter of a second of loud speech. Then she stops, and
