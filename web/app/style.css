@@ -375,9 +375,16 @@ button.deal { text-decoration: underline; text-underline-offset: 3px; }
 @keyframes jump { to { transform: translateY(-22px); } }
 
 /* ---------- The chat ---------- */
-.panel { grid-area: 2 / 1; z-index: 4; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--mist); visibility: hidden; transform: translateY(100%); transition: transform .5s cubic-bezier(.16, 1, .3, 1), visibility 0s .5s; }
+.panel { grid-area: 2 / 1; z-index: 4; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--mist); visibility: hidden; transform: translateY(100%); }
+.slides .panel { transition: transform .5s cubic-bezier(.16, 1, .3, 1), visibility 0s .5s; }
 .in-chat .panel, .talking .panel { visibility: visible; transform: none; transition-delay: 0s; }
 .talking .panel { margin-top: auto; height: 236px; overflow: visible; background: none; pointer-events: none; transition: none; }
+@media (max-width: 1099px) { /* voice mode was just closed: only the light goes out */
+.app.fading:not(.in-chat) .panel { visibility: visible; transform: none; margin-top: auto; height: 236px; overflow: visible; background: none; pointer-events: none; animation: fade-out .35s forwards; }
+.fading .panel .log, .fading .panel .bar, .fading .panel .chat-head, .fading .panel .wake { display: none; }
+.fading .sea { height: 236px; background: linear-gradient(#fff0, #ffffffe6 34%, #fff 52%); }
+}
+@keyframes fade-out { to { opacity: 0; } }
 .talking .bar, .talking .tap { pointer-events: auto; }
 .talking .chat-head { display: none; }
 .talking .view { padding-bottom: 190px; }

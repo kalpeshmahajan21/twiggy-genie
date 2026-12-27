@@ -40,6 +40,15 @@ def on_screen(text, dishes):
     return None
 
 
+SWAP = re.compile(r"(?<!\S)(?:(?:swap|change|replace)(?: it| the cart)?|badal (?:do|dijiye)|बदल (?:दो|दीजिए))(?!\S)")
+
+
+def says_swap(text):
+    """ "Swap it" and "yes, change it". It is only an answer to "Swap the cart?", see refused_swap in chat_store.py."""
+    rest, found = SWAP.subn(" ", " ".join(split_words(text)))
+    return bool(found) and all(word in SIGNS | FILLER | {"yes", "ok", "okay", "haan", "हाँ", "हां", "जी", "ji"} for word in rest.split())
+
+
 def wants_cheaper(text):
     """ "cheaper" and "no, make it three, and cheaper": the same dish as before, for less money."""
     words = split_words(text)

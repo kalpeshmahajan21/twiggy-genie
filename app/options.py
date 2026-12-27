@@ -9,9 +9,10 @@ from app.dish_list import KINDS
 from app.quantity import FILLER, NO, ORDER_WORDS, SIGNS, SORRY, is_food, split_words, words
 
 CUISINES = {"Chinese": "chinese", "South Indian": "south indian", "North Indian": "north indian", "Street Food": "street foods?",
-            "Desserts": "desserts?", "Seafood": "sea ?food", "Healthy": "healthy"}
+            "Desserts": "desserts?|sweets?|sweet dish(?:es)?|meetha|mitha|मीठा|मीठे", "Seafood": "sea ?food", "Healthy": "healthy"}
 AROUND = set("food foods khana खाना khaana eat eating khane खाने khao something kuch कुछ dish dishes item items show list tell what which is are there do "
-             "have any available today tonight dikhao दिखाओ dikha दिखा दिखाइए kaun कौन sa se si सा से सी hun hoon हूँ हूं mein like about how to milega मिलेगा with of in".split())
+             "have any available today tonight dikhao दिखाओ dikha दिखा दिखाइए kaun कौन sa se si सा से सी hun hoon हूँ हूं mein like about how to milega मिलेगा with of in "
+             "mera meri मेरा मेरी man mann मन raha rahi रहा रही ka का thoda थोड़ा थोडा feel craving hum हम".split())
 ASKS = set("option options ऑप्शन ऑप्शंस jaise जैसे jaisa जैसा like or ya या show suggest dikhao दिखाओ what which any some have kuch कुछ ?".split())
 AND = r" (?:,|and|or|&|plus|aur|और|ya|या) "
 EGG = dict.fromkeys(["anda", "ande", "anday"], "egg")  # Hindi in English letters
@@ -43,7 +44,8 @@ def cuisine_of(message):
     for cuisine, pattern in CUISINES.items():
         rest, count = words(pattern).subn(" ", text)
         if count:
-            return cuisine if known(rest.split()) else None
+            says_no = NO & set(text[words(pattern).search(text).end():].split())  # "मुझे मीठा नहीं खाना"
+            return cuisine if known(rest.split()) and not says_no else None
     return None
 
 

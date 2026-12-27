@@ -441,3 +441,13 @@ The checks on the live site found four more faults:
   1.5 seconds at most and then records without live words. This may not have been the cause.
 
 Evals on the new code: 39 of 40 twice, no violation.
+
+## Round 6, part A: three recordings of the morning
+
+- **The glow never came**, because only our own answers said which letters are about which dish, and natural sentences went to the model. Now `glow.py` finds
+  the dishes in the model's words. It only knows dishes that a search found, so "Egg Fried Rice" never lights up "Fried Rice". A check with the real model
+  showed two gaps that the scripted tests did not have: a second search that finds nothing, and a dish of an earlier search. Both have a test now.
+- **More sentences need no model:** "का मन कर रहा है", "uh", a word said twice, "something sweet", "large वाला", "उसकी जगह", "the best one" of the list, "Hey Genie" alone.
+- **"Yes, place the order right now" was no yes.** "Right now", "right away" and "immediately" count, but only at the end. "Swap it" only answers "Swap the cart?".
+- **The old chat was seen for a moment after X.** Now the chat only slides when the user opens or closes it. In a browser: 0 of 144 pictures show it.
+- Older tests used "hi" as a message for the model. "Hi" is answered by our code now, so they say "how are you". What they expect did not change.

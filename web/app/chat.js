@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { lastTurn } from "./answers";
 import { call, followOrders, streamChat } from "./api";
 import { billAfterAnswer, billAfterCart, isNews, waits, yesWord } from "./bill";
 import Conversation from "./conversation";
 import History from "./history";
-import { addNamed, dishNow } from "./glow";
+import { addNamed, cardsOnPage, dishNow, namedCards } from "./glow";
 import { wakeGreeting } from "./greeting";
 import Home from "./home";
 import { Mic, Send, Stop } from "./icons";
@@ -56,6 +56,8 @@ export default function Chat({ page, onLogOut }) {
   const [locating, setLocating] = useState(""); // what happens after "Use my location"
   const [draft, setDraft] = useState("");
   const [talking, setTalking] = useState(false); // is voice mode on?
+  const [slides, setSlides] = useState(false); // the chat moves only when the user opens or closes it
+  const [fading, setFading] = useState(false); // voice mode was just closed: the light goes out
   const [status, setStatus] = useState(null); // {state, text, problem} from voice.js
   const [partial, setPartial] = useState(""); // the user's words while they still speak. Never sent anywhere
   const [said, setSaid] = useState(1); // how much of the newest answer Genie has said, from 0 to 1
@@ -80,6 +82,10 @@ export default function Chat({ page, onLogOut }) {
   // Changes the page and its address. Back in the browser goes to the page before.
   function go(next) {
     if (next === now.current.page) return;
+    if ([next, now.current.page].includes("chat") && !now.current.talking) {
+      setSlides(true);
+      setTimeout(() => setSlides(false), 600);
+    }
     now.current.page = next;
     window.history.pushState(null, "", pathOf(next));
   }
@@ -149,6 +155,14 @@ export default function Chat({ page, onLogOut }) {
     if (page === "order" && bill && talking && !isLaptop()) slip.current.querySelector(".total").scrollIntoView({ block: "end" });
   }, [page, bill, talking]);
 
+  useLayoutEffect(() => { // before the next drawing, so the chat is never seen for a moment
+    if (!talking) return;
+    return () => {
+      setFading(true);
+      setTimeout(() => setFading(false), 350);
+    };
+  }, [talking]);
+
   // ---------- Messages ----------
 
   function showProblem(problem) {
@@ -159,7 +173,6 @@ export default function Chat({ page, onLogOut }) {
   // The page on the left follows what Genie does.
   function handle(event) {
     if (event.type === "text") {
-      if (event.named) setList((old) => old && { ...old, named: event.named.map((one) => one.dish_id) }); // these cards go first
       setLines((old) => {
         // An order update may arrive in the middle of an answer. The answer still goes on in its own line.
         const at = old.findLastIndex((line) => line.role !== "update");
@@ -217,6 +230,8 @@ export default function Chat({ page, onLogOut }) {
         handle(event);
         if (event.type === "text") {
           named = addNamed(named, answer, event.named);
+          const ids = namedCards(named);
+          setList((old) => cardsOnPage(old, ids));
           answer += event.text;
         }
         if (event.type === "error") answer = `${event.message}\n`;
@@ -351,7 +366,7 @@ export default function Chat({ page, onLogOut }) {
     </button>
   );
   return (
-    <div className={`app ${page === "chat" ? "in-chat" : ""} ${talking ? "talking" : ""}`}>
+    <div className={`app ${page === "chat" ? "in-chat" : ""} ${talking ? "talking" : ""} ${slides ? "slides" : ""} ${fading ? "fading" : ""}`}>
       <TopBar page={isLaptop() ? left : page === "history" ? "chat" : page} news={news} city={profile?.city} name={callName(profile)} onGo={go} />
       <main className={`stage on-${left}`}>
         <div className="view" key={left === "results" ? list.id : left} ref={slip}>

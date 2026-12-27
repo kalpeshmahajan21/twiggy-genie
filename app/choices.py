@@ -12,13 +12,16 @@ YOU, CHOOSE = r"(?:you|tum|tumhi|aap|aaphi|तुम|आप)(?: (?:hi|khud|ह�
 PATTERNS = {
     "fastest": words(r"(?:the )?(?:fastest|quickest)|(?:sabse )?(?:jaldi|tez) wal[aei]|sabse (?:jaldi|tez)|(?:सबसे )?(?:जल्दी|तेज|तेज़) वाल[ाेी]|सबसे (?:जल्दी|तेज|तेज़)"),
     "cheapest": words(r"(?:the )?cheapest|(?:the )?lowest price|sabse sast[aei]|sast[aei] wal[aei]|सबसे सस्त[ाेी]|सस्त[ाेी] वाल[ाेी]"),
-    "best": words(rf"(?:the )?(?:best|top|highest)(?: (?:rated|rating))?|sabse (?:ach+h?[aei]|badhiya)|सबसे (?:अच्छ[ाेी]|बढ़िया)|{YOU} {CHOOSE}(?: (?:it|for me))?"
+    "best": words(rf"(?:जिसकी|jiski) (?:rating|रेटिंग) (?:(?:भी|bhi) )?(?:अच्छी|ach+hi)(?: (?:हो|ho|है|hai))?|(?:the )?(?:best|top|highest)(?: (?:rated|rating))?|sabse (?:ach+h?[aei]|badhiya)|सबसे (?:अच्छ[ाेी]|बढ़िया)|{YOU} {CHOOSE}(?: (?:it|for me))?"
                   r"|your choice|up to you|any(?: one| of them)?|whatever|surprise me|koi bhi|कोई भी|कोई सा भी"),
 }
 PLACES_IN_LIST = {"first": 0, "1st": 0, "pehla": 0, "pehli": 0, "पहला": 0, "पहली": 0, "पहले": 0,
                   "second": 1, "2nd": 1, "dusra": 1, "dusri": 1, "doosra": 1, "doosri": 1, "दूसरा": 1, "दूसरी": 1, "दूसरे": 1,
                   "third": 2, "3rd": 2, "teesra": 2, "teesri": 2, "तीसरा": 2, "तीसरी": 2, "तीसरे": 2}
-MORE_WORDS = set("yes haan हाँ हां from se से at with of rated rating rate star stars रेटिंग स्टार number option नंबर ऑप्शन can you could take select choose".split())
+SIZE = words(r"(large|regular|combo|special)(?: (?:size|one|wal[aei]|वाल[ाेी]))?")
+MORE_WORDS = set("yes haan हाँ हां from se से at with of rated rating rate star stars रेटिंग स्टार number option नंबर ऑप्शन can you could take select choose "
+                 "tell batao bataiye बताओ बताइए suggest recommend show dikhao दिखाओ is है hai na ना जो वो भी हो".split())
+TELL = set("tell batao bataiye बताओ बताइए suggest recommend show dikhao दिखाओ".split())
 ASKING = set("order get want add give bring can could no actually chahiye चाहिए mangwa mangwao ऑर्डर".split())
 
 TEXTS = {
@@ -27,21 +30,21 @@ TEXTS = {
         "end": ".",
         "best": "best rated", "cheapest": "cheapest", "fastest": "fastest", "and": " and ", "option": " {labels} is {facts}.",
         "facts": "{name}₹{price} from {restaurant}, {km}{eta} minutes", "km": "{km} km, ", "short": "{name}₹{price} from {restaurant}", "which": " Which one?", "offer": ". Would you like this one?",
-        "nothing": "Sorry, I found nothing that fits. Would you like to try something else?",
+        "make_bill": " Shall I make the bill?", "nothing": "Sorry, I found nothing that fits. Would you like to try something else?",
         "same_price": "{count} of them cost ₹{price}:", "stars": " {rating} stars from {restaurant},"},
     "Hinglish": {
         "found": "Mujhe {count} mile", "in_places": " dishes {places} restaurants se", "in_place": " dishes {place} se",
         "end": ".",
         "best": "sabse achhi rating", "cheapest": "sabse sasta", "fastest": "sabse jaldi", "and": " aur ", "option": " {labels}: {facts}.",
         "facts": "{name}₹{price}, {restaurant} se, {km}{eta} minute", "km": "{km} km, ", "short": "{name}₹{price}, {restaurant} se", "which": " Kaun sa chahiye?", "offer": ". Yeh chahiye?",
-        "nothing": "Sorry, kuch sahi nahi mila. Kuch aur dekhein?",
+        "make_bill": " Bill bana doon?", "nothing": "Sorry, kuch sahi nahi mila. Kuch aur dekhein?",
         "same_price": "{count} ka price ₹{price} hai:", "stars": " {rating} star {restaurant} se,"},
     "Hindi in Devanagari script": {
         "found": "मुझे {count} मिले", "in_places": " dishes {places} restaurants से", "in_place": " dishes {place} से",
         "end": "।",
         "best": "सबसे अच्छी rating", "cheapest": "सबसे सस्ता", "fastest": "सबसे जल्दी", "and": " और ", "option": " {labels}: {facts}।",
         "facts": "{name}₹{price}, {restaurant} से, {km}{eta} मिनट", "km": "{km} km, ", "short": "{name}₹{price}, {restaurant} से", "which": " कौन सा चाहिए?", "offer": "। यह चाहिए?",
-        "nothing": "Sorry, कुछ सही नहीं मिला। कुछ और देखें?",
+        "make_bill": " Bill बना दूँ?", "nothing": "Sorry, कुछ सही नहीं मिला। कुछ और देखें?",
         "same_price": "{count} का price ₹{price} है:", "stars": " {rating} star {restaurant} से,"},
 }
 
@@ -115,9 +118,38 @@ def wish(message):
     return None, message
 
 
+def best_on_screen(message, dishes):
+    """The dish of the list that "the best one" and "सबसे सस्ता वाला order कर दो" mean, or None."""
+    kind, rest = wish(message)
+    said = split_words(rest)
+    if not kind or not dishes or any(is_food(word) for word in said) or not (TELL | ORDER) & set(said) or not only(said, THIS, ORDER, OTHER, MORE_WORDS):
+        return None
+    return by(kind, dishes)
+
+
+def only_tells(message):
+    """ "Tell me the best one" gets a question. "Order the best one" gets the bill."""
+    said = set(split_words(message))
+    return bool(TELL & said) and not ORDER & said
+
+
+def one_question(dish, language, kind):
+    """The best one of the list, and "Shall I make the bill?", as parts."""
+    text = TEXTS[language]
+    label = text[kind][0].upper() + text[kind][1:]
+    return [(text["option"].format(labels=label, facts=text["short"].format(**{**dish, "name": f"{dish['name']}, "})).strip(), dish["dish_id"]), (text["make_bill"], None)]
+
+
+def size_of(message):
+    """("Large", the message without it) for "Chilli Paneer करो, large वाला". No size: ("", the message)."""
+    text = " ".join(split_words(message))
+    size = SIZE.search(text)
+    return (size[1].title(), SIZE.sub(" ", text)) if size else ("", message)
+
+
 def corrects(message):
     """ "No, actually ...": the new dish takes the place of the one in the cart."""
-    return bool((NO | SORRY) & set(split_words(message)))
+    return bool((NO | SORRY | {"instead"}) & set(split_words(message)))
 
 
 def asks_to_order(message):

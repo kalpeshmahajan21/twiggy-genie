@@ -7,7 +7,7 @@ from psycopg.types.json import Jsonb
 from app.chat_rules import asks_for_yes, is_other_script, is_clear_yes, is_question, payment_wish, reply_language, stated_budget
 from app.db import transaction
 from app.errors import ServiceError
-from app.hearing import without_name
+from app.hearing import only_hello, without_name
 from app.quantity import Wish
 
 HISTORY_ROWS = 24  # how much of the conversation the model sees
@@ -183,6 +183,18 @@ def offered_dish(user):
     return rows[0]["parts"][0]["functionResponse"]["response"].get("offer")
 
 
+def refused_swap(user):
+    """The dish that did not go into the cart because the cart has another restaurant, if we asked about it in our last message. Else None."""
+    rows = newest_rows(user, 4)
+    if [row["role"] for row in rows] != ["model", "tool", "model", "user"] or "?" not in message_text(rows[2]["parts"]):
+        return None
+    calls = [part["functionCall"] for part in rows[0]["parts"] if part.get("functionCall", {}).get("name") == "add_to_cart"]
+    errors = [part["functionResponse"]["response"].get("error", "") for part in rows[1]["parts"]]
+    if len(calls) != 1 or not any("from another restaurant" in error for error in errors):
+        return None
+    return {"dish_id": calls[0]["args"].get("dish_id"), "quantity": calls[0]["args"].get("quantity") or 1, "mode": "set", "replace_cart": True}
+
+
 def budget_from_chat(user):
     """The newest budget the user typed since their last order, or None."""
     budgets = [stated_budget(text) for text in since_last_order(user, "user")]
@@ -219,7 +231,8 @@ def language_of_chat(user):
         chat_id = user.get("chat_id") or newest_chat(conn, user)
         rows = conn.execute("SELECT parts FROM chat_messages WHERE chat_id = %s AND role = 'user' "
                             "ORDER BY id DESC LIMIT 5", (chat_id,)).fetchall()
-    return reply_language([without_name(row["parts"][0]["text"]) for row in rows])
+    texts = [row["parts"][0]["text"] for row in rows]  # "Hey Genie" is the same in every language
+    return reply_language([without_name(text) for text in texts if not only_hello(text)])
 
 
 def why_not_place(user, confirmation_id):

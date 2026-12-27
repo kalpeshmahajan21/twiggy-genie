@@ -12,17 +12,18 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import carts, catalog, chat_store, choices, dish_list, learned, llm, location, mood, no_ai, not_possible, options, orders, own_data, refusal, shortcuts, suggestions, thanks, wallet
+from app import carts, catalog, chat_store, choices, dish_list, glow, learned, llm, location, mood, no_ai, not_possible, options, orders, own_data, refusal, shortcuts, suggestions, thanks, wallet
 from app.catalog import name_words
 from app.chat_rules import (ANY_PRICE, OTHER_SCRIPT, WALLET_WORDS, asks_about_charges, asks_again, bill_text, genie_is_female, in_one_language, is_clear_yes, is_other_script, is_question, money_back_text,
                             only_about_payment, payment_wish, placed_text, remove_bill, remove_charges, remove_health_claims, remove_questions,
                             stated_budget, without_budget)
 from app.errors import ServiceError
-from app.hearing import without_name
+from app.hearing import without_name, without_small_talk
 from app.quantity import ASK, Wish, has_number, in_order, one_dish, only_dish, only_polite, without_dropped
 from app.safety import KNOWN_ALLERGENS
 from app.timing import timed
 
+ON_SCREEN = ("dish_id", "name", "price", "rating", "eta_minutes", "restaurant", "restaurant_id")  # what our code remembers of a card
 MAX_TOOL_CALLS = 8
 # What the user sees when a tool is refused. The real reason goes to the model and to the logs.
 REFUSED_LINES = {
@@ -286,6 +287,8 @@ class Turn:
     removed: int | None = None  # how many of a dish were just taken out of the cart
     fitting: list | None = None  # what the newest search in this answer found. None: there was no search
     shown: dict | None = None  # the list on the screen
+    found: list = field(default_factory=list)  # the dishes on the screen, also from an earlier message. In the model's words only these can glow
+    on_page: dict | None = None  # the list that this answer sent to the page
     holds_list: bool = False  # several searches make one list, so it is shown at the end
     fixed: dict = field(default_factory=dict)  # dish id -> the quantity our code set in this answer
 
@@ -352,12 +355,12 @@ async def run_tool(turn, name, args, refused=None):
             missing = bool(result["close_dishes"])
             shown, result["pick"] = await in_thread(dish_list.search, turn.user, search_args(turn, args), turn.message, missing)
             result["sentence"] = not_possible.text(result, args["query"], turn.language) if args.get("query") else ""
-        result["screen"] = [{**{key: dish[key] for key in ("dish_id", "name", "price")}, "pick": dish["dish_id"] == shown["pick"]}
+        result["screen"] = [{**{key: dish[key] for key in ON_SCREEN}, "pick": dish["dish_id"] == shown["pick"]}
                             for dish in shown["dishes"]]
         result["fitting"] = shown.pop("fitting")  # for choices.py
-        turn.fitting, turn.shown = result["fitting"], shown
+        turn.fitting, turn.shown, turn.found = result["fitting"], shown, with_older(shown["dishes"], turn.found)
         if shown["dishes"] and not turn.holds_list:
-            turn.emit({"type": "dishes", **shown})
+            show_list(turn, shown)
     if ok and name == "add_to_cart":
         turn.emit({"type": "cart", "cart": await with_km(turn.user, result)})
         result = after_adding(turn, args, dish_name, result)
@@ -408,12 +411,34 @@ def clean(text, message, language):
 def send_text(turn, text):
     text = clean(text, turn.message, turn.language)
     if text.strip():
-        turn.emit({"type": "text", "text": text})
+        turn.emit({"type": "text", "text": text, **named_in(turn, text)})
+
+
+def with_older(dishes, older):
+    """These dishes first, then the ones that Genie found before."""
+    ids = {dish["dish_id"] for dish in dishes}
+    return [*dishes, *(dish for dish in older if dish["dish_id"] not in ids)]
+
+
+def show_list(turn, shown):
+    turn.emit({"type": "dishes", **shown})
+    turn.on_page = shown
+
+
+def named_in(turn, text):
+    """The dishes that these words are about, for the page. See glow.py. If a card is not in the list on the page, because it came
+    from an earlier search of this answer, the list is sent again with it."""
+    named = glow.marks(text, turn.found)
+    ids = {one["dish_id"] for one in named} - {dish["dish_id"] for dish in (turn.on_page or {"dishes": []})["dishes"]}
+    missing = [dish for dish in turn.found if dish["dish_id"] in ids and "km" in dish]
+    if turn.on_page and missing:
+        show_list(turn, {**turn.on_page, "dishes": [*missing, *turn.on_page["dishes"]]})
+    return {"named": named} if named else {}
 
 
 async def finish(turn, text, *earlier, named=None, **notes):
     """Send the final text and save it, together with the tool calls that came before it. named: see choices.said. notes are only for our own code."""
-    await send_and_save(turn.emit, turn.user, text, *earlier, named=named, **notes)
+    await send_and_save(turn.emit, turn.user, text, *earlier, named=named or named_in(turn, text).get("named"), **notes)
 
 
 async def send_and_save(emit, user, text, *earlier, named=None, **notes):
@@ -625,7 +650,13 @@ async def ask_yes_again(turn):
 
 async def order_from_screen(turn, message):
     """ "यही order कर दो", "272 वाला" and "make it three, and cheaper" need no AI. The checks are the same. True if our code answered."""
-    dish_id = shortcuts.on_screen(message, await in_thread(chat_store.on_screen, turn.user))
+    budget = turn.budget or turn.user["budget"]
+    listed = [dish for dish in turn.found if "rating" in dish and (not budget or dish["price"] <= budget)]
+    best = choices.best_on_screen(message, listed)
+    if best and choices.only_tells(message):
+        await offer_best(turn, message, best)
+        return True
+    dish_id = best["dish_id"] if best else shortcuts.on_screen(message, turn.found)
     cart = (await turn.mcp.call_tool("view_cart", {})).structured_content
     if not dish_id and len(cart["items"]) == 1 and shortcuts.wants_cheaper(message):
         fitting, sorry = await search_first(turn, in_order(name_words(cart["items"][0]["name"]), cart["items"][0]["name"]))
@@ -757,11 +788,15 @@ async def answer_choice(turn, message, choice, interrupted):
     if agreed and interrupted:  # the microphone could have heard Genie herself
         await ask_again(turn, choice)
         return True
-    if choice["just_asked"] and thanks.kind(message) in ("thanks", "bye"):
+    if choice["just_asked"] and thanks.kind(message) in ("thanks", "bye", "hello"):
         await ask_again(turn, choice)
         return True
     if choice["just_asked"] and refusal.kind(message):
         await finish(turn, learned.WORDS[turn.language]["fine"])
+        return True
+    best = choices.best_on_screen(message, choice["dishes"]) if choices.only_tells(message) else None
+    if best:
+        await offer_best(turn, message, best, choice["replace"])
         return True
     if choice.get("kinds"):
         return await open_dish(turn, message, choice, agreed)
@@ -772,6 +807,12 @@ async def answer_choice(turn, message, choice, interrupted):
         await ask_which(turn, found, choice["query"], choice["replace"], parts=parts)
         return True
     return bool(found) and await add_chosen(turn, found[0], choice["replace"])
+
+
+async def offer_best(turn, message, dish, replace=False):
+    """ "Tell me the best one": its name and "Shall I make the bill?". The yes is read by answer_choice, and it only makes the bill."""
+    parts = choices.one_question(dish, turn.language, choices.wish(message)[0])
+    await ask_which(turn, [dish], options.base_name(dish["name"]), replace, parts=parts)
 
 
 async def add_chosen(turn, dish, replace, facts=""):
@@ -789,6 +830,7 @@ async def order_dish(turn, message, choice, side_question):
 
     Returns (True if our code answered, True if it searched)."""
     message, dropped = without_dropped(message)
+    size, message = choices.size_of(message)
     kind, rest = choices.wish(without_budget(message))
     dish, number, budget = only_dish(rest), has_number(message), stated_budget(message)
     cart = (await turn.mcp.call_tool("view_cart", {})).structured_content
@@ -805,7 +847,12 @@ async def order_dish(turn, message, choice, side_question):
         return False, False
     if number and cart["items"] and not await in_thread(chat_store.cart_is_old, turn.user):
         return False, False  # "2 idli" next to other dishes: the model knows what stays
+    turn.holds_list = bool(size)
     fitting, sorry = await search_first(turn, dish)
+    if size and turn.shown:  # "Chilli Paneer, the large one": the page shows only this size, if there is one
+        fitting = [one for one in fitting if f"({size})" in one["name"]] or fitting
+        turn.emit({"type": "dishes", **turn.shown, "dishes": dish_list.first_cards(fitting)[:dish_list.SHOWN] or turn.shown["dishes"]})
+        turn.holds_list = False
     if sorry:
         await finish(turn, sorry)
         return True, True
@@ -839,7 +886,7 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
     interrupted_at is how much of our last answer (0 to 1) was said when the user talked over it.
     deadline is when we stop waiting for the model. A tool that is running is never cut off, so the cart stays right.
     """
-    message = without_name(message)
+    message = without_small_talk(without_name(message))
     if is_other_script(message):  # never search or order something that we did not understand
         await send_and_save(emit, user, OTHER_SCRIPT)
         return
@@ -874,6 +921,7 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
                 turn.cart_items = (await mcp.call_tool("view_cart", {})).structured_content["items"]
                 await answer_payment(turn, message, turned_on)
                 return
+        turn.found = await in_thread(chat_store.on_screen, user)
         choice = None if tapped or again else await in_thread(chat_store.open_choice, user)
         if tapped and await add_tapped(turn, tapped, await in_thread(chat_store.choice_replaces, user)):
             return
@@ -881,7 +929,10 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
             return
         if choice and await answer_choice(turn, message, choice, interrupted_at is not None):  # before the bill: this yes never orders
             return
-        says_thanks = thanks.kind(message) in ("thanks", "bye") and await in_thread(chat_store.bill_was_asked, user)
+        swap = shortcuts.says_swap(message) and await in_thread(chat_store.refused_swap, user)
+        if swap and await add_offered(turn, swap):
+            return
+        says_thanks = thanks.kind(message) in ("thanks", "bye", "hello") and await in_thread(chat_store.bill_was_asked, user)
         if says_thanks or interrupted_at is not None and is_clear_yes(message):
             await ask_yes_again(turn)
             return

@@ -298,6 +298,7 @@ def read_piece(text):
 
 ORDER_WORDS = set("mere meri mujhe liye ke order karo kar do dena i want would like chahiye bhai please ek a an one "
                   "hey hi hello can could will you u me my for get give bring so okay ok the some i'd i'll "  # "Hey, can you order ... for me?"
+                  "khane khana eat खाने खाना ka man mann मन raha rahi रहा रही kuch कुछ thoda थोड़ा sa सा hum हम instead "
                   "accha acha theek thik thanks thank अच्छा ठीक धन्यवाद शुक्रिया "
                   "kya aap tum sakte sakti ho hai क्या आप तुम सकते सकती हो हैं है हेलो ए "
                   "मेरे मेरी मुझे लिए के का में ऑर्डर करो कर दो देना चाहिए भाई प्लीज एक".split())
@@ -322,7 +323,8 @@ def only_dish(text):
         return ""
     known = ORDER_WORDS | NO | SORRY | SIGNS | FILLER | set(SMALL)
     extra = [word for word in split_words(text) if not (is_food(word) or word in known or word.isdecimal() and int(word) <= MOST)]
-    return "" if extra or QUESTION.fullmatch(" ".join(split_words(text))) else in_order(items[0].food, text)
+    says_no = any(word in NO for word in split_words(text)[1:]) and re.search(rf"(?:{'|'.join(NO)}) (?:hai|है|chahiye|चाहिए|khana|खाना)", " ".join(split_words(text)))
+    return "" if extra or says_no or QUESTION.fullmatch(" ".join(split_words(text))) else in_order(items[0].food, text)
 
 
 def only_polite(text):

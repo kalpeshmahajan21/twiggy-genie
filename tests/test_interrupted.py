@@ -107,7 +107,7 @@ def test_talking_over_her_changes_the_number_and_the_price(chat, script, server)
 def test_the_model_knows_how_much_the_user_heard(chat, script, server):  # noqa: F811
     user, say = chat(city="Pune")
     script("One two three four five six seven eight nine ten.")
-    say("hello")
+    say("how are you")
     seen = script("Fine")
     over(user, server, "no, something light with paneer", 0.5)
     assert "interrupted" in seen[0]["system"] and "first 5 of its 10 words" in seen[0]["system"]

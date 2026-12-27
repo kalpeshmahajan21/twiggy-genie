@@ -15,3 +15,15 @@ export function dishNow(named, text, share) {
   const isOver = newest === named.at(-1) && at >= spoken(newest?.to);
   return newest && !isOver ? newest.dish_id : null;
 }
+
+// The model's answer comes in several parts, so the names of all parts count.
+export const namedCards = (named) => [...new Set(named.map((one) => one.dish_id))];
+
+// What the page shows while she speaks about these dishes: they are the first cards. The short list has one card for each kind of dish.
+// If she names another size, the page shows all dishes instead.
+export function cardsOnPage(list, ids) {
+  const known = list ? ids.filter((id) => list.dishes.some((dish) => dish.dish_id === id)) : [];
+  if (!known.length) return list;
+  const isShort = list.kinds && known.every((id) => list.kinds.some((kind) => kind.dish_id === id));
+  return { ...list, named: known, kinds: isShort ? list.kinds : undefined };
+}

@@ -29,11 +29,15 @@ YES_WITH_ORDER = {"एस"}  # how speech recognition can write "yes". Alone it 
 ORDER_WORDS = {"order", "ऑर्डर", "आर्डर"}
 
 
+AT_ONCE = re.compile(r" (?:right now|right away|immediately) $")  # only at the end: "place the right order" is no yes
+
+
 def is_clear_yes(text):
     """There is no list of no-words: "nahi", "mat", "but" and every other unknown word already make it unclear."""
     if "?" in text:
         return False
     sentence = f" {' '.join(re.sub(r'[.,!;:।]', ' ', normal(text)).split())} "
+    sentence = AT_ONCE.sub(" ", sentence)
     for phrase in YES_PHRASES:
         sentence = sentence.replace(f" {normal(phrase)} ", " yes ")
     words = set(sentence.split())
