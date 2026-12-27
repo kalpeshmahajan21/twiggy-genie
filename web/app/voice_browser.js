@@ -36,6 +36,7 @@ function createRecorder(context, onLoudness, onPartial) {
   let recent = []; // the last pieces of 100 milliseconds, from before somebody spoke
   let live = null;
   let isComplete = false; // the words until now are a whole sentence, so a short pause is enough
+  let onFirstWord = () => {}; // of the recording that runs now
   let words = ""; // what was heard until now, and when the last new word came
   let wordAt = 0;
 
@@ -51,6 +52,7 @@ function createRecorder(context, onLoudness, onPartial) {
     live = createLive({ open: openLive, token: readToken(), interrupted, onPartial(text, complete) {
       isComplete = complete;
       if (text !== words) wordAt = performance.now();
+      if (text) onFirstWord();
       words = text;
       onPartial(text);
     } });
@@ -70,7 +72,7 @@ function createRecorder(context, onLoudness, onPartial) {
   }
 
   // The backup on a phone. There only a tap can stop Genie, because nothing measures the loudness.
-  async function recordAlone(onTalk, onBegin, onMic) {
+  async function recordAlone(onTalk, onBegin, onMic, onWord) {
     if (onTalk) return null;
     if (!(await isAllowed())) { // ask first, so no word is lost. Then only the browser's recognition uses the microphone
       const number = recordings;
@@ -79,7 +81,7 @@ function createRecorder(context, onLoudness, onPartial) {
       if (number !== recordings) return null;
     }
     onMic("open");
-    const alone = hearAlone({ Recognition, onPartial, onBegin, wait });
+    const alone = hearAlone({ Recognition, onPartial: (text) => { onWord(); onPartial(text); }, onBegin, wait });
     stopRunning = alone.cancel;
     const spoken = await alone.heard;
     return spoken && { live: spoken, backup: true };
@@ -88,11 +90,12 @@ function createRecorder(context, onLoudness, onPartial) {
   // Records until the person stops speaking. Returns {live, wav}, or null if nobody spoke. wav() is for when live does not work.
   // With onTalk it first waits until somebody talks over Genie, and then calls onTalk. If that returns false, it stops.
   // backup: the browser's own recognition hears the words. onBegin is called when somebody begins to speak.
-  // onMic("opening", "asking" or "open") tells if the microphone runs already.
-  async function record({ backup, onTalk, onBegin = () => {}, onMic = () => {} }) {
+  // onWord is called when a word was heard. onMic("opening", "asking" or "open") tells if the microphone runs already.
+  async function record({ backup, onTalk, onBegin = () => {}, onMic = () => {}, onWord = () => {} }) {
     stopRunning();
+    onFirstWord = onWord;
     const number = ++recordings;
-    if (backup && isPhone) return recordAlone(onTalk, onBegin, onMic);
+    if (backup && isPhone) return recordAlone(onTalk, onBegin, onMic, onWord);
     await context.resume(); // a stopped context gives only silence
     const stream = await microphone.open(() => onMic("asking"));
     await context.resume(); // the question can stop it on a phone
@@ -108,7 +111,7 @@ function createRecorder(context, onLoudness, onPartial) {
     source.connect(meter);
     let mine = null; // the live connection of this recording. An older recording can end after this one has begun
     const listenInBrowser = (track, delay) => {
-      mine = hearInBrowser({ Recognition, track, delay, wait, onPartial: (text) => { onBegin(); onPartial(text); } });
+      mine = hearInBrowser({ Recognition, track, delay, wait, onPartial: (text) => { onBegin(); onWord(); onPartial(text); } });
     };
     if (backup && !onTalk) listenInBrowser(stream.getAudioTracks()[0]);
     const later = backup && onTalk && delayedTrack(source);
@@ -161,7 +164,7 @@ function createRecorder(context, onLoudness, onPartial) {
     if (ending === "dead") { // see microphone.js
       close();
       onMic("opening");
-      return record({ backup, onTalk, onBegin, onMic });
+      return record({ backup, onTalk, onBegin, onMic, onWord });
     }
     const kept = performance.now() - begin;
     const lastWord = performance.now() - (mine && isComplete ? END_SOON : END_AFTER);

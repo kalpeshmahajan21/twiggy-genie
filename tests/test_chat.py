@@ -600,7 +600,7 @@ def test_a_clear_yes_places_the_order_without_the_model(chat, script, no_ai):
     asked = no_ai()
     events = say("yes")
     assert asked == []
-    assert [e["type"] for e in events] == ["tool_start", "tool_end", "cart", "text", "done"]  # the tool step is still shown
+    assert [e["type"] for e in events] == ["tool_start", "tool_end", "cart", "text", "rest", "done"]  # the tool step is still shown
     assert tool_ends(events) == [("place_order", True)] and reply(events).startswith("Your order is placed!")
     assert count_orders(user) == 1
     assert user.get("/api/chat").json()["messages"][-1]["text"] == reply(events)

@@ -9,8 +9,8 @@ from tests.test_choices import bill, pune  # noqa: F401
 from tests.test_live_bugs import billed  # noqa: F401
 from tests.test_orders import count_orders
 
-NEW_YES = ["Order pay kar do.", "Order pe kar do", "Haan theek kar do", "Haan, theek kar do.", "Haan ठीक कर दो", "Haan tick kar do", "yes, tick kar do"]
-NO_YES = ["Haan do", "Yes, but make it two", "Order pay kar do nahi", "theek kar do", "tick kar do", "ठीक कर दो", "Order pay kar do?", "Haan theek kar do?",
+NEW_YES = ["Order pay kar do.", "Order pay कर दो।", "Order पे कर दो", "ऑर्डर पे कर दो", "Order pe kar do", "Haan theek kar do", "Haan, theek kar do.", "Haan ठीक कर दो", "Haan tick kar do", "yes, tick kar do"]
+NO_YES = ["Haan do", "Yes, but make it two", "Order pay kar do nahi", "Order pay कर दो नहीं", "theek kar do", "tick kar do", "ठीक कर दो", "Order pay kar do?", "Haan theek kar do?",
           "pay kar do", "Order pe do", "nahi theek kar do", "Haan theek nahi kar do", "order pay kar do masala dosa"]
 NO_WISH = ["theek kar do", "Order pay kar do nahi", "Haan do", "hmm", "yahi order kar do", "Order pay card.", "I am waiting", "tell me a story", "pay by phone"]
 WISHES = ["add garlic naan", "remove it", "हटाओ", "बदलो", "और एक", "make it two", "2", "cheaper", "something faster", "another one", "the large one",

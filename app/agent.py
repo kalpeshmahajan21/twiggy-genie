@@ -483,7 +483,8 @@ async def place_agreed(turn, bill_id):
         question = await in_thread(learned.question, turn.user, result["order"]["id"], turn.language) if learned.is_on(turn.user) else None
         if question is None:
             await finish(turn, text, *saved)
-            await offer_dessert(turn)
+            if not await offer_dessert(turn):
+                turn.emit({"type": "rest"})
             return True
         text += f"\n{question}"
     await finish(turn, text, *saved)
@@ -504,11 +505,12 @@ async def offer_dish(turn, text, dish):
 
 
 async def offer_dessert(turn):
-    """After a main dish, once a day: the loved dessert place, as a separate order, because a cart holds one restaurant."""
+    """After a main dish, once a day: the loved dessert place, as a separate order, because a cart holds one restaurant. True if we offered one."""
     dish = await in_thread(suggestions.dessert_after, turn.user)
     if dish:
         words = learned.WORDS[turn.language]["dessert"]
         await offer_dish(turn, "\n" + words.format(place=dish["restaurant"], name=dish["name"], price=dish["price"] * dish["quantity"]), dish)
+    return dish is not None
 
 
 async def answer_learned(turn, message):
@@ -940,6 +942,8 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
     friendly = None if tapped or again else await in_thread(thanks.answer, user, message, language)
     if friendly:
         await send_and_save(emit, user, friendly)
+        if thanks.kind(message) in ("thanks", "bye") and "?" not in friendly:
+            emit({"type": "rest"})  # nothing is open, so the voice closes by itself after 15 seconds without a word
         return
     if user["located"] and await in_thread(location.asks_nearby, message):
         await send_and_save(emit, user, await in_thread(location.nearby_text, {**user, "budget": budget or user["budget"]}, language))

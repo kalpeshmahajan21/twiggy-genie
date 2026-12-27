@@ -17,6 +17,7 @@ export const END_AFTER = 1200; // milliseconds of silence after the last word
 export const END_SOON = 700; // the same after a complete sentence, see app/complete.py. A yes is never one
 const SHORT_PAUSE = 300; // milliseconds between two words
 const ONE_WORD = 300; // milliseconds
+const REST_AFTER = 15000; // milliseconds without a word after the last answer. Then the voice closes by itself
 const NOT_HEARD_AFTER = 5000; // milliseconds without a word
 const HINDI = /[\u0900-\u097f]|\b(hai|haan|nahi|kya|kuch|mujhe|mera|chahiye|karo|kar|ek|aur|ke|bhai)\b/i;
 const timer = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -80,6 +81,9 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
   let micChanges = 0;
   let asked = ""; // the message that the chat works on, until "one second" was said
   let greeting = ""; // the one text that is on the voice screen while she says it
+  let isLast = false; // no bill and no question is open after this answer
+  let rest = null; // {isOver} while the 15 seconds run
+  let hasWord = false; // in this recording
   let falseStops = 0; // how often a noise stopped her, one after the other
 
   function change(next, details) {
@@ -92,7 +96,21 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
   }
   const show = (details) => onChange({ state, backup, mic, text: "", problem: "", greeting: state === "speaking" ? greeting : "", ...details });
 
+  // After an order, thanks or bye. Noise does not change the end of the 15 seconds.
+  async function startRest() {
+    const mine = rest = { isOver: false };
+    await wait(REST_AFTER);
+    if (rest !== mine) return;
+    mine.isOver = true;
+    if (state === "listening" && !hasWord) turnOff(); // else the words of this recording decide
+  }
+  function endRest() {
+    isLast = false;
+    rest = null;
+  }
+
   function turnOff(problem = "") {
+    endRest();
     mic = "opening";
     change("off", { problem });
     recorder.close();
@@ -101,7 +119,10 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
 
   // interruptedAt: the person stopped Genie, so this sentence belongs to her answer.
   async function listen(interruptedAt) {
+    if (rest?.isOver) return turnOff();
     const myTurn = change("listening");
+    if (isLast && !rest) startRest();
+    hasWord = false;
     let begun = false;
     const onBegin = () => {
       if (turn === myTurn && !begun) show();
@@ -121,7 +142,7 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
     }
     let sound;
     try {
-      sound = await recorder.record({ backup, onBegin, onMic }); // null if nobody spoke
+      sound = await recorder.record({ backup, onBegin, onMic, onWord: () => { if (turn === myTurn) hasWord = true; } }); // null if nobody spoke
     } catch (error) {
       if (turn === myTurn) turnOff(MIC_PROBLEMS[error.name] || "The microphone does not work.");
       return;
@@ -147,6 +168,7 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
 
   // The chat works on this message.
   function think(text) {
+    endRest();
     asked = text;
     change("thinking", { text });
   }
@@ -173,7 +195,10 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
     pass(withHerName(heard.text), heard.understood, interruptedAt);
   }
 
-  const sayAgain = () => speak(SAY_AGAIN[language], SAY_AGAIN[language]);
+  function sayAgain() {
+    endRest(); // the user wanted to say something
+    return speak(SAY_AGAIN[language], SAY_AGAIN[language]);
+  }
 
   // The microphone can write her words like the voice says them, or like the screen shows them.
   function isOwn(text, at) {
@@ -234,12 +259,16 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
   }
 
   return {
-    speak(text, places) {
+    // last: this answer asks nothing, see startRest
+    speak(text, places, last = false) {
       mark("answer text");
+      endRest();
+      isLast = last;
       return speak(text, "", null, places);
     },
     // say: she greets first. show: the same with the name of the user, which no ready sound has. heard: the user already said this after "Hey Genie".
     async start({ say, show = say, heard } = {}) {
+      endRest();
       silences = 0;
       falseStops = 0;
       if (!backup && (isReady || (say && recorder.open))) { // know it before the first word, so that no sentence is lost

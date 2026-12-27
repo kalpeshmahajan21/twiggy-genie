@@ -221,6 +221,7 @@ export default function Chat({ page, invite, onInvited, onLogOut }) {
   async function send(text, dishId, understood, orderId, interruptedAt) {
     let answer = ""; // for the voice
     let named = [];
+    let isLast = false; // nothing is open after this answer, so the voice may close by itself
     setSpoken({ text: "", named });
     setSaid(now.current.talking ? 0 : 1);
     voice.current?.pause(text);
@@ -238,6 +239,7 @@ export default function Chat({ page, invite, onInvited, onLogOut }) {
           setList((old) => cardsOnPage(old, ids));
           answer += event.text;
         }
+        if (event.type === "rest") isLast = true;
         if (event.type === "model") voice.current?.modelStarts();
         if (event.type === "done") voice.current?.times.server(event.timing);
         if (event.type === "error") answer = `${event.message}\n`;
@@ -251,7 +253,7 @@ export default function Chat({ page, invite, onInvited, onLogOut }) {
     setBusy(false);
     setBill(billAfterAnswer);
     setSpoken({ text: answer, named, places: now.current.places });
-    if (now.current.talking) voice.current.speak(answer, now.current.places);
+    if (now.current.talking) voice.current.speak(answer, now.current.places, isLast);
     else setSaid(1);
   }
 

@@ -8,7 +8,7 @@ from tests.test_choices import bill, pune  # noqa: F401
 from tests.test_live_bugs import billed  # noqa: F401
 from tests.test_orders import count_orders
 
-THANKS = ["Okay, thank you, Jenny.", "thank you jini", "धन्यवाद जीनी", "Thank you, Genie", "No, that is all", "No, that's all.", "Nothing else, thank you",
+THANKS = ["Okay, thank you, Jenny.", "Thank YOU Jeannie.", "thank you jini", "धन्यवाद जीनी", "Thank you, Genie", "No, that is all", "No, that's all.", "Nothing else, thank you",
           "Thanks, that's it", "That is all, Genie"]
 BYE = ["Good night Genie", "bye genie", "Bye Jenny!"]
 SMALL_TALK = ["how is it going", "How's it going, Genie?", "what's up", "What's up Jenny?", "good morning", "Good afternoon, Genie!", "Genie, good evening", "hey genie good morning"]
