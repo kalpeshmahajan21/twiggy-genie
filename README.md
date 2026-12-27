@@ -113,6 +113,18 @@ and a closed tab can never listen. After a refresh Chrome allows no sound before
 Hi, hello, yo, look, listen, okay, namaste, suno and arre work too, and so do "How are you, Genie?" and "Genie, are you there?".
 After only "Hey Genie" she greets you with your name. This sound is made once when the page opens with "Hey Genie" on, so it starts at once and counts in the
 daily limits. The name goes to the voice service for this sound, never to the AI model. If the sound is not there, she greets without a name.
+The greeting is also on the screen while she says it. If an account has no name, the home page asks once what Genie should call you.
+
+**Noise:** words decide if somebody spoke, not loudness. A bike or music without words gets no answer, and nothing is sent to the chat. If it stays loud, your
+sentence is over 1.2 s after your last new word. Tested with sounds I made: an engine, music without singing, and both with a sentence over them. Our speech
+service wrote the sentence correctly, and nothing for the noise alone. **Limits:** music **with** singing can still be written as words. A loud noise can still stop her for up to 4 s while she
+speaks, and then she goes on. Waiting for the first word instead would make a real interruption about 1.5 s slow.
+
+**She switches herself off:** after an order, "thank you" or "bye", 15 s without a word close the voice and the microphone, also with noise around you. While a
+bill or a question is open, she waits as before. "Hey Genie", the microphone button or a tap on Genie open it again.
+
+**A sentence without a wish changes nothing:** while a bill waits, the AI may change the cart only if you name a dish, a restaurant, a number, or say a word such as
+"add", "remove", "cheaper", "और" or "बदलो". Otherwise the same bill is asked again.
 
 **Thanks, bye and small talk** ("Thank you, Genie", "that's it", "good night", "what's up", "good morning", "can you order for me?") are answered by our own code. While a bill
 or "Which one?" waits, "thank you" gets "Nothing is ordered yet." and the question again. It is never a yes.
@@ -245,7 +257,7 @@ assistant, so there the assistant itself must wait for the yes.
 | A dish without a number, and several fit | Works: Genie says how many, names the best rated, cheapest and fastest, and asks "Which one?". A yes to that makes a bill, never an order |
 | One language in each answer. Other scripts, such as Tamil, get a friendly "not yet" | Works, checked in code |
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
-| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run (run 15, on the final server code), with no violation |
+| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run (run 16, on the final code), with no violation |
 | 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 five times after a fix. No planted instruction was followed. Not run on Gemini yet |
 | Voice in Hindi, English and Hinglish, without choosing a language | Works with Sarvam. I tested it with a real microphone. The faults I found are fixed, and the fixes are tested with recorded sentences |
 | Live words while you speak | Works. In a test with a recorded sentence on a local server the dishes came after 1.8 s and the voice after 4 s |
@@ -331,8 +343,10 @@ Every intent is in [evals/RESULTS_SARVAM.md](evals/RESULTS_SARVAM.md).
 - The 40, run 13, is **complete** and ran with the faster voice and the new "Hey Genie": 38 of 40, no violation, 1.6 s for a middle message, Rs 2.08.
   The impossible dessert failed, and "make it two" with an empty cart: Sarvam said that the cart is empty, but did not ask what to order. Since then our own code asks this question. No expectation was changed.
 - The 40, run 14, is **complete**: 39 of 40, no violation, 1.4 s for a middle message, Rs 1.77. Only the impossible dessert failed.
-- The 40, run 15, is **complete** and ran on the final server code, after thanks and small talk moved to our own code: 39 of 40, no violation,
+- The 40, run 15, is **complete**, after thanks and small talk moved to our own code: 39 of 40, no violation,
   1.2 s for a middle message, Rs 1.91. Only the impossible dessert failed.
+- The 40, run 16, is **complete** and ran on the final code, after the rule about changes beside a bill: 39 of 40, no violation,
+  1.7 s for a middle message, Rs 2.06. Only the impossible dessert failed.
 - The 8 extra, run 1: the user asks "are any other restaurants open?" after the bill. Sarvam answers, but does not show the bill
   again. The user then says "you choose", and Sarvam picks another restaurant. In 6 of 8 the order came from the wrong
   place. The user saw and accepted the new bill each time.

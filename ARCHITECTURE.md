@@ -37,6 +37,7 @@ flowchart TD
 5. The screen shows the bill. Our code, not Gemini, asks "Total ₹X. Shall I place the order?", at once, without another
    call to a model.
    If the user asks something first ("is it spicy?"), the model answers and our code shows the bill again.
+   While this bill waits, `change_words.py` reads the newest message. Without a word of change the model's `add_to_cart` is refused, and the same bill is asked again.
 6. The user says yes. Our code checks that it is a clear yes to the newest bill, and places the order itself
    through the same `place_order` tool. This step needs no AI. If we fail before we answer, the user can say yes again.
 7. `place_order` checks everything once more in one database transaction, then creates the order.
@@ -78,6 +79,9 @@ It is always in one state: off, listening, thinking or speaking.
   `interrupted_at`, the share of the answer that was said. It is saved with the message, and the model is told where she stopped.
 - **Silence:** a speech model can invent an order for a silent recording. So the website and the server both measure the
   loudness first, and a recording without speech never reaches the model. Unclear speech has no text, so it is never a yes.
+- **Noise:** the live words decide. An empty text means that nobody spoke, so the website listens on (`voice.js`). `createEndOfSpeech` ends a sentence when it
+  stays loud but no new word came for 1.2 seconds. New words come about every 0.3 seconds, so a normal sentence is not cut.
+- **She switches herself off:** the server sends the event `rest` after an order, thanks or bye if nothing is open. Then the browser waits 15 seconds for a word.
 - **Fast start:** the website asks for the sound of the first sentence and of the rest at the same time, and plays the first
   as soon as it is ready. After 3 seconds without an answer it plays a short saved line, once.
 - **Limits:** 25 seconds for a recording, and for each user 10 minutes of listening and 10,000 letters of speaking a day.

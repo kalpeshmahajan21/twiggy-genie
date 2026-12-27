@@ -523,3 +523,18 @@ Evals on the new code: 39 of 40 twice, no violation.
 - One old test used "thanks" only as a message that reaches the model. It uses another sentence now and checks the same thing.
 - Run 15 on this code: 39 of 40, no violation. **On my phone** "Hey Genie" worked (before this last fix).
 - **Known and left alone:** `walker.js` can log an error for one moment when the page changes. Nobody sees it.
+
+## Five bugs from my own recording (27 December, evening)
+
+- **The worst one: the model changed my dish.** "Order pe kar do" was written as "Order pay kar do". That was no clear yes, so the model read it, and it swapped a dish with 4.8 stars for one with 3.2. My next yes ordered the wrong dish.
+  The yes check was right, the bill was right, and still the order was wrong, because nothing asked if I had wanted a change.
+  **Fix:** `change_words.py`. While a bill waits, the model may change the cart only if the message asks for a change. "Order pe kar do" is a clear yes now.
+- A new recording of the same words was written as "Order pay कर दो", in mixed letters. My first fix did not know that, so it got a test too.
+- **The greeting without a sound:** the sound was really played, 0.2 s after the call. But the microphone opened in the same moment, and some loudspeakers go silent then. Now the microphone comes first. I could not prove that this was the reason: I also pressed the volume key.
+- **Noise:** measured before building: the connection needs about 1 s and the first word 0.3 to 0.6 s more. So noise can still stop her for a moment, because waiting for a word would make every real interruption slow.
+- **Music without an end:** three full recordings of 20 s without a word count like three silences, so she does not listen (and cost money) for ever. I decided this, it was not asked for.
+- **"Not now" for the name is kept in the browser**, not in the account. On another device the question comes once more.
+- Three old tests said that a recording without words makes her say "please say that again". The new rule is that nobody spoke, so they check that now, and "say that again" only after a tap on Genie.
+- Live, with recordings: a dish, "Order pe kar do" twice, "Thank you, Genie", then an engine. The voice closed after 15.2 s and the microphone was off.
+- Run 16 on this code: 39 of 40, no violation.
+- **Known limits:** without a wish the same bill is asked again, also if somebody says a change with a word that is not in our list.
