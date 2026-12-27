@@ -229,7 +229,7 @@ assistant, so there the assistant itself must wait for the yes.
 | A dish without a number, and several fit | Works: Genie says how many, names the best rated, cheapest and fastest, and asks "Which one?". A yes to that makes a bill, never an order |
 | One language in each answer. Other scripts, such as Tamil, get a friendly "not yet" | Works, checked in code |
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
-| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run (run 13), with no violation |
+| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 38 of 40 on Sarvam only in the newest run (run 13), with no violation |
 | 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 five times after a fix. No planted instruction was followed. Not run on Gemini yet |
 | Voice in Hindi, English and Hinglish, without choosing a language | Works with Sarvam. I tested it with a real microphone. The faults I found are fixed, and the fixes are tested with recorded sentences |
 | Live words while you speak | Works. In a test with a recorded sentence on a local server the dishes came after 1.8 s and the voice after 4 s |
@@ -312,8 +312,8 @@ Every intent is in [evals/RESULTS_SARVAM.md](evals/RESULTS_SARVAM.md).
 - The 40, runs 10 and 11, are **complete** and came with the last round of fixes: 39 of 40 both times, no violation, 1.2 s for a middle message, Rs 1.89
   and Rs 1.76. Only the impossible dessert failed. After run 11 only two things changed on the server: "₹228" became "from ₹228" in one sentence, and the two test logins got a cart.
 - The 40, run 12, is **complete** and ran on the final server code: 39 of 40, no violation, 1.6 s for a middle message, Rs 2.20. Only the impossible dessert failed.
-- The 40, run 13, is **complete** and ran with the faster voice and the new "Hey Genie": 39 of 40, no violation, MIDDLE for a middle message, Rs 2.08.
-  Only the impossible dessert failed. After this run one number changed: how short the first spoken part of an answer may be.
+- The 40, run 13, is **complete** and ran with the faster voice and the new "Hey Genie": 38 of 40, no violation, 1.6 s for a middle message, Rs 2.08.
+  The impossible dessert failed, and "make it two" with an empty cart: Sarvam said that the cart is empty, but did not ask what to order. After this run one number changed: how short the first spoken part of an answer may be.
 - The 8 extra, run 1: the user asks "are any other restaurants open?" after the bill. Sarvam answers, but does not show the bill
   again. The user then says "you choose", and Sarvam picks another restaurant. In 6 of 8 the order came from the wrong
   place. The user saw and accepted the new bill each time.
