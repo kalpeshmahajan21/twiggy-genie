@@ -470,3 +470,8 @@ Evals on the new code: 39 of 40 twice, no violation.
 - On phones and in Brave the window offers the normal voice. Brave has the class for listening, but it never answers, so the switch is hidden there now.
 - **On a phone she rests inside the text box**, 40 pixels wide. She no longer covers the name of a dish, so the code that let taps go through her is only for the laptop.
 - What broke: the class name `.say` was already used by the voice view, so the new line landed on top of the title. I saw it only in the picture, no test found it.
+
+## Round 7, part A: photos shown a second time (27 December)
+
+- **What broke:** every photo that was shown a second time stayed empty. I (Kalpesh) proved the cause with `photo.js` alone in a browser: a photo from the cache fires `onLoad` before the first effect runs, and this effect then set the state back to "loading". The version of round 6 introduced it. Its tests looked only at a first visit.
+- **Fix:** the effect is gone, and `key={dish}` makes another dish a new component. The test plays this order: loaded first, effects second.

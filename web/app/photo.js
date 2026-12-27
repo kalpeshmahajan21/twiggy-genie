@@ -5,14 +5,9 @@ import { photoOf, retryAfter } from "./photos";
 // If it never comes, the square stays quiet and empty. The dish name is always written next to it.
 // Behind a big photo is the small one, which is mostly there already (loadSmallPhotos).
 // small: for rows and small cards. first: it is in view at once, so the browser must not wait for a scroll.
-export default function Photo({ dish, small = false, first = small }) {
+function Picture({ dish, small = false, first = small }) {
   const [tries, setTries] = useState(0);
   const [state, setState] = useState("loading"); // loading, failed (we try again soon), ready or missing
-
-  useEffect(() => { // another dish in the same place
-    setTries(0);
-    setState("loading");
-  }, [dish]);
 
   useEffect(() => {
     if (state !== "failed") return;
@@ -28,4 +23,10 @@ export default function Photo({ dish, small = false, first = small }) {
         onLoad={() => setState("ready")} onError={() => setState("failed")} />
     </span>
   );
+}
+
+// The key makes another dish a new photo. An effect that sets the state back would come too late:
+// a photo that the browser already has is loaded before the first effect runs.
+export default function Photo(props) {
+  return <Picture key={props.dish} {...props} />;
 }
