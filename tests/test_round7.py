@@ -6,7 +6,7 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from app import chat_rules, chat_store, db, leave_out, no_ai as without_model, options, speech, spoken, thanks, users
+from app import chat_rules, chat_store, db, leave_out, no_ai as without_model, options, shortcuts, speech, spoken, thanks, users
 from app.complete import is_complete
 from app.db import transaction
 from app.hearing import without_small_talk
@@ -430,3 +430,29 @@ def test_a_greeting_never_says_yes_to_a_bill(billed, text):
     user, say, _ = billed
     assert "?" in reply(say(text))
     assert count_orders(user) == 0
+
+
+# ---------- "make it two" with an empty cart (eval run 13) ----------
+
+@pytest.mark.parametrize("text, answer", [
+    ("make it two", "Your cart is empty right now. What would you like to order?"),
+    ("do kar do", "Aapka cart abhi khaali hai. Aap kya order karna chahenge?"),
+    ("दो कर दो", "आपका cart अभी खाली है। आप क्या order करना चाहेंगे?"),
+])
+def test_a_change_of_an_empty_cart_asks_what_to_order(pune, text, answer):
+    assert reply(pune[1](text)) == answer
+
+
+@pytest.mark.parametrize("text", ["make it two masala dosa", "make it two and spicy", "make it cheaper", "yes", "2"])
+def test_every_other_wish_is_no_empty_change(text):
+    assert not shortcuts.only_a_number(text)
+
+
+def test_with_dishes_on_the_screen_a_number_is_about_them(pune):
+    pune[1]("something spicy")
+    assert "cart is empty" not in reply(pune[1]("make it two"))
+
+
+def test_a_number_can_be_the_answer_to_her_question(pune, monkeypatch):
+    monkeypatch.setattr(chat_store, "last_reply", lambda user: "For how many people?")
+    assert "cart is empty" not in reply(pune[1]("make it two"))

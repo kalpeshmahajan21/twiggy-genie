@@ -992,6 +992,10 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
         suggested = await in_thread(suggestions.suggest, user)
         cart = (await mcp.call_tool("view_cart", {})).structured_content
         turn.cart_items = cart["items"]
+        has_asked = "?" in (await in_thread(chat_store.last_reply, user) or "")  # then the number can be the answer
+        if not cart["items"] and not turn.found and not has_asked and shortcuts.only_a_number(message):
+            await send_and_save(emit, user, shortcuts.EMPTY[language])
+            return
         system = system_prompt(user, cart_is_empty=not cart["items"], budget=budget, language=language,
                                suggested=suggested, interrupted=interrupted)
         mood_fact = await in_thread(mood.fact, user, message)

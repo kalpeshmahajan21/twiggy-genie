@@ -6,7 +6,7 @@ import re
 from app.catalog import name_words
 from app.dish_list import CHEAPEST
 from app.hindi_numbers import SMALL
-from app.quantity import FILLER, NO, SORRY, is_food, split_words
+from app.quantity import FILLER, NO, SORRY, is_food, read, split_words
 
 THIS = set("this that yahi yehi yeh ye isko ise isi wahi यही ये यह इसे इसको इसी वही".split())
 ORDER = set("order ऑर्डर आर्डर place प्लेस add want get take mangwa manga मंगवा मँगवा मंगा chahiye चाहिए lena लेना".split())
@@ -22,6 +22,19 @@ def only(words, *known):
     """True if every word is a food, a number or in these lists."""
     return all(is_food(word) or word.isdecimal() or word in SMALL or word in SIGNS | FILLER or any(word in some for some in known)
                for word in words)
+
+
+EMPTY = {
+    "English": "Your cart is empty right now. What would you like to order?",
+    "Hinglish": "Aapka cart abhi khaali hai. Aap kya order karna chahenge?",
+    "Hindi in Devanagari script": "आपका cart अभी खाली है। आप क्या order करना चाहेंगे?",
+}
+
+
+def only_a_number(text):
+    """True for "make it two" without a dish. With an empty cart there is nothing to change, so our code asks for a dish."""
+    items, words = read(text), split_words(text)
+    return len(items) == 1 and items[0].change and not items[0].food and len(set(words) - SIGNS) > 1 and only(words, {"make"}, OTHER)
 
 
 def on_screen(text, dishes):
