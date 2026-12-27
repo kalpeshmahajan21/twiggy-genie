@@ -15,6 +15,7 @@ const MAX_FALSE_STOPS = 2; // one after the other. After that the loudspeaker is
 const LONG_ECHO = 5; // words. A person can answer "best rated" with her words, but not with a whole sentence of hers
 export const END_AFTER = 1200; // milliseconds of silence after the last word
 export const END_SOON = 700; // the same after a complete sentence, see app/complete.py. A yes is never one
+const SHORT_PAUSE = 300; // milliseconds between two words
 const ONE_WORD = 300; // milliseconds
 const NOT_HEARD_AFTER = 5000; // milliseconds without a word
 const HINDI = /[\u0900-\u097f]|\b(hai|haan|nahi|kya|kuch|mujhe|mera|chahiye|karo|kar|ek|aur|ke|bhai)\b/i;
@@ -126,7 +127,13 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
       return;
     }
     if (turn !== myTurn) return;
-    if (sound) return understand(sound, interruptedAt);
+    if (!sound) return onSilence();
+    if (interruptedAt !== undefined) return understand(sound, interruptedAt);
+    // A bike or music is loud too. Without words nobody spoke, so she listens on and says nothing.
+    understand(sound, undefined, () => (sound.isFull ? onSilence() : listen()));
+  }
+
+  function onSilence() {
     silences += 1;
     if (silences < MAX_SILENCES) return listen();
     turnOff("I did not hear anything, so I stopped listening.");
@@ -148,7 +155,6 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
   async function understand(sound, interruptedAt, onNoWords = sayAgain) {
     const myTurn = change("thinking");
     const isInterruption = interruptedAt !== undefined;
-    silences = 0;
     mark("end of speech", sound.lastWord);
     let heard;
     try {
@@ -158,7 +164,7 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
       if (!hasBackup) return turnOff(error.message);
       if (backup) return turnOff(NO_VOICE);
       backup = true;
-      return onNoWords();
+      return isInterruption ? onNoWords() : sayAgain(); // these words are lost
     }
     if (turn !== myTurn) return;
     const isHerself = isInterruption && ((backup && isEcho(heard.text, answer)) || isOwn(heard.text, interruptedAt));
@@ -341,13 +347,16 @@ export function createSpeaker({ prepare, play, playBackup, playWaitLine, silence
 // quietest is the background noise of this room, if it is known. spoke is true if speech was already heard.
 // onBegin is called once, when somebody begins to speak.
 // usual is how loud this person speaks, if we know it. Then breathing is not speech, and a quiet microphone still works.
+// wordAt is when the last new word came. If it stays loud for 1.2 seconds after it, that is noise and not the sentence.
 export function createEndOfSpeech(quietest = 1, spoke = false, onBegin = () => {}, usual = 0) {
   let talking = 0;
   let lastLoud = 0;
-  return (loudness, time, isComplete = false) => {
+  let loudSince = 0; // a new part of the sentence can begin after a pause, and its words come a little later
+  return (loudness, time, isComplete = false, wordAt = 0) => {
     quietest = Math.min(quietest, Math.max(loudness, 0.001));
     if (loudness > Math.max(3 * quietest, 0.1 * usual)) {
       talking += 1;
+      if (time - lastLoud > SHORT_PAUSE) loudSince = time;
       lastLoud = time;
     } else talking = Math.max(0, talking - 1);
     if (!spoke && talking >= 4) {
@@ -355,6 +364,7 @@ export function createEndOfSpeech(quietest = 1, spoke = false, onBegin = () => {
       onBegin();
     }
     if (spoke && (time - lastLoud > (isComplete ? END_SOON : END_AFTER) || time >= 20000)) return "speech";
+    if (wordAt && (time - Math.max(wordAt, loudSince) > END_AFTER || time - wordAt > 2 * END_AFTER)) return "speech";
     if (!spoke && ((time >= 8000 && talking === 0) || time >= 20000)) return "silence";
     return null;
   };

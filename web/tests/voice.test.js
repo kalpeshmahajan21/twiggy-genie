@@ -80,9 +80,7 @@ test("unclear speech is never sent, so it can never place an order", async () =>
   await t.record("sound");
   await t.hears("", false);
   assert.deepEqual(t.sent, []);
-  assert.match(t.log.at(-1), /say .*फिर से/);
-  await t.spoken();
-  assert.equal(t.last().state, "listening");
+  assert.equal(t.last().state, "listening"); // no words: nobody spoke, so she asks nothing
 });
 
 test("a recording without speech is never sent to the server, and the third one switches voice off", async () => {
@@ -407,6 +405,8 @@ test("the answer in the chat appears while Genie says it, but a question to say 
   assert.deepEqual(t.shares, [0.4]);
   await t.spoken();
   assert.equal(t.shares.at(-1), 1);
+  t.voice.speak("Total 100. Shall I order?");
+  t.voice.interrupt(); // a tap on Genie, so the user wanted to say something
   await t.record("noise");
   t.shares.length = 0;
   await t.hears("", false);
@@ -490,11 +490,13 @@ test("without any voice service we say so honestly", async () => {
 test("she asks again in the language of the conversation, and only in one", async () => {
   const t = setup();
   t.voice.start();
+  t.voice.speak("आपका bill ready है।");
+  t.voice.interrupt(); // a tap on Genie, so the user wanted to say something
   await t.record("sound");
   await t.hears("", false);
   assert.equal(t.log.at(-1), "say फिर से बोलिए।");
   t.voice.speak("Your bill is ready.");
-  await t.spoken();
+  t.voice.interrupt();
   await t.record("sound");
   await t.hears("", false);
   assert.equal(t.log.at(-1), "say Please say that again.");

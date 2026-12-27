@@ -12,6 +12,8 @@ import { createTimes } from "./voice_times";
 
 const BEFORE = 500; // milliseconds that are kept from before Genie noticed the person
 const DELAY = 700; // the same for the browser's own recognition: it gets the sound so much later. It also needs time to start
+const FULL = 19500; // milliseconds: this recording was as long as it can be
+const NO_WORDS = 4000; // so long she stays quiet for a noise, then she goes on with her sentence
 const LEARN = 12; // pieces of 50 milliseconds to find out how loud the browser's voice still is in the microphone
 const OPENS = 1000; // milliseconds that a greeting waits for the microphone
 const SETTLES = 200; // and a moment more, because the loudspeaker can change with it
@@ -34,6 +36,8 @@ function createRecorder(context, onLoudness, onPartial) {
   let recent = []; // the last pieces of 100 milliseconds, from before somebody spoke
   let live = null;
   let isComplete = false; // the words until now are a whole sentence, so a short pause is enough
+  let words = ""; // what was heard until now, and when the last new word came
+  let wordAt = 0;
 
   function onPiece(piece) {
     if (live) live.push(piece);
@@ -42,8 +46,12 @@ function createRecorder(context, onLoudness, onPartial) {
   function startLive(interrupted) {
     if (!pieces) return null;
     isComplete = false;
+    words = "";
+    wordAt = 0;
     live = createLive({ open: openLive, token: readToken(), interrupted, onPartial(text, complete) {
       isComplete = complete;
+      if (text !== words) wordAt = performance.now();
+      words = text;
       onPartial(text);
     } });
     recent.forEach(live.push);
@@ -133,7 +141,9 @@ function createRecorder(context, onLoudness, onPartial) {
           else mine = startLive(true);
         }
         loudest = Math.max(loudest, loudness);
-        const answer = isOver(loudness, performance.now() - begin, mine && isComplete);
+        const time = performance.now() - begin;
+        if (onTalk && mine && !wordAt && time > NO_WORDS) return finish("speech"); // the server has the last word
+        const answer = isOver(loudness, time, mine && isComplete, mine && wordAt ? wordAt - begin : 0);
         if (!answer) return;
         usual = answer === "speech" ? loudest / 2 : 0;
         finish(answer);
@@ -166,7 +176,7 @@ function createRecorder(context, onLoudness, onPartial) {
       const decoded = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(sound); // also changes the rate
       return toWav(decoded.getChannelData(0).slice(-Math.ceil((kept / 1000) * RATE)), RATE);
     }
-    return { live: mine, wav, backup, lastWord };
+    return { live: mine, wav, backup, lastWord, isFull: kept > FULL };
   }
 
   // Before a greeting. The next recording uses the same microphone.
