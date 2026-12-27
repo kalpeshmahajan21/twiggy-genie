@@ -13,6 +13,7 @@ from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
 from app import quantity, speech, users
+from app.complete import is_complete
 from app.errors import ServiceError
 from app.timing import current, timed
 
@@ -39,7 +40,7 @@ def understood(text):
 
 
 async def talk(socket):
-    """One recording. Answers {"type": "partial", "text"} while the person speaks, and one "heard" or "error" at the end."""
+    """One recording. Answers {"type": "partial", "text", "complete"} while the person speaks, and one "heard" or "error" at the end."""
     await socket.accept()
     try:
         hello = await asyncio.wait_for(socket.receive_json(), WAIT)
@@ -104,7 +105,7 @@ async def read_answers(sarvam, socket):
     async for message in sarvam:
         answer = json.loads(message)
         if answer["event"] == "transcript.partial":
-            await socket.send_json({"type": "partial", "text": answer["text"]})
+            await socket.send_json({"type": "partial", "text": answer["text"], "complete": is_complete(answer["text"])})
         elif answer["event"] == "transcript.final":
             final.append(answer["text"].strip())
         elif answer["event"] == "session.end":

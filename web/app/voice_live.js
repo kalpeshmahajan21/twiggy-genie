@@ -3,7 +3,7 @@
 const WAIT = 5000; // milliseconds for the final text. Then today's way is used
 const timer = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-// open() makes the WebSocket. onPartial(text) gets the words that are not final yet. They are only for the screen.
+// open() makes the WebSocket. onPartial(text, isComplete) gets the words that are not final yet. They are only for the screen and for the pause at the end.
 export function createLive({ open, token, interrupted, onPartial, wait = timer }) {
   const socket = open();
   let waiting = []; // sound from before the connection was open
@@ -30,7 +30,7 @@ export function createLive({ open, token, interrupted, onPartial, wait = timer }
   };
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
-    if (message.type === "partial") onPartial(message.text);
+    if (message.type === "partial") onPartial(message.text, message.complete);
     if (message.type === "heard") end(answer, message);
     if (message.type === "error") end(fail, new Error(message.message));
   };

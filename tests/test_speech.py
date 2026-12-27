@@ -136,7 +136,7 @@ def test_speaks_an_answer(sarvam, make_user, text, language):
     asked = sarvam(spoken())
     answer = make_user().post("/api/voice/speak", json={"text": text})
     assert answer.status_code == 200
-    assert answer.headers["content-type"] == "audio/wav"
+    assert answer.headers["content-type"] == "audio/mpeg"
     assert answer.content == b"RIFFsound"
     path, body = asked[0]
     body = json.loads(body)

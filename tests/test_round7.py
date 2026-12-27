@@ -1,7 +1,14 @@
 """What broke in the two recordings of 27 December, 13:41 and 13:50."""
+import base64
+import json
+from pathlib import Path
+
+import httpx2
 import pytest
 
-from app import leave_out, options
+from app import chat_rules, chat_store, leave_out, no_ai as without_model, options, speech, spoken, thanks, users
+from app.complete import is_complete
+from app.db import transaction
 from app.hearing import without_small_talk
 from app.hindi_food import to_english
 from tests.test_chat import call, chat, no_ai, of_type, quantities, reply, script, tool_ends  # noqa: F401
@@ -218,7 +225,6 @@ def test_every_answer_says_how_long_each_step_took(pune, server):
 
 
 def test_the_browser_may_read_the_times(server):
-    import httpx2
     answer = httpx2.get(server + "/api/me", headers={"Origin": "http://localhost:3000"})
     assert "server-timing" in answer.headers["access-control-expose-headers"].lower() and "server-timing" in answer.headers
 
@@ -232,3 +238,147 @@ def test_the_live_words_say_how_long_the_reading_took(client, make_user, sarvam)
         while (answer := socket.receive_json())["type"] != "heard":
             pass
     assert "reading" in answer["timing"]
+
+
+# ---------- Part C: faster ----------
+
+EXAMPLES = json.loads((Path(__file__).parent / "spoken_examples.json").read_text("utf8"))  # web/tests/round7.test.js reads the same file
+
+
+@pytest.mark.parametrize("answer, first", EXAMPLES)
+def test_the_server_knows_the_first_words_that_the_browser_will_ask_for(answer, first):
+    assert spoken.first_part(answer) == first
+
+
+@pytest.mark.parametrize("answer", ["Your bill from Chaat Hub 1:\n2 x Dosa: ₹80", "Great choice for you, my friend 😊. Which one?", ""])
+def test_the_server_starts_no_sound_if_it_is_not_sure(answer):
+    assert spoken.first_part(answer) is None  # the browser knows how many "Chaat Hub" are on the page, we do not
+
+
+def test_our_code_says_only_sentences_that_the_browser_has_ready():
+    fixed = [text for answers in thanks.ANSWERS.values() for text in answers.values()] + list(chat_rules.AGAIN.values())
+    fixed += [without_model.WORDS[language]["too_slow"] for language in without_model.WORDS]
+    fixed += [spoken.first_part(chat_rules.PLACED_WORDS[language].format(eta=20)) for language in chat_rules.PLACED_WORDS]
+    assert set(fixed) <= set(spoken.READY.values())
+
+
+@pytest.fixture
+def voice(monkeypatch):
+    """A pretend Sarvam that speaks. Returns the texts that it was asked for."""
+    asked = []
+
+    def reply(request):
+        asked.append(json.loads(request.content)["text"])
+        return httpx2.Response(200, json={"audios": [base64.b64encode(b"sound of " + asked[-1].encode()).decode()]})
+    monkeypatch.setenv("SARVAM_API_KEY", "fake")
+    monkeypatch.setattr(speech, "TRANSPORT", httpx2.MockTransport(reply))
+    return asked
+
+
+def letters(user):
+    with transaction() as conn:
+        row = conn.execute("SELECT letters FROM voice_usage WHERE user_id = %s", (users.user_from_token(token(user))["id"],)).fetchone()
+    return row["letters"] if row else 0
+
+
+def ask_aloud(user, server, text, voice=True):
+    with httpx2.stream("POST", server + "/api/chat", json={"message": text, "voice": voice}, headers=user.headers, timeout=30) as answer:
+        return [json.loads(line[6:]) for line in answer.iter_lines() if line.startswith("data: ")]
+
+
+def test_the_sound_is_started_with_the_text_and_paid_once(pune, server, voice):
+    user = pune[0]
+    text = "".join(event["text"] for event in ask_aloud(user, server, "something spicy") if event["type"] == "text")
+    first = spoken.first_part(text)
+    sound = httpx2.post(server + "/api/voice/speak", json={"text": first}, headers=user.headers, timeout=30)
+    assert sound.content == b"sound of " + first.encode() and voice == [first] and letters(user) == len(first)
+    httpx2.post(server + "/api/voice/speak", json={"text": first}, headers=user.headers, timeout=30)
+    assert voice == [first, first] and letters(user) == 2 * len(first)  # collected once. After that it is a new sound
+
+
+def test_no_sound_is_started_for_a_typed_message_or_a_ready_sentence(pune, server, voice):
+    user = pune[0]
+    ask_aloud(user, server, "hey genie")
+    ask_aloud(user, server, "something spicy", voice=False)
+    assert voice == [] and letters(user) == 0
+
+
+def test_nobody_gets_the_sound_of_another_user(pune, server, voice, make_user):
+    user = pune[0]
+    text = "".join(event["text"] for event in ask_aloud(user, server, "something spicy") if event["type"] == "text")
+    first, other = spoken.first_part(text), make_user()
+    httpx2.post(server + "/api/voice/speak", json={"text": first}, headers=other.headers, timeout=30)
+    assert voice == [first, first] and letters(other) == len(first)
+
+
+def test_a_started_sound_respects_the_daily_limit(pune, server, voice, monkeypatch):
+    monkeypatch.setattr(speech, "LETTERS_PER_DAY", 10)
+    user = pune[0]
+    httpx2.post(server + "/api/voice/speak", json={"text": "nine more"}, headers=user.headers, timeout=30)
+    assert ask_aloud(user, server, "something spicy")[-1]["type"] == "done"
+    assert voice == ["nine more"] and letters(user) == 9
+
+
+def test_the_connection_to_the_voice_stays_open(pune, server, voice, monkeypatch):
+    made = []
+    real = httpx2.AsyncClient
+    monkeypatch.setattr(speech.httpx2, "AsyncClient", lambda **options: made.append(1) or real(**options))
+    for text in ("one", "two", "three"):
+        assert httpx2.post(server + "/api/voice/speak", json={"text": text}, headers=pune[0].headers, timeout=30).status_code == 200
+    assert len(made) <= 1
+
+
+def test_the_browser_hears_when_the_model_starts(chat, script):
+    script([call("view_cart")], "A fine day.")
+    kinds = [event["type"] for event in chat()[1]("tell me a story")]
+    assert kinds.count("model") == 1 and kinds.index("model") < kinds.index("tool_start")
+
+
+def test_an_answer_of_our_code_says_nothing_about_the_model(pune):
+    assert not of_type(pune[1]("something spicy"), "model")
+
+
+@pytest.mark.parametrize("text", [
+    "Something spicy", "Something without peanuts.", "गुलाब जामुन के अलावा और क्या है?", "masala dosa", "I want a masala dosa.", "2 masala dosa",
+    "The first one", "the best one", "पहला वाला", "Thank you!", "Hey Genie", "शुक्रिया",
+])
+def test_a_complete_sentence_needs_only_a_short_pause(text):
+    assert is_complete(text)
+
+
+@pytest.mark.parametrize("text", [
+    "", "yes", "Yes, please order.", "yes, the first one", "हाँ", "हाँ कर दो", "okay", "add it", "Yes, something spicy",  # a yes may go on: "yes, but ..."
+    "masala dosa and", "मसाला डोसा और", "Something spicy, तो", "masala dosa uh", "masala dosa 2", "मसाला डोसा दो", "masala dosa two",
+    "Something without", "Something spicy under", "Something spicy but", "masala dosa from",
+    "What goes well with butter chicken for two people?", "plan a party for my team",  # this needs the model
+])
+def test_every_other_sentence_keeps_the_long_pause(text):
+    assert not is_complete(text)
+
+
+def test_the_browser_hears_that_a_sentence_is_complete(client, make_user, sarvam):
+    for words, complete in (("something spicy", True), ("yes", False)):
+        sarvam(words, words)
+        with client.websocket_connect("/api/voice/live", headers=SITE) as socket:
+            socket.send_json({"token": token(make_user())})
+            socket.send_bytes(SPEECH)
+            assert socket.receive_json() == {"type": "partial", "text": words, "complete": complete}
+            socket.send_json({"end": True})
+            socket.receive_json()
+
+
+def test_one_sentence_needs_fewer_database_calls(pune):
+    pune[1]("masala dosa")
+    assert pune[1]("something spicy")[-1]["timing"]["database_calls"] <= 13  # it was 18
+
+
+def test_the_rows_that_one_message_remembers_are_new_after_every_save(pune):
+    user = {**users.user_from_token(token(pune[0])), "chat_id": None}
+    with transaction() as conn:
+        user["chat_id"] = conn.execute("INSERT INTO chats (user_id) VALUES (%s) RETURNING id", (user["id"],)).fetchone()["id"]
+    with chat_store.one_message():
+        chat_store.save(user, ("user", [{"text": "one"}]))
+        assert [row["parts"][0]["text"] for row in chat_store.newest_rows(user, 5)] == ["one"]
+        chat_store.save(user, ("model", [{"text": "two"}]))
+        assert [row["parts"][0]["text"] for row in chat_store.newest_rows(user, 5)] == ["one", "two"]
+        assert [row["parts"][0]["text"] for row in chat_store.newest_rows(user, 1)] == ["two"]

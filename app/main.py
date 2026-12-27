@@ -200,7 +200,8 @@ async def chat(user: CurrentUser, message: ChatMessage, request: Request):
     port = request.scope["server"][1]  # the port we are running on, so the agent can call our own /mcp
     await agent.in_thread(chat_store.count_message, user)
     user = await agent.in_thread(chat_store.open_chat, user, message.chat_id)
-    events = agent.start_message(user, token, port, message.message, message.dish_id, message.order_id, message.interrupted_at)
+    events = agent.start_message(user, token, port, message.message, message.dish_id, message.order_id, message.interrupted_at,
+                                 message.voice)
     return StreamingResponse(events, media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
@@ -232,7 +233,7 @@ async def hear_live(socket: WebSocket):
 @app.post("/api/voice/speak", response_class=Response)
 async def speak(user: CurrentUser, words: SpeakText):
     """Text to speech, as a WAV sound."""
-    return Response(await speech.speak(user, words.text), media_type="audio/wav")
+    return Response(await speech.speak(user, words.text), media_type="audio/mpeg")
 
 
 @app.get("/api/chat", response_model=ChatHistory)

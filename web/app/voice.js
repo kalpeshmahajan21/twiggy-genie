@@ -6,14 +6,16 @@
 // If our voice service does not work, the browser's own service (backup) listens and speaks for the rest of the visit.
 // So one conversation has one voice.
 
+import { readyStart } from "./ready.js";
 import { spokenForm } from "./spelling.js";
 import { withHerName } from "./wake.js";
 
 const MAX_SILENCES = 3;
 const MAX_FALSE_STOPS = 2; // one after the other. After that the loudspeaker is too loud, and only a tap stops her
 const LONG_ECHO = 5; // words. A person can answer "best rated" with her words, but not with a whole sentence of hers
-const WAIT_LINE_AFTER = 3000; // milliseconds without an answer
 export const END_AFTER = 1200; // milliseconds of silence after the last word
+export const END_SOON = 700; // the same after a complete sentence, see app/complete.py. A yes is never one
+const ONE_WORD = 300; // milliseconds
 const NOT_HEARD_AFTER = 5000; // milliseconds without a word
 const HINDI = /[\u0900-\u097f]|\b(hai|haan|nahi|kya|kuch|mujhe|mera|chahiye|karo|kar|ek|aur|ke|bhai)\b/i;
 const timer = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -75,6 +77,7 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
   let said = 0;
   let mic = "opening"; // then "asking" while the browser asks for permission, and "open"
   let micChanges = 0;
+  let asked = ""; // the message that the chat works on, until "one second" was said
   let falseStops = 0; // how often a noise stopped her, one after the other
 
   function change(next, details) {
@@ -133,11 +136,10 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
     onHeard(text, understood, interruptedAt);
   }
 
-  // The chat works on this message. If that takes long, a short saved line says so, once. It is our voice, so not in backup.
-  async function think(text) {
-    const myTurn = change("thinking", { text });
-    await wait(WAIT_LINE_AFTER);
-    if (turn === myTurn && !backup) speaker.sayWaitLine(languageOf(text));
+  // The chat works on this message.
+  function think(text) {
+    asked = text;
+    change("thinking", { text });
   }
 
   // onNoWords: what happens if this was no clear sentence
@@ -228,8 +230,8 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
       mark("answer text");
       return speak(text, "", null, places);
     },
-    // say: she greets first. heard: the user already said this after "Hey Genie".
-    async start({ say, heard } = {}) {
+    // say: she greets first. show: the same with the name of the user, which no ready sound has. heard: the user already said this after "Hey Genie".
+    async start({ say, show = say, heard } = {}) {
       silences = 0;
       falseStops = 0;
       if (!backup && isReady) { // know it before the first word, so that no sentence is lost
@@ -240,9 +242,14 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
       }
       if (backup && !hasBackup) return turnOff(NO_VOICE);
       change("listening");
-      if (say) speak(say, say);
+      if (say) speak(say, show);
       else if (heard) pass(heard);
       else listen();
+    },
+    // The model works now, and that takes some seconds. A short saved line says so, once. It is our voice, so not in backup.
+    modelStarts() {
+      if (state === "thinking" && asked && !backup) speaker.sayWaitLine(languageOf(asked));
+      asked = "";
     },
     // A tap on Genie or the space bar: she is quiet at once and listens.
     interrupt() {
@@ -264,13 +271,15 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
 
 // Splits off the first sentence, so it can be played while the rest is prepared. A very short one is not worth it.
 export function firstSentence(text) {
-  const parts = text.match(/^([\s\S]{20,}?(?:[.!?।](?=\s)|(?=\n)))\s+([\s\S]+)$/);
+  const ready = readyStart(text);
+  if (ready) return ready === text ? [text] : [ready, text.slice(ready.length).trim()];
+  const parts = text.match(/^([\s\S]{12,}?(?:[.!?।](?=\s)|(?=\n)))\s+([\s\S]+)$/);
   return parts ? parts.slice(1) : [text];
 }
 
 // Reads an answer aloud. The real sounds come from outside: prepare(text) makes our good voice, and playBackup(text)
 // is the browser's own voice. Both report the share of the sound that is played.
-export function createSpeaker({ prepare, play, playBackup, playWaitLine, silence, rest }) {
+export function createSpeaker({ prepare, play, playBackup, playWaitLine, silence, rest, wait = timer }) {
   let current = 0; // goes up with every say and stop, so an old answer that arrives late stays quiet
   let waitLine = null; // ends when the "one second" line has been played
 
@@ -280,10 +289,18 @@ export function createSpeaker({ prepare, play, playBackup, playWaitLine, silence
     const mine = ++current;
     let hasFailed = false;
     const parts = backup ? [] : firstSentence(text).map((part) => ({ part, sound: prepare(part).catch(() => { hasFailed = true; }) }));
-    await waitLine;
+    // The answer does not wait until "one second" is said to the end.
+    async function endWaitLine() {
+      const line = waitLine;
+      if (!line) return;
+      waitLine = null;
+      await Promise.race([line, wait(ONE_WORD)]);
+      if (mine === current) silence();
+    }
     let before = 0; // letters of the parts that are already said
     for (const { part, sound } of parts) {
       const ready = await sound;
+      await endWaitLine();
       if (mine !== current) return;
       if (!ready || (!before && hasFailed)) {
         onLost();
@@ -297,6 +314,8 @@ export function createSpeaker({ prepare, play, playBackup, playWaitLine, silence
       before += part.length;
       onSaid(before / text.length);
     }
+    if (backup) await endWaitLine();
+    if (mine !== current) return;
     if (backup) await playBackup(text, onSaid, () => { if (mine === current) onSound(); });
     if (mine !== current) return;
     onSaid(1);
@@ -305,13 +324,13 @@ export function createSpeaker({ prepare, play, playBackup, playWaitLine, silence
 
   return {
     say,
-    sayWaitLine(language) { waitLine = playWaitLine(language).catch(() => {}); },
+    sayWaitLine(language) { waitLine = playWaitLine(language).catch(() => {}).then(() => { waitLine = null; }); },
     stop() { current += 1; silence(); },
   };
 }
 
 // Decides when a recording is over. Call it again and again with the loudness (0 to 1) and the time in milliseconds.
-// It answers "speech" 1.2 seconds after the last word (a short pause does not cut a sentence), "silence" if nobody spoke, or null to go on.
+// It answers "speech" 1.2 seconds after the last word (a short pause does not cut a sentence), or 0.7 if isComplete, "silence" if nobody spoke, or null to go on.
 // Speech is loud for about 0.2 seconds. A click is shorter, and the quiet after it takes its count away again.
 // quietest is the background noise of this room, if it is known. spoke is true if speech was already heard.
 // onBegin is called once, when somebody begins to speak.
@@ -319,7 +338,7 @@ export function createSpeaker({ prepare, play, playBackup, playWaitLine, silence
 export function createEndOfSpeech(quietest = 1, spoke = false, onBegin = () => {}, usual = 0) {
   let talking = 0;
   let lastLoud = 0;
-  return (loudness, time) => {
+  return (loudness, time, isComplete = false) => {
     quietest = Math.min(quietest, Math.max(loudness, 0.001));
     if (loudness > Math.max(3 * quietest, 0.1 * usual)) {
       talking += 1;
@@ -329,7 +348,7 @@ export function createEndOfSpeech(quietest = 1, spoke = false, onBegin = () => {
       spoke = true;
       onBegin();
     }
-    if (spoke && (time - lastLoud > END_AFTER || time >= 20000)) return "speech";
+    if (spoke && (time - lastLoud > (isComplete ? END_SOON : END_AFTER) || time >= 20000)) return "speech";
     if (!spoke && ((time >= 8000 && talking === 0) || time >= 20000)) return "silence";
     return null;
   };

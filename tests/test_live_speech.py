@@ -94,7 +94,8 @@ def talk(client, user, recording=SPEECH, end=True, **hello):
         try:
             while True:
                 answer = socket.receive_json()
-                answer.pop("timing", None)  # see test_round7.py
+                for key in ("timing", "complete"):  # see test_round7.py
+                    answer.pop(key, None)
                 answers.append(answer)
         except WebSocketDisconnect:
             return answers

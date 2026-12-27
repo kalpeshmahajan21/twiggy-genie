@@ -1,7 +1,8 @@
 // The microphone and the loudspeaker. The logic that uses them is in voice.js.
 import { call, hearSound, openLive, readToken, speakText } from "./api";
 import { createMicrophone, createPieces, createSilenceCheck, RATE } from "./microphone";
-import { createEndOfSpeech, createInterruption, createSpeaker, createVoice, END_AFTER, toWav } from "./voice";
+import { createEndOfSpeech, createInterruption, createSpeaker, createVoice, END_AFTER, END_SOON, toWav } from "./voice";
+import { READY, readyName } from "./ready";
 import { chooseVoice, hearAlone, hearInBrowser } from "./voice_ears";
 import { evenOut } from "./sound_level";
 import { loudnessOf } from "./voice_level";
@@ -29,6 +30,7 @@ function createRecorder(context, onLoudness, onPartial) {
   let pieces = null; // the AudioContext of createPieces
   let recent = []; // the last pieces of 100 milliseconds, from before somebody spoke
   let live = null;
+  let isComplete = false; // the words until now are a whole sentence, so a short pause is enough
 
   function onPiece(piece) {
     if (live) live.push(piece);
@@ -36,7 +38,11 @@ function createRecorder(context, onLoudness, onPartial) {
   }
   function startLive(interrupted) {
     if (!pieces) return null;
-    live = createLive({ open: openLive, token: readToken(), interrupted, onPartial });
+    isComplete = false;
+    live = createLive({ open: openLive, token: readToken(), interrupted, onPartial(text, complete) {
+      isComplete = complete;
+      onPartial(text);
+    } });
     recent.forEach(live.push);
     recent = [];
     return live;
@@ -124,7 +130,7 @@ function createRecorder(context, onLoudness, onPartial) {
           else mine = startLive(true);
         }
         loudest = Math.max(loudest, loudness);
-        const answer = isOver(loudness, performance.now() - begin);
+        const answer = isOver(loudness, performance.now() - begin, mine && isComplete);
         if (!answer) return;
         usual = answer === "speech" ? loudest / 2 : 0;
         finish(answer);
@@ -145,7 +151,7 @@ function createRecorder(context, onLoudness, onPartial) {
       return record({ backup, onTalk, onBegin, onMic });
     }
     const kept = performance.now() - begin;
-    const lastWord = performance.now() - END_AFTER;
+    const lastWord = performance.now() - (mine && isComplete ? END_SOON : END_AFTER);
     if (live === mine) live = null;
     const quietWords = ending === "silence" && backup && mine?.text(); // the browser can hear words that were too quiet for us
     if (ending !== "speech" && !quietWords) {
@@ -190,11 +196,11 @@ function createLoudspeaker(context, onLoudness) {
     evenOut(sound.getChannelData(0), sound.sampleRate); // our voice has one channel
     return sound;
   }
-  const waitLines = {}; // saved sounds, so they play at once. Until they are loaded we wait quietly
-  for (const language of ["hi", "en"]) {
-    fetch(`/wait-${language}.wav`).then((file) => file.arrayBuffer()).then(decode)
-      .then((line) => { waitLines[language] = line; }).catch(() => {});
-  }
+  // Saved sounds, so they play at once. A sentence that is not loaded yet comes from our server like every other one.
+  const saved = {};
+  const load = (name, file) => fetch(file).then((answer) => answer.arrayBuffer()).then(decode).then((sound) => { saved[name] = sound; }).catch(() => {});
+  for (const language of ["hi", "en"]) load(`wait-${language}`, `/wait-${language}.wav`);
+  for (const name of Object.keys(READY)) load(name, `/said/${name}.mp3`);
 
   function play(sound, onShare = () => {}) {
     return new Promise((resolve) => {
@@ -250,9 +256,9 @@ function createLoudspeaker(context, onLoudness) {
   }
 
   return createSpeaker({
-    prepare: async (text) => decode(await speakText(text)),
+    prepare: async (text) => saved[readyName(text)] ?? decode(await speakText(text)),
     play, playBackup, silence,
-    playWaitLine: async (language) => { if (waitLines[language]) await play(waitLines[language]); },
+    playWaitLine: async (language) => { if (saved[`wait-${language}`]) await play(saved[`wait-${language}`]); },
     rest: () => wait(300), // lets the room go quiet before we listen again
   });
 }

@@ -2,6 +2,10 @@
 
 A user has several chats. open_chat() adds "chat_id" to the user, and everything here reads only that chat. So a budget, an offer
 or a yes from one chat never counts in another one."""
+import copy
+from contextlib import contextmanager
+from contextvars import ContextVar
+
 from psycopg.types.json import Jsonb
 
 from app.chat_rules import asks_for_yes, is_other_script, is_clear_yes, is_question, payment_wish, reply_language, stated_budget
@@ -73,9 +77,35 @@ def save(user, *messages):
         for role, parts in messages:
             conn.execute("INSERT INTO chat_messages (user_id, chat_id, role, parts) VALUES (%s, %s, %s, %s)",
                          (user["id"], user["chat_id"], role, Jsonb(parts)))
+    (remembered.get() or {}).clear()
+
+
+remembered = ContextVar("newest rows of the chat", default=None)  # only while we answer one message
+REMEMBER = 12
+
+
+@contextmanager
+def one_message():
+    """Eight rules look at the newest rows of the chat. Inside this they are read once, and again after every save.
+
+    The tools run in requests of their own, so the check before an order always reads the database."""
+    before = remembered.set({})
+    try:
+        yield
+    finally:
+        remembered.reset(before)
 
 
 def newest_rows(user, limit):
+    known = remembered.get()
+    if known is None or limit > REMEMBER:
+        return read_rows(user, limit)
+    if user["chat_id"] not in known:
+        known[user["chat_id"]] = read_rows(user, REMEMBER)
+    return copy.deepcopy(known[user["chat_id"]][-limit:])
+
+
+def read_rows(user, limit):
     with transaction() as conn:
         rows = conn.execute("SELECT role, parts FROM chat_messages WHERE chat_id = %s ORDER BY id DESC LIMIT %s",
                             (user["chat_id"], limit)).fetchall()

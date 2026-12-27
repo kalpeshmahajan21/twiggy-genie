@@ -42,7 +42,6 @@ function setup({ hasBackup = false, isReady, micOpens = true } = {}) {
     async hearingFails(message) { answerHearing.reject(new Error(message)); await settle(); },
     soundStarts: () => startSound(),
     soundIsLost: () => loseSound(),
-    async threeSeconds() { timers[3000]?.(); await settle(); },
     async fiveSeconds() { timers[5000](); await settle(); },
     begins: () => beginTalking(),
     mic: (state) => changeMic(state),
@@ -183,27 +182,28 @@ test("after stop, talking changes nothing", async () => {
   assert.equal(t.last().state, "off");
 });
 
-test("no answer after 3 seconds: a short line is played once, in the user's language", async () => {
+test("when the model starts, a short line is played at once and once, in the user's language", async () => {
   for (const [text, language] of [["दो कर दो", "hi"], ["bhai kuch khana do", "hi"], ["two dosas please", "en"]]) {
     const t = setup();
     t.voice.start();
     await t.record("sound");
     await t.hears(text);
-    assert.equal(t.count("timer 3000"), 1);
-    assert.equal(t.count("wait line"), 0);
-    await t.threeSeconds();
+    assert.equal(t.count("wait line"), 0); // our code can answer without the model
+    t.voice.modelStarts();
     assert.equal(t.log.at(-1), "wait line " + language);
-    assert.equal(t.count("timer 3000"), 1);
+    t.voice.modelStarts();
+    assert.equal(t.count("wait line"), 1);
   }
 });
 
 test("a typed message gets the waiting line too, but only with voice on", async () => {
   const t = setup();
   t.voice.pause("a dosa");
-  assert.equal(t.count("timer 3000"), 0);
+  t.voice.modelStarts();
+  assert.equal(t.count("wait line"), 0);
   t.voice.start();
   t.voice.pause("a dosa");
-  await t.threeSeconds();
+  t.voice.modelStarts();
   assert.equal(t.count("wait line en"), 1);
 });
 
@@ -213,7 +213,7 @@ test("a quick answer or stop: no waiting line", async () => {
     t.voice.start();
     t.voice.pause("a dosa");
     end(t.voice);
-    await t.threeSeconds();
+    t.voice.modelStarts();
     assert.equal(t.count("wait line"), 0);
   }
 });
@@ -235,7 +235,7 @@ const LONG = "Here is the first sentence. And here is the rest.";
 function setupSpeaker() {
   const log = [];
   const sounds = {};
-  let ended;
+  let ended, oneWord;
   const speaker = createSpeaker({
     prepare: (text) => { log.push("prepare " + text); return new Promise((resolve, reject) => { sounds[text] = { resolve, reject }; }); },
     play: (sound) => { log.push("play " + sound); return new Promise((resolve) => { ended = resolve; }); },
@@ -243,12 +243,14 @@ function setupSpeaker() {
     playWaitLine: (language) => { log.push("line " + language); return new Promise((resolve) => { ended = resolve; }); },
     silence: () => { log.push("silence"); ended?.(); },
     rest: async () => {},
+    wait: (milliseconds) => { log.push(`wait ${milliseconds}`); return new Promise((resolve) => { oneWord = resolve; }); },
   });
   const say = (backup) => speaker.say(LONG, { backup, onSound: () => log.push("sound starts"), onLost: () => log.push("lost") });
   return {
     log, speaker, say,
     async ready(text) { sounds[text].resolve(text); await settle(); },
     async fails(text) { sounds[text].reject(new Error("busy")); await settle(); },
+    async oneWord() { oneWord(); await settle(); },
     async ends() { ended(); await settle(); },
     since: (count) => log.slice(count),
   };
@@ -278,14 +280,14 @@ test("an interruption in the first sentence also cancels the rest", async () => 
   assert.deepEqual(t.since(2), ["sound starts", "play Here is the first sentence.", "silence"]);
 });
 
-test("the answer waits until the waiting line has ended, and stop ends that line", async () => {
+test("a ready answer waits for the waiting line only one word long, and stop ends that line", async () => {
   const t = setupSpeaker();
   t.speaker.sayWaitLine("hi");
   t.say();
   await t.ready("Here is the first sentence.");
-  assert.equal(t.log.at(-1), "prepare And here is the rest.");
-  await t.ends();
-  assert.equal(t.log.at(-1), "play Here is the first sentence.");
+  assert.equal(t.log.at(-1), "wait 300");
+  await t.oneWord();
+  assert.deepEqual(t.log.slice(-3), ["silence", "sound starts", "play Here is the first sentence."]);
   t.speaker.stop();
   assert.equal(t.log.at(-1), "silence");
 });
@@ -440,7 +442,7 @@ test("if our voice is used up, everything comes from the browser from the first 
   await t.record("sound");
   await t.hears("masala dosa");
   assert.deepEqual(t.sent, ["masala dosa"]);
-  await t.threeSeconds();
+  t.voice.modelStarts();
   assert.equal(t.count("wait line"), 0); // that saved line is our other voice
   t.voice.speak("Here.");
   assert.equal(t.log.at(-1), "say Here. by browser");

@@ -12,7 +12,7 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import carts, catalog, chat_store, choices, dish_list, glow, learned, leave_out, llm, location, mood, no_ai, not_possible, options, orders, own_data, refusal, shortcuts, suggestions, thanks, wallet
+from app import carts, catalog, chat_store, choices, dish_list, glow, learned, leave_out, llm, location, mood, no_ai, not_possible, options, orders, own_data, refusal, shortcuts, speech, spoken, suggestions, thanks, wallet
 from app.catalog import name_words
 from app.chat_rules import (ANY_PRICE, OTHER_SCRIPT, WALLET_WORDS, accepts_offer, asks_about_charges, asks_again, bill_text, genie_is_female, in_one_language, is_clear_yes, is_other_script, is_question, money_back_text,
                             only_about_payment, payment_wish, placed_text, remove_bill, remove_charges, remove_health_claims, remove_questions,
@@ -228,10 +228,15 @@ async def connect(port, token):
             yield mcp
 
 
+our_tools = []
+
+
 async def list_tools(mcp):
-    """Our MCP tools in the format the LLM expects."""
-    return [{"name": tool.name, "description": tool.description, "parametersJsonSchema": tool.input_schema}
-            for tool in (await mcp.list_tools()).tools]
+    """Our MCP tools in the format the LLM expects. They never change, so we ask only once."""
+    if not our_tools:
+        our_tools.extend({"name": tool.name, "description": tool.description, "parametersJsonSchema": tool.input_schema}
+                         for tool in (await mcp.list_tools()).tools)
+    return our_tools
 
 
 def lower_price(price, budget):
@@ -1003,6 +1008,7 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
         calls_made = searches = searched
         cart_changed = False
         bill = ""  # set by a preview. From then on our code, not the model, asks the final question
+        emit({"type": "model"})  # this takes some seconds, so Genie says "one second"
 
         while True:
             may_call_tools = calls_made < MAX_TOOL_CALLS
@@ -1127,13 +1133,32 @@ busy_users = set()  # one message at a time per user, so two answers never mix
 running = set()  # keeps a reference, so Python does not drop a running task
 
 
+def with_sound(user, emit):
+    """The same emit, but before "done" it starts the sound of the first words. So the browser gets it earlier."""
+    said = []
+
+    def emit_and_speak(event):
+        if event["type"] == "text":
+            said.append(event["text"])
+        elif event["type"] == "tool_start" and said:
+            said.append("\n")  # like in chat.js: what comes after a step is a new sentence
+        elif event["type"] == "error":
+            said.append(None)
+        elif event["type"] == "done" and None not in said:
+            first = spoken.first_part("".join(said))
+            if first and first not in spoken.READY.values():
+                speech.start_sound(user, first)
+        emit(event)
+    return emit_and_speak
+
+
 async def run_message(user, token, port, text, emit, tapped, again, interrupted_at):
     """Answer one message. Whatever goes wrong, the user gets a clear event and the chat stays usable."""
     usage = []
     note = {} if interrupted_at is None else {"interrupted_at": interrupted_at}
     deadline = asyncio.get_running_loop().time() + AI_SECONDS
     try:
-        with timed("message", "message"):
+        with timed("message", "message"), chat_store.one_message():
             async with asyncio.timeout(MESSAGE_TIMEOUT_SECONDS):
                 await in_thread(chat_store.save, user, ("user", [{"text": text, **note}]))
                 await answer(user, text, token, port, emit, usage, deadline, tapped, again, interrupted_at)
@@ -1145,7 +1170,7 @@ async def run_message(user, token, port, text, emit, tapped, again, interrupted_
         emit({"type": "done", "usage": usage, "timing": current.get().milliseconds()})
 
 
-def start_message(user, token, port, text, tapped=None, again=None, interrupted_at=None):
+def start_message(user, token, port, text, tapped=None, again=None, interrupted_at=None, voice=False):
     """Start answering in its own task and return the events as SSE lines.
 
     The task does not depend on anyone reading. If the user closes the page, it still finishes and is saved.
@@ -1154,7 +1179,7 @@ def start_message(user, token, port, text, tapped=None, again=None, interrupted_
         raise ServiceError("chat_busy", "I am still answering your last message. Please wait a moment")
     busy_users.add(user["id"])
     queue = asyncio.Queue()
-    task = asyncio.create_task(run_message(user, token, port, text, queue.put_nowait, tapped, again, interrupted_at))
+    task = asyncio.create_task(run_message(user, token, port, text, with_sound(user, queue.put_nowait) if voice else queue.put_nowait, tapped, again, interrupted_at))
     running.add(task)
     task.add_done_callback(running.discard)
     return read_events(queue)

@@ -78,7 +78,7 @@ export default function Chat({ page, invite, onInvited, onLogOut }) {
   if (page !== "chat") shownPage.current = page === "results" && !list ? "home" : page;
 
   useEffect(() => {
-    now.current = { page, talking, send, bill };
+    now.current = { page, talking, backup: status?.backup, send, bill };
   });
 
   // Changes the page and its address. Back in the browser goes to the page before.
@@ -228,7 +228,7 @@ export default function Chat({ page, invite, onInvited, onLogOut }) {
     try {
       visit.current = visit.current.catch(() => startVisit(call)); // the first try may have failed without internet
       const chat = await visit.current;
-      await streamChat(text, { dish_id: dishId, order_id: orderId, chat_id: chat.id, interrupted_at: interruptedAt }, (event) => {
+      await streamChat(text, { dish_id: dishId, order_id: orderId, chat_id: chat.id, interrupted_at: interruptedAt, voice: now.current.talking && !now.current.backup }, (event) => {
         handle(event);
         if (event.type === "text") {
           named = addNamed(named, answer, event.named);
@@ -236,6 +236,7 @@ export default function Chat({ page, invite, onInvited, onLogOut }) {
           setList((old) => cardsOnPage(old, ids));
           answer += event.text;
         }
+        if (event.type === "model") voice.current?.modelStarts();
         if (event.type === "done") voice.current?.times.server(event.timing);
         if (event.type === "error") answer = `${event.message}\n`;
         if (event.type === "tool_start" && answer) answer += "\n"; // what comes after a step is a new sentence
@@ -297,7 +298,7 @@ export default function Chat({ page, invite, onInvited, onLogOut }) {
     async onWake(text) {
       setTried(false);
       prepareVoice();
-      if (await voice.current.mayPlay()) startTalking(text ? { heard: text } : { say: wakeGreeting(callName(profile), suggested?.meal) });
+      if (await voice.current.mayPlay()) startTalking(text ? { heard: text } : { say: wakeGreeting("", suggested?.meal), show: wakeGreeting(callName(profile), suggested?.meal) });
       else if (text) send(text); // without sound she answers in the chat
       else setLines((old) => [...old, { role: "update", text: "I heard you. Click the page once, so your browser lets me speak." }]);
     },
