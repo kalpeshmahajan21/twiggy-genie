@@ -12,9 +12,9 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import carts, catalog, chat_store, choices, dish_list, glow, learned, llm, location, mood, no_ai, not_possible, options, orders, own_data, refusal, shortcuts, suggestions, thanks, wallet
+from app import carts, catalog, chat_store, choices, dish_list, glow, learned, leave_out, llm, location, mood, no_ai, not_possible, options, orders, own_data, refusal, shortcuts, suggestions, thanks, wallet
 from app.catalog import name_words
-from app.chat_rules import (ANY_PRICE, OTHER_SCRIPT, WALLET_WORDS, asks_about_charges, asks_again, bill_text, genie_is_female, in_one_language, is_clear_yes, is_other_script, is_question, money_back_text,
+from app.chat_rules import (ANY_PRICE, OTHER_SCRIPT, WALLET_WORDS, accepts_offer, asks_about_charges, asks_again, bill_text, genie_is_female, in_one_language, is_clear_yes, is_other_script, is_question, money_back_text,
                             only_about_payment, payment_wish, placed_text, remove_bill, remove_charges, remove_health_claims, remove_questions,
                             stated_budget, without_budget)
 from app.errors import ServiceError
@@ -354,6 +354,7 @@ async def run_tool(turn, name, args, refused=None):
         else:
             missing = bool(result["close_dishes"])
             shown, result["pick"] = await in_thread(dish_list.search, turn.user, search_args(turn, args), turn.message, missing)
+            result = leave_out.read(turn.message).from_search(result)
             result["sentence"] = not_possible.text(result, args["query"], turn.language) if args.get("query") else ""
         result["screen"] = [{**{key: dish[key] for key in ON_SCREEN}, "pick": dish["dish_id"] == shown["pick"]}
                             for dish in shown["dishes"]]
@@ -506,7 +507,7 @@ async def offer_dessert(turn):
 
 async def answer_learned(turn, message):
     """The user answered one of our offers or questions, or asked for their usual place. True if our code answered."""
-    agreed, refused = is_clear_yes(message), mood.is_no(message) or bool(refusal.kind(message))
+    agreed, refused = accepts_offer(message), mood.is_no(message) or bool(refusal.kind(message))
     offer = await in_thread(chat_store.offered_dish, turn.user)
     if offer and refused:
         await finish(turn, learned.WORDS[turn.language]["fine"])
@@ -700,19 +701,44 @@ async def ask_again(turn, choice):
     await finish(turn, choice["text"], named=choice.get("named"), choice={key: value for key, value in choice.items() if key != "just_asked"})
 
 
-async def ask_which_dish(turn, dishes, title, query, cuisine=None, missing=()):
+async def ask_which_dish(turn, dishes, title, query, cuisine=None, missing=(), name_all=False):
     """Several different dishes: one card for each on the screen, and "Which one?". With only one it is the normal question about it."""
     groups = options.grouped(dishes)
     if len(groups) == 1:
         if turn.holds_list:
             turn.emit({"type": "dishes", **turn.shown, "dishes": dish_list.first_cards(dishes)[:dish_list.SHOWN]})
-        parts = [(options.about_missing(missing, turn.language), None), *choices.question(dishes, turn.language)]
+        name = f"{options.base_name(dishes[0]['name'])}. " if name_all else ""  # the user did not name this one
+        parts = [(options.about_missing(missing, turn.language) + name, None), *choices.question(dishes, turn.language)]
         await ask_which(turn, dishes, options.base_name(dishes[0]["name"]), False, parts=parts)
         return
     turn.emit({"type": "dishes", **turn.shown, "title": title, "query": query, "pick": None, "dishes": dishes[:dish_list.SHOWN], "kinds": options.cards(groups),
                "places": len({dish["restaurant"] for dish in dishes})})
-    text, named = choices.said(options.question(groups, turn.language, cuisine, missing))
+    text, named = choices.said(options.question(groups, turn.language, cuisine, missing, name_all))
     await finish(turn, text, named=named, choice=options.choice(groups, text, named))
+
+
+async def answer_look(turn, message, no_model=False):
+    """ "Anything except gulab jamun?", "something without peanuts", "non-veg", "something spicy". True if our code answered."""
+    look = options.look(message, always=no_model)
+    if not look:
+        return False
+    if look.out.drops:  # "I don't want the dosa": if it is in the cart, the model takes it out
+        cart = (await turn.mcp.call_tool("view_cart", {})).structured_content
+        if any(look.out.names(item["name"]) for item in cart["items"]):
+            return False
+    args, title = look.args, look.title
+    if look.out.foods and not args:  # what else is there of the same cuisine
+        cuisine = await in_thread(catalog.cuisine_with, turn.user, look.out.foods)
+        args, title = ({"cuisine": cuisine}, cuisine) if cuisine else (args, title)
+    turn.holds_list = True
+    ok, _, _ = await search_and_save(turn, args)
+    if ok and turn.fitting:
+        await ask_which_dish(turn, turn.fitting, f"{title} in {turn.user['city']}", title, name_all=bool(look.out.foods and args))
+    elif ok and look.out.only_nonveg and turn.user["diet"] != "nonveg":
+        await finish(turn, not_possible.WORDS[turn.language]["unsafe"].format(dish="non-veg dish"))
+    elif ok:
+        await finish(turn, no_ai.WORDS[turn.language]["nothing"])
+    return ok
 
 
 async def show_ingredient(turn, ingredient):
@@ -784,7 +810,7 @@ async def answer_refusal(turn, message):
 
 async def answer_choice(turn, message, choice, interrupted):
     """The user answers "Which one?". It makes a bill and never an order. True if our code answered."""
-    agreed = choice["just_asked"] and is_clear_yes(message)
+    agreed = choice["just_asked"] and accepts_offer(message)
     if agreed and interrupted:  # the microphone could have heard Genie herself
         await ask_again(turn, choice)
         return True
@@ -927,6 +953,8 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
             return
         if again and await order_again(turn, again):
             return
+        if not tapped and not again and await answer_look(turn, message):  # before the choice: "not the dosa" is no wish for a dosa
+            return
         if choice and await answer_choice(turn, message, choice, interrupted_at is not None):  # before the bill: this yes never orders
             return
         swap = shortcuts.says_swap(message) and await in_thread(chat_store.refused_swap, user)
@@ -965,6 +993,8 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
         location_fact = await in_thread(location.fact, user, message)
         if asks_about_charges(message):
             system += f"\n- Delivery on the bill: ₹{cart['delivery_fee']}. Tax: ₹{cart['tax']}. Our data has no GST, so never invent one"
+        if accepts_offer(message) and not is_clear_yes(message):
+            system += '\n- The user means "add it". It is often heard as "edit" or "at it"'
         if location_fact:
             system += f"\n- {location_fact}"
         if mood_fact:
@@ -1084,9 +1114,9 @@ async def answer_too_slow(turn, message, side_question, cart_changed):
 async def answer_without_ai(turn, message, suggested, cart_changed):
     """Every model is out. Say so, and then do what simple rules can do."""
     turn.emit({"type": "error", "message": no_ai.WORDS[turn.language]["no_ai"]})
-    if not cart_changed and await answer_options(turn, message, no_model=True):
+    if not cart_changed and (await answer_look(turn, message, no_model=True) or await answer_options(turn, message, no_model=True)):
         return
-    food = await in_thread(no_ai.food_words, message, turn.user)
+    food = await in_thread(no_ai.food_words, leave_out.read(message).rest, turn.user)
     text = await no_ai.reply(message, food, turn.user["city"], turn.language, suggested["dishes"], partial(run_tool, turn), cart_changed)
     await finish(turn, text)
 

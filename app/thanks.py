@@ -9,10 +9,10 @@ OKAY = {"ok", "okay", "okey", "fine", "great", "perfect", "good", "nice", "cool"
 AROUND = set("you u so very much a lot for the that is that's all your help genie ji bhai yaar bahut bohot bas hai aapka ka aur and "
              "यू जी भाई यार बहुत बस है आपका का और thats".split())
 ANSWERS = {
-    "English": {"thanks": "You're welcome! Enjoy your meal.", "okay": "Great! Enjoy your meal.", "bye": "Bye! Enjoy your meal.", "hello": "Hi! What are you craving?"},
-    "Hinglish": {"thanks": "Aapka swagat hai! Khaane ka mazaa lijiye.", "okay": "Badhiya! Khaane ka mazaa lijiye.", "bye": "Bye! Khaane ka mazaa lijiye.",
+    "English": {"thanks": "Enjoy your meal!", "okay": "Great! Enjoy your meal.", "bye": "Bye! Enjoy your meal.", "hello": "Hi! What are you craving?"},
+    "Hinglish": {"thanks": "Shukriya! Khaane ka mazaa lijiye.", "okay": "Badhiya! Khaane ka mazaa lijiye.", "bye": "Bye! Khaane ka mazaa lijiye.",
                  "hello": "Hi! Aaj kya khaane ka mann hai?"},
-    "Hindi in Devanagari script": {"thanks": "आपका स्वागत है! खाने का मज़ा लीजिए।", "okay": "बढ़िया! खाने का मज़ा लीजिए।", "bye": "Bye! खाने का मज़ा लीजिए।",
+    "Hindi in Devanagari script": {"thanks": "शुक्रिया! खाने का मज़ा लीजिए।", "okay": "बढ़िया! खाने का मज़ा लीजिए।", "bye": "Bye! खाने का मज़ा लीजिए।",
                                    "hello": "Hi! आज क्या खाने का मन है?"},
 }
 

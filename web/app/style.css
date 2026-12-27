@@ -293,12 +293,13 @@ h2 { font-size: 19px; letter-spacing: -.01em; }
 /* ---------- The bill as a paper slip ---------- */
 .order-page { display: grid; gap: 9px; max-width: 560px; margin: 0 auto; }
 .order-page h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* on a phone the tab says it already */
-.order-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 11px; }
-.order-row > span:nth-child(2) { flex: 1; min-width: 180px; }
+.order-rows { display: grid; gap: 9px; }
+.order-row { display: flex; align-items: center; gap: 11px; }
+.order-row > span:nth-child(2) { flex: 1; min-width: 0; }
 .order-row b, .order-row .grey { display: block; line-height: 1.36; }
 .order-row .grey { font-size: 13px; }
-.order-photos { display: flex; flex-wrap: wrap; gap: 6px; }
-.order-photos .photo { width: 50px; border-radius: 11px; }
+.order-row .photo { flex: none; width: 50px; border-radius: 11px; }
+.order-more { margin: 0; font-size: 13px; }
 .pay { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pay button { padding: 6px 12px; border-radius: 13px; box-shadow: inset 0 0 0 1.5px var(--line); font-size: 14px; line-height: 1.3; }
 .pay b, .pay small { display: block; }
@@ -525,10 +526,11 @@ button.deal { text-decoration: underline; text-underline-offset: 3px; }
   .order-page > * { grid-column: 1; }
   .order-page h1 { position: static; width: auto; height: auto; margin: 4px 0 0; overflow: visible; clip-path: none; }
   .order-page .slip-paper { grid-area: 1 / 2 / 14 / 3; }
-  .order-row { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .order-rows { gap: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
   .order-row b { font-size: 20px; }
   .order-row .grey { font-size: 15px; }
-  .order-photos .photo { width: 88px; border-radius: 14px; }
+  .order-row .photo { width: 88px; border-radius: 14px; }
+  .order-more { font-size: 15px; }
   .pay { gap: 12px; }
   .pay button { padding: 13px 18px; border-radius: 16px; font-size: 16px; }
   .pay small { font-size: 14px; }

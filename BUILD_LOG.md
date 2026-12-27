@@ -475,3 +475,16 @@ Evals on the new code: 39 of 40 twice, no violation.
 
 - **What broke:** every photo that was shown a second time stayed empty. I (Kalpesh) proved the cause with `photo.js` alone in a browser: a photo from the cache fires `onLoad` before the first effect runs, and this effect then set the state back to "loading". The version of round 6 introduced it. Its tests looked only at a first visit.
 - **Fix:** the effect is gone, and `key={dish}` makes another dish a new component. The test plays this order: loaded first, effects second.
+
+## Round 7, part B: wrong or poor answers (27 December)
+
+- **"Not this dish".** New file `app/leave_out.py`. It reads "except", "के अलावा", "not X", "X पसंद नहीं है", "X नहीं चाहिए" and "without X" with our code. A dish is left out by its name. An allergen word ("without peanuts") is left out by the allergen data, never by the name, and only for this one wish. If a dish has no allergen data, it is left out too.
+- The same rule filters the list on the page, our own sentence, and the search result that the model reads. So the model cannot offer the dish either. The rule can only hide more dishes: the diet and allergy checks run as before.
+- "What else?" names every other kind of the same cuisine. A search without this wish still names only two of a long list.
+- **"Non-veg" without the model** found "veg" inside the word and showed veg dishes. Now it means non-veg, and for a vegetarian profile Genie says that nothing fits.
+- **"I don't want the dosa"** while the dosa is in the cart still goes to the model, because then the user wants it out of the cart.
+- **"Edit" for "add it"** counts only after an offer, where a yes makes a bill. For a bill only the old, strict yes counts, and a test says so.
+- **"So" and "तो" at the start** are ignored for reading a wish, but the yes to a bill reads the original words: "so yes" still orders nothing.
+- Three answers to "thank you" changed because they sounded like a greeting. The old tests for these sentences changed with them, on purpose.
+- The order page has one row for each dish: photo, name, quantity, price.
+- **Where AI helped:** the tests and the code. **What I decided:** the list of phrases, and that "no gulab jamun" without a comma is not read as "not this dish", because it is mostly "No, gulab jamun".

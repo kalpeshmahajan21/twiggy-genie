@@ -76,6 +76,13 @@ def dish_name(dish_id):
     return dish and dish["name"]
 
 
+def cuisine_with(user, foods):
+    """The cuisine that has these dishes, or None if there are several: {"gulab", "jamun"} -> "Desserts"."""
+    places, dishes = read_city(user)
+    cuisines = {places[dish["restaurant_id"]]["cuisine"] for dish in dishes if any(food <= name_words(dish["name"]) for food in foods)}
+    return cuisines.pop() if len(cuisines) == 1 else None
+
+
 def tapped_dish(city, message):
     """The search words for a message that is exactly "dish from restaurant", as the buttons of the website send it. Else None."""
     with transaction() as conn:

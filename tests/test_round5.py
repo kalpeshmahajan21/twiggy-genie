@@ -32,8 +32,8 @@ def test_thanks_after_an_order_gets_one_short_answer_at_once(ordered, text):
 
 
 @pytest.mark.parametrize("before, thanks, answer", [
-    ("mysore masala dosa", "Okay, thank you.", "You're welcome! Enjoy your meal."), ("mysore masala dosa", "शुक्रिया", "आपका स्वागत है! खाने का मज़ा लीजिए।"),
-    ("मैसूर मसाला डोसा चाहिए", "thank you", "आपका स्वागत है! खाने का मज़ा लीजिए।"), ("mujhe mysore masala dosa chahiye", "thanks", "Aapka swagat hai! Khaane ka mazaa lijiye.")])
+    ("mysore masala dosa", "Okay, thank you.", "Enjoy your meal!"), ("mysore masala dosa", "शुक्रिया", "शुक्रिया! खाने का मज़ा लीजिए।"),
+    ("मैसूर मसाला डोसा चाहिए", "thank you", "शुक्रिया! खाने का मज़ा लीजिए।"), ("mujhe mysore masala dosa chahiye", "thanks", "Shukriya! Khaane ka mazaa lijiye.")])
 def test_the_answer_is_in_the_language_of_the_user(pune, before, thanks, answer):
     _, say, _ = pune
     say(before)

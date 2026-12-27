@@ -2,7 +2,7 @@
 import re
 import unicodedata
 
-from app.hindi_food import under_in_english
+from app.hindi_food import to_english, under_in_english
 from app.hindi_numbers import number_words_to_digits
 
 # A message is a yes only if EVERY word is in these lists and at least one part is a real yes.
@@ -46,6 +46,23 @@ def is_clear_yes(text):
     if words & {normal(word) for word in ORDER_WORDS}:
         yes_words |= YES_WITH_ORDER
     return bool(words & yes_words - (ONLY_OKAY if thanks else set())) and words <= yes_words | {normal(word) for word in POLITE_WORDS}
+
+
+ADD_IT = re.compile(r"(?<!\S)(?:add(?: (?:it|that|this|one))?|at it|edit|एडिट|ऐड(?: it)?|एड(?: it)?)(?!\S)")
+BEFORE_A_NEW_WISH = re.compile(r"(?<!\S)(?:no|nope|nahi|nahin|नहीं|said|meant)(?!\S)")
+
+
+def accepts_offer(text):
+    """A yes to a dish that Genie offered. It only makes the bill, so here "add it" counts too, which is often heard as "edit" or "at it".
+
+    "No no, I said add it": the words after the no count. For a bill only is_clear_yes counts."""
+    words = " ".join(re.sub(r"[.,!;:।]", " ", normal(to_english(text))).split())
+    if is_clear_yes(text):
+        return True
+    if "?" in text or {"not", "don't", "dont", "didn't", "didnt", "never"} & set(words.split()):
+        return False
+    wish, found = ADD_IT.subn("yes", BEFORE_A_NEW_WISH.split(words)[-1])
+    return bool(found) and is_clear_yes(wish)
 
 
 QUESTION_STARTS = {"are", "is", "what", "which", "how", "why", "when", "where", "who", "does"}

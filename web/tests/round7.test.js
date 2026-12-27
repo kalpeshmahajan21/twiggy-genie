@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 import * as photos from "../app/photos.js";
+import { draw } from "./draw.js";
 
 const read = (file) => readFileSync(new URL(`../app/${file}`, import.meta.url), "utf8");
 
@@ -45,4 +46,20 @@ test("a photo that the browser already has is shown, also when it is there befor
 
 test("another dish in the same place is a new photo", () => {
   assert.equal(photoOnPage("Lemon Rice").key, "Lemon Rice");
+});
+
+// ---------- Part B: one row for each dish ----------
+
+const item = (name, quantity, price) => ({ dish_id: name, name, quantity, unit_price: price, line_total: quantity * price, rating: 4.4 });
+const billOf = (...items) => ({ items, restaurant: { name: "Sweet Corner 85", distance_km: null }, eta_minutes: 30, item_total: 500, delivery_fee: 30, tax: 25, total: 555 });
+
+test("two dishes in one order are two rows, each with its photo, name, quantity and price", () => {
+  const html = draw("order_page.js", { bill: billOf(item("Rasmalai", 2, 150), item("Fruit Custard", 1, 200)), cart: null, order: null, city: "Pune", yes: "Yes", busy: false });
+  const rows = html.split('class="order-row"').slice(1).map((row) => row.split("order-more")[0]);
+  assert.equal(rows.length, 2);
+  for (const [i, words] of [["rasmalai", "Rasmalai", "2 x", "₹300"], ["fruit-custard", "Fruit Custard", "1 x", "₹200"]].entries()) {
+    for (const word of words) assert.ok(rows[i].includes(word), `${word} in row ${i + 1}: ${rows[i].slice(0, 300)}`);
+  }
+  assert.ok(!html.includes("2 dishes"));
+  assert.ok(html.includes("3 plates, about 30 min"));
 });

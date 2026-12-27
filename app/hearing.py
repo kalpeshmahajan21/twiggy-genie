@@ -13,7 +13,8 @@ AT_THE_START = re.compile(rf"\s*(?:(?:(?:{HELLO})[\s,.!]+)?(?:{GENIE})|hygiene|�
 FILLER = "u+h+|u+m+|h+m+|er|erm|अं|उम्म|उह"
 SMALL_TALK = [(re.compile(rf"(?<!\S)(?:{pattern})(?!\S)[\s,]*", re.IGNORECASE), instead) for pattern, instead in [
     (rf"(?:{FILLER})[,.]*", ""),
-    (r"(?:एक|ek) (?:काम|kaam) (?:करो|कीजिए|karo|kijiye),?", ""),
+    (r"^(?:(?:okay|ok|ओके|अच्छा|accha|acha|ठीक है|theek hai),? )?(?:so|toh|तो|सो),?", ""),
+    (r"(?:to )?(?:एक|ek) (?:काम|kaam) (?:करो|कीजिए|karo|kijiye),?", ""),
     (r"i think,?|(?:will|would) be (?:great|good|nice|perfect|fine)[.!]*", ""),
     (r"(?:उसकी|इसकी|uski|iski) (?:जगह|jagah),?|instead of (?:that|this|it),", "instead "),
 ]]

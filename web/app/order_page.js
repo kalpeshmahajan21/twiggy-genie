@@ -5,14 +5,18 @@ import Slip from "./slip";
 
 const plates = (items) => items.reduce((sum, item) => sum + item.quantity, 0);
 
-// One row: a small photo of every dish, and how many and how long. The names of several dishes are on the bill.
+// One row for each dish: its photo, name, how many and what they cost. Below them: how many plates, and how long it takes.
 function Dishes({ items, minutes, km }) {
-  const [first, ...others] = items;
   return (
-    <div className="order-row">
-      <span className="order-photos">{items.map((item) => <Photo small key={item.dish_id} dish={item.name} />)}</span>
-      <span><b>{others.length ? `${items.length} dishes` : first.name}</b><span className="grey">{platesLine(plates(items), minutes, km)}</span></span>
-      {!others.length && <b>{first.rating} ★</b>}
+    <div className="order-rows">
+      {items.map(({ dish_id, name, quantity, unit_price, line_total, rating }) => (
+        <div className="order-row" key={dish_id}>
+          <Photo small dish={name} />
+          <span><b>{name}</b><span className="grey">{quantity} x {rupees(unit_price)}{rating ? `, ${rating} ★` : ""}</span></span>
+          <b>{rupees(line_total)}</b>
+        </div>
+      ))}
+      <p className="grey order-more">{platesLine(plates(items), minutes, km)}</p>
     </div>
   );
 }

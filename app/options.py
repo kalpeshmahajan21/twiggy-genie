@@ -2,14 +2,18 @@
 
 Our code lists the dishes, each with its lowest price. A dish that the user names then opens the normal "Which one?" of choices.py."""
 import re
+from dataclasses import dataclass
 
+from app import leave_out
 from app.catalog import INGREDIENTS, name_words
+from app.chat_rules import without_budget
 from app.choices import by, spoken
 from app.dish_list import KINDS
-from app.quantity import FILLER, NO, ORDER_WORDS, SIGNS, SORRY, is_food, split_words, words
+from app.leave_out import LeftOut
+from app.quantity import FILLER, NO, ORDER_WORDS, SIGNS, SORRY, has_number, in_order, is_food, split_words, words
 
 CUISINES = {"Chinese": "chinese", "South Indian": "south indian", "North Indian": "north indian", "Street Food": "street foods?",
-            "Desserts": "desserts?|sweets?|sweet dish(?:es)?|meetha|mitha|मीठा|मीठे", "Seafood": "sea ?food", "Healthy": "healthy"}
+            "Desserts": "desserts?|sweets?|mithaa?i|मिठाई|मिठाइयाँ|मिठाइयां|sweet dish(?:es)?|meetha|mitha|मीठा|मीठे", "Seafood": "sea ?food", "Healthy": "healthy"}
 AROUND = set("food foods khana खाना khaana eat eating khane खाने khao something kuch कुछ dish dishes item items show list tell what which is are there do "
              "have any available today tonight dikhao दिखाओ dikha दिखा दिखाइए kaun कौन sa se si सा से सी hun hoon हूँ हूं mein like about how to milega मिलेगा with of in "
              "mera meri मेरा मेरी man mann मन raha rahi रहा रही ka का thoda थोड़ा थोडा feel craving hum हम".split())
@@ -21,12 +25,13 @@ NAMED = 4  # so many dishes are spoken by name. Of more, only the best rated and
 TEXTS = {
     "English": {"few": "I found {count} {cuisine}dishes: {names}, from ₹{low}. Which one?", "and": " and ",
                 "many": "I found {count} {cuisine}dishes. Best rated is {names}, from ₹{low}. Which one?", "cheapest": ". Cheapest is ",
-                "missing": "Sorry, no {names} right now. "},
+                "others": "There is {names}, from ₹{low}. Which one?", "missing": "Sorry, no {names} right now. "},
     "Hinglish": {"few": "{cuisine}{count} options hain: {names}, ₹{low} se. Kaun sa?", "and": " aur ",
                  "many": "{cuisine}{count} options hain. Sabse achhi rating: {names}, ₹{low} se. Kaun sa?", "cheapest": ". Sabse sasta: ",
-                 "missing": "Sorry, abhi {names} nahi hai. "},
+                 "others": "{names}, ₹{low} se. Kaun sa?", "missing": "Sorry, abhi {names} nahi hai. "},
     "Hindi in Devanagari script": {"few": "{cuisine}{count} options हैं: {names}, ₹{low} से। कौन सा?", "and": " और ",
                                    "many": "{cuisine}{count} options हैं। सबसे अच्छी rating: {names}, ₹{low} से। कौन सा?", "cheapest": "। सबसे सस्ता: ",
+                                   "others": "{names}, ₹{low} से। कौन सा?",
                                    "missing": "Sorry, अभी {names} नहीं है। "},
 }
 IN_CUISINE = {"English": "{} ", "Hinglish": "{} mein ", "Hindi in Devanagari script": "{} में "}
@@ -70,6 +75,42 @@ def dishes_of(message, always=False):
     return parts if always or known(others) and ASKS & set(said) else []
 
 
+SPICY = words("(?:(?:very|really|bahut|thoda|बहुत|थोड़ा) )?(?:spicy|teekha|teekhi|tikha|tikhi|masaledar|chatpata|तीखा|तीखी|मसालेदार|चटपटा|स्पाइसी)")
+WANTS = set("something anything some kuch koi want craving chahiye food dish dishes show khana mann man order कुछ कोई चाहिए खाना मन दिखाओ".split())
+NOT_SO = set("not less no without kam nahi nahin कम नहीं बिना is it this that yeh ye यह ये".split())  # "is it spicy?", "less spicy"
+MORE = set("and aur और else other others another anything everything all but for also koi कोई bhi भी kaunsa milega मिलेगा don't dont am i'm".split())
+
+
+@dataclass
+class Look:
+    """A wish that our own data can answer: args are for the search."""
+    out: LeftOut
+    args: dict
+    title: str
+
+
+def look(message, always=False):
+    """ "Something spicy", "sweet without peanuts", "anything except gulab jamun?". None if one word is for the model.
+    always: there is no model, so the words that we do not know are ignored."""
+    out = leave_out.read(message)
+    rest = " ".join(split_words(without_budget(out.rest)))
+    plain, spicy = SPICY.subn(" ", rest)
+    said = plain.split()
+    if spicy and (NOT_SO & set(said) or said and not WANTS & set(said)) or not (spicy or out) or has_number(rest):
+        return None
+    said = [word for word in said if word not in MORE]
+    cuisine, food = cuisine_of(" ".join(said)), [word for word in said if is_food(word)]
+    if not (always or cuisine or known(word for word in said if not is_food(word))):
+        return None
+    if food and not cuisine and out.foods and not any(set(food) <= one for one in out.foods):
+        return None  # "I don't want idli, I want a dosa" is a normal order. "Dosa, but not masala dosa" is for us
+    query = "" if cuisine else in_order({word.removesuffix("s") for word in food}, plain)
+    args = {**({"cuisine": cuisine} if cuisine else {}), **({"query": query} if query else {}), **({"min_spice": 3} if spicy else {})}
+    without = " and ".join(sorted(allergen.replace("_", " ") for allergen in out.allergens))
+    title = f"{'spicy ' if spicy else ''}{'non-veg ' if out.only_nonveg else ''}{cuisine or query or 'dishes'}{' without ' + without if without else ''}"
+    return Look(out, args, title[0].upper() + title[1:])
+
+
 # ---------- What Genie says and shows ----------
 
 def base_name(name):
@@ -100,13 +141,13 @@ def cards(groups):
              "places": len({dish["restaurant"] for dish in group})} for group in groups]
 
 
-def question(groups, language, cuisine=None, missing=()):
+def question(groups, language, cuisine=None, missing=(), name_all=False):
     """How many dishes there are, their names, and "Which one?", as parts (see choices.said). Of a long list only the best rated and the cheapest one:
-    a list of 12 seconds is too long to listen to."""
+    a list of 12 seconds is too long to listen to. name_all: "what else is there?" gets every name."""
     texts, shown = TEXTS[language], cards(groups)
-    is_long, low = len(shown) > NAMED, min(card["price"] for card in shown)
+    is_long, low = len(shown) > NAMED and not name_all, min(card["price"] for card in shown)
     before, after = [half.format(count=len(shown), cuisine=IN_CUISINE[language].format(cuisine) if cuisine else "", low=low)
-                     for half in texts["many" if is_long else "few"].split("{names}")]
+                     for half in texts["others" if name_all else "many" if is_long else "few"].split("{names}")]
     parts = [(about_missing(missing, language) + before, None)]
     named = shown[:1 if shown[0]["price"] == low else 2] if is_long else shown  # the best rated one can also be the cheapest
     for i, card in enumerate(named):

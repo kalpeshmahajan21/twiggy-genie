@@ -5,6 +5,7 @@ Our code chooses the pick, not the model: the best rated one inside the budget, 
 import re
 
 from app.catalog import add_details, close_dishes, in_a_name, ingredient_rank, matches_text, name_words, named_dish, nearest_ring, read_city, why_removed
+from app import leave_out
 from app.chat_rules import ANY_PRICE
 from app.models import SearchFilters
 
@@ -80,7 +81,8 @@ def search(user, args, message, close=False):
         if in_a_name(filters.query, rows):
             dishes = [dish for dish in dishes if name_words(filters.query) <= name_words(dish["name"])]
         wanted = named_dish(filters.query, rows)
-    dishes = [dish for dish in dishes if not why_removed(user, dish, places[dish["restaurant_id"]], filters, None)]
+    out = leave_out.read(message)
+    dishes = [dish for dish in dishes if out.keeps(dish) and not why_removed(user, dish, places[dish["restaurant_id"]], filters, None)]
     if wanted:
         named = [dish for dish in dishes if name_words(dish["name"]) == wanted]
         if not any(budget is None or dish["price"] <= budget for dish in named):  # not possible now, so the similar ones are shown too

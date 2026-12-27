@@ -52,4 +52,5 @@ def to_english(text):
     text = under_in_english(text)
     # Without the signs । and ॥ (0964 and 0965), which end a sentence
     text = re.sub(r"[\u0900-\u0963\u0966-\u097f]+", lambda word: ENGLISH.get(plain(word[0]), word[0]), text)
-    return text.replace("make ए ", "make it ")  # this is how "make it" can be heard
+    text = re.sub(r"\bfood custard\b", "fruit custard", text, flags=re.IGNORECASE)
+    return text.replace("make ए ", "make it ")  # these two are how "fruit custard" and "make it" can be heard
