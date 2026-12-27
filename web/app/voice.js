@@ -279,7 +279,7 @@ export function firstSentence(text) {
 
 // Reads an answer aloud. The real sounds come from outside: prepare(text) makes our good voice, and playBackup(text)
 // is the browser's own voice. Both report the share of the sound that is played.
-export function createSpeaker({ prepare, play, playBackup, playWaitLine, silence, rest, wait = timer }) {
+export function createSpeaker({ prepare, play, playBackup, playWaitLine, silence, rest, isOneSound = () => false, wait = timer }) {
   let current = 0; // goes up with every say and stop, so an old answer that arrives late stays quiet
   let waitLine = null; // ends when the "one second" line has been played
 
@@ -288,7 +288,7 @@ export function createSpeaker({ prepare, play, playBackup, playWaitLine, silence
   async function say(text, { backup = false, onSound = () => {}, onLost = () => {}, onSaid = () => {} } = {}) {
     const mine = ++current;
     let hasFailed = false;
-    const parts = backup ? [] : firstSentence(text).map((part) => ({ part, sound: prepare(part).catch(() => { hasFailed = true; }) }));
+    const parts = backup ? [] : (isOneSound(text) ? [text] : firstSentence(text)).map((part) => ({ part, sound: prepare(part).catch(() => { hasFailed = true; }) }));
     // The answer does not wait until "one second" is said to the end.
     async function endWaitLine() {
       const line = waitLine;

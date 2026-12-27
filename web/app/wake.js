@@ -11,9 +11,17 @@ const BEGINS = /(?:^|[.!?।])[\s,]*(?:(?:um+|uh+|so|and|और)[\s,]+)*$/i;
 
 // Speech recognition writes her name in many ways. On the screen it is always "Genie". app/hearing.py has the same names.
 const NAME_AT_START = new RegExp(`^(\\s*(?:(?:${HELLO})[\\s,.!]*)?)(?:${GENIE})(?=$|[\\s,.!?।])`, "i");
-export const withHerName = (text, learned = learnedNames()) => withLearned(text, learned).replace(/^\s*(?:hygiene|हाइजीन)(?=$|[\s,.!?।])/i, "Hey Genie").replace(NAME_AT_START, (_, hello) => `${hello}${/\S$/.test(hello) ? " " : ""}Genie`);
+export const withHerName = (text, learned = learnedNames()) => withLearnedAtEnd(withLearned(text, learned), learned).replace(/^\s*(?:hygiene|हाइजीन)(?=$|[\s,.!?।])/i, "Hey Genie").replace(NAME_AT_START, (_, hello) => `${hello}${/\S$/.test(hello) ? " " : ""}Genie`);
 
-// The spellings that she learned count only at the start of a sentence.
+// "Thank you, heyjini": a spelling that she learned also counts after thanks, bye and small talk. Our server knows only the usual ones.
+const FRIENDLY = "thanks|thank you|thank you so much|bye|good ?(?:night|morning|afternoon|evening)|that's (?:all|it)|that is all|nothing else|what's up|how are you|how is it going|धन्यवाद|शुक्रिया|थैंक यू|बाय|shukriya";
+const HELLO_FIRST = new RegExp(`^(?:${HELLO}) `, "i");
+function withLearnedAtEnd(text, learned) {
+  const names = learned.flatMap((name) => [name, name.replace(HELLO_FIRST, "")]).map((name) => name.split(" ").join("[\\s,]+")).join("|");
+  return names ? text.replace(new RegExp(`^((?:.*[\\s,.])?(?:${FRIENDLY}))[\\s,.]+(?:${names})[\\s.!?।]*$`, "i"), "$1, Genie") : text;
+}
+
+// The spellings that she learned count at the start of a sentence.
 const learnedAt = (name) => new RegExp(`(?:^|[.!?।])\\s*${name.split(" ").join("[\\s,.!]+")}(?=$|[\\s,.!?।])[\\s,.!?।]*`, "i");
 function withLearned(text, learned) {
   const found = learned.map((name) => text.match(learnedAt(name))).find((match) => match?.index === 0);

@@ -38,6 +38,11 @@ def only_hello(text):
     return said == THERE or bool(said) and (said <= names or bool(said & hellos) and said <= hellos | names | {"there", "ji", "जी"})
 
 
+def with_one_name(text):
+    """ "thank you, Jini" -> "thank you, genie", so a thanks keeps the language that was used before it."""
+    return re.sub(rf"(?<!\S)(?:{GENIE})(?=$|[\s,.!?।])", "genie", text, flags=re.IGNORECASE)
+
+
 def without_small_talk(text):
     """ "Actually I I want uh something sweet" -> "Actually I want something sweet". "do do dosa" stays: do is also the number two."""
     plain = TWICE.sub(lambda match: match[0] if match[1].lower() in SMALL else match[1], text)

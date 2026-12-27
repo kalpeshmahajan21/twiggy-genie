@@ -8,6 +8,7 @@ import Conversation from "./conversation";
 import History from "./history";
 import { addNamed, cardsOnPage, dishNow, namedCards } from "./glow";
 import { wakeGreeting } from "./greeting";
+import { nameSound } from "./name_sound";
 import Home from "./home";
 import { Mic, Send, Stop } from "./icons";
 import { createOrderFollower } from "./order_updates";
@@ -292,13 +293,14 @@ export default function Chat({ page, invite, onInvited, onLogOut }) {
     voice.current.start(first);
   }
 
+  const myName = callName(profile);
   const wake = useWake({
     quiet: talking || busy,
     onProblem: (text) => showProblem(new Error(text)),
     async onWake(text) {
       setTried(false);
       prepareVoice();
-      if (await voice.current.mayPlay()) startTalking(text ? { heard: text } : { say: wakeGreeting("", suggested?.meal), show: wakeGreeting(callName(profile), suggested?.meal) });
+      if (await voice.current.mayPlay()) startTalking(text ? { heard: text } : { say: nameSound.toSay(myName, suggested?.meal), show: wakeGreeting(myName, suggested?.meal) });
       else if (text) send(text); // without sound she answers in the chat
       else setLines((old) => [...old, { role: "update", text: "I heard you. Click the page once, so your browser lets me speak." }]);
     },
@@ -313,6 +315,11 @@ export default function Chat({ page, invite, onInvited, onLogOut }) {
     setTried(true);
     if (!wake.on) wake.toggle(); // the browser asks for the microphone now
   }
+  // Everything for a greeting at once: the saved sounds, and "Hi Kalpesh!" as a sound of its own. That one waits for the suggestions, because they know the meal of the day.
+  useEffect(() => {
+    if (wake.on && wake.can) prepareVoice(); // loads the saved sounds
+    if (wake.on && wake.can && myName && suggested) nameSound.prepare(wakeGreeting(myName, suggested?.meal));
+  }, [wake.on, wake.can, myName, suggested]);
   const hint = wake.asleep ? "Tap Genie to wake me." : tried && wake.listening && (wake.ready ? "Say: “Hey Genie”" : "One moment, the microphone opens.");
 
   function stopTalking() {

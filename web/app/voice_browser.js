@@ -2,6 +2,7 @@
 import { call, hearSound, openLive, readToken, speakText } from "./api";
 import { createMicrophone, createPieces, createSilenceCheck, RATE } from "./microphone";
 import { createEndOfSpeech, createInterruption, createSpeaker, createVoice, END_AFTER, END_SOON, toWav } from "./voice";
+import { nameSound } from "./name_sound";
 import { READY, readyName } from "./ready";
 import { chooseVoice, hearAlone, hearInBrowser } from "./voice_ears";
 import { evenOut } from "./sound_level";
@@ -256,7 +257,8 @@ function createLoudspeaker(context, onLoudness) {
   }
 
   return createSpeaker({
-    prepare: async (text) => saved[readyName(text)] ?? decode(await speakText(text)),
+    prepare: async (text) => saved[readyName(text)] ?? decode(nameSound.get(text) ?? await speakText(text)),
+    isOneSound: nameSound.isReady,
     play, playBackup, silence,
     playWaitLine: async (language) => { if (saved[`wait-${language}`]) await play(saved[`wait-${language}`]); },
     rest: () => wait(300), // lets the room go quiet before we listen again

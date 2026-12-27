@@ -28,5 +28,14 @@
   "wake-breakfast": "Hi! Breakfast में क्या मँगाएँ?",
   "wake-lunch": "Hi! Lunch में क्या मँगाएँ?",
   "wake-snacks": "Hi! Snacks में क्या मँगाएँ?",
-  "wake-dinner": "Hi! Dinner में क्या मँगाएँ?"
+  "wake-dinner": "Hi! Dinner में क्या मँगाएँ?",
+  "anytime-en": "Anytime! Call me when you are hungry.",
+  "nothing-en": "Nothing is ordered yet.",
+  "order-en": "Sure! What would you like?",
+  "anytime-hinglish": "Kabhi bhi! Bhookh lage toh mujhe bulaiye.",
+  "nothing-hinglish": "Abhi kuch order nahi hua.",
+  "order-hinglish": "Zaroor! Aap kya lenge?",
+  "anytime-hi": "कभी भी! भूख लगे तो मुझे बुलाइए।",
+  "nothing-hi": "अभी कुछ order नहीं हुआ।",
+  "order-hi": "ज़रूर! आप क्या लेंगे?"
 }

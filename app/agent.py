@@ -645,13 +645,15 @@ async def answer_payment(turn, message, turned_on):
     await finish(turn, f"{text}\n{bill}".strip(), ("model", [{"functionCall": call}]), ("tool", [tool_answer(call, ok, result)]))
 
 
-async def ask_yes_again(turn):
-    """A yes while Genie was still speaking does not count. Show the bill once more, or ask the user to say it again."""
+async def ask_yes_again(turn, before=""):
+    """A yes while Genie was still speaking does not count, and thanks is no yes. Show the bill once more, or ask the user to say it again.
+
+    before: a short sentence that comes first."""
     bill = None
     if (await turn.mcp.call_tool("view_cart", {})).structured_content["items"]:
         ok, result = await run_tool(turn, "preview_order", {})
         bill = bill_text(result, turn.language) if ok else None
-    await finish(turn, bill or asks_again(turn.language))
+    await finish(turn, before + (bill or asks_again(turn.language)))
 
 
 async def order_from_screen(turn, message):
@@ -701,9 +703,9 @@ async def ask_which(turn, dishes, query, replace, *earlier, parts=None):
     await finish(turn, text, *earlier, named=named, choice=choice)
 
 
-async def ask_again(turn, choice):
-    """The same question once more."""
-    await finish(turn, choice["text"], named=choice.get("named"), choice={key: value for key, value in choice.items() if key != "just_asked"})
+async def ask_again(turn, choice, text=None):
+    """The same question once more, or a shorter text for the same choice."""
+    await finish(turn, text or choice["text"], named=choice.get("named"), choice={key: value for key, value in choice.items() if key != "just_asked"})
 
 
 async def ask_which_dish(turn, dishes, title, query, cuisine=None, missing=(), name_all=False):
@@ -819,8 +821,10 @@ async def answer_choice(turn, message, choice, interrupted):
     if agreed and interrupted:  # the microphone could have heard Genie herself
         await ask_again(turn, choice)
         return True
-    if choice["just_asked"] and thanks.kind(message) in ("thanks", "bye", "hello"):
-        await ask_again(turn, choice)
+    said = thanks.kind(message)
+    if choice["just_asked"] and said and said != "okay":
+        nothing = f"{thanks.ANSWERS[turn.language]['nothing']} {choices.TEXTS[turn.language]['which'].strip()}"
+        await ask_again(turn, choice, nothing if said in ("thanks", "bye") else None)
         return True
     if choice["just_asked"] and refusal.kind(message):
         await finish(turn, learned.WORDS[turn.language]["fine"])
@@ -917,7 +921,7 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
     interrupted_at is how much of our last answer (0 to 1) was said when the user talked over it.
     deadline is when we stop waiting for the model. A tool that is running is never cut off, so the cart stays right.
     """
-    message = without_small_talk(without_name(message))
+    message = thanks.without_request(without_small_talk(without_name(message)))
     if is_other_script(message):  # never search or order something that we did not understand
         await send_and_save(emit, user, OTHER_SCRIPT)
         return
@@ -965,9 +969,10 @@ async def answer(user, message, token, port, emit, usage, deadline, tapped=None,
         swap = shortcuts.says_swap(message) and await in_thread(chat_store.refused_swap, user)
         if swap and await add_offered(turn, swap):
             return
-        says_thanks = thanks.kind(message) in ("thanks", "bye", "hello", "fine") and await in_thread(chat_store.bill_was_asked, user)
+        said = thanks.kind(message)
+        says_thanks = said and said != "okay" and await in_thread(chat_store.bill_was_asked, user)
         if says_thanks or interrupted_at is not None and is_clear_yes(message):
-            await ask_yes_again(turn)
+            await ask_yes_again(turn, f"{thanks.ANSWERS[language]['nothing']} " if said in ("thanks", "bye") else "")
             return
         if not tapped and await answer_refusal(turn, message):
             return

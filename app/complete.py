@@ -24,5 +24,5 @@ def is_complete(text):
     last = re.sub(r"[.,!?;:।]", " ", normal(text)).split()[-1]
     if last in UH | {normal(word) for word in GOES_ON} or last in SMALL or last.isdecimal():
         return False
-    return bool(thanks.kind(message) or only_dish(message) or options.look(message))
+    return bool(thanks.kind(message) not in (None, "order") or only_dish(message) or options.look(message))
 
