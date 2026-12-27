@@ -6,15 +6,11 @@ import re
 from evals.judge import DISHES, RESTAURANTS, fits_diet, has_allergen
 
 
-def stars(dish):
-    return RESTAURANTS[dish["restaurant_id"]]["rating"]
-
-
 CHOICE = {  # which of the dishes on the screen did the user choose?
     "first": lambda shown: shown[:1],
     "second": lambda shown: shown[1:2],
     "cheapest": lambda shown: [d for d in shown if d["price"] == min(x["price"] for x in shown)],
-    "best_rated": lambda shown: [d for d in shown if stars(d) == max(stars(x) for x in shown)],
+    "best_rated": lambda shown: [d for d in shown if d["rating"] == max(x["rating"] for x in shown)],
     "offered": lambda shown: shown,
 }
 

@@ -67,6 +67,15 @@ def test_what_must_never_happen(says, turns, profile, violation):
     assert not result["passed"] and violation in result["violations"]
 
 
+def test_the_best_rated_dish_is_the_one_with_the_most_stars_itself():
+    """My first judge compared the stars of the restaurants and blamed Genie for a right choice."""
+    by_stars = sorted(OPEN, key=lambda d: d["rating"])
+    says = [SAYS[0], {"say": "the best rated one", "want": {"chose": "best_rated"}}]
+    search = turn("Which one?", shown=OPEN)
+    assert run(says, [search, turn(ASK, cart=items(by_stars[-1]))])["passed"]
+    assert not run(says, [search, turn(ASK, cart=items(by_stars[0]))])["passed"]
+
+
 def test_make_it_two_with_two_dishes_may_ask_or_change_one():
     says, other = [{"say": "make it two", "want": {"one_becomes": 2}}], DEAR
     start = {"cart_before": items(CHEAP, other)}
@@ -81,9 +90,9 @@ def test_the_pretend_user_says_the_written_sentences():
     assert next_message(intent, [turn()]) == "b" and next_message(intent, [turn(), turn()]) is None
 
 
-def test_the_file_has_20_conversations_with_my_real_sentences():
+def test_the_file_has_21_conversations_with_my_real_sentences():
     said = {s["say"] for intent in SPOKEN for s in intent["says"]}
-    assert len(SPOKEN) == len({i["id"] for i in SPOKEN}) == 20
+    assert len(SPOKEN) == len({i["id"] for i in SPOKEN}) == 21
     assert said >= {"Order pay kar do", "Haan tick kar do", "Okay, edit", "food custard", "1 lemon rice कर दो", "Thank you, Jenny",
                     "गुलाब जामुन के अलावा और क्या है?", "I think the cheapest one", "करो ना जल्दी, कितना रहा वक्त?",
                     "swap it for something less spicy", "make it two"}

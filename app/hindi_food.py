@@ -34,6 +34,11 @@ CHANGES = {"make": "मेक", "it": "इट आईटी", "no": "नो", "th
            "third": "थर्ड", "one": "वन", "choose": "चूज"}
 
 
+# How people and speech recognition also write our food words in English letters
+SPELLINGS = {"tika": "tikka", "biriyani": "biryani", "briyani": "biryani", "biriani": "biryani", "dossa": "dosa", "idly": "idli",
+             "panneer": "paneer", "panir": "paneer", "jamoon": "jamun", "samber": "sambar", "manchuria": "manchurian"}
+
+
 def plain(word):
     """Without the dot below a letter and with one kind of nasal sign, because people write both in different ways."""
     return unicodedata.normalize("NFD", word).replace("\u093c", "").replace("ँ", "ं")
@@ -53,4 +58,5 @@ def to_english(text):
     # Without the signs । and ॥ (0964 and 0965), which end a sentence
     text = re.sub(r"[\u0900-\u0963\u0966-\u097f]+", lambda word: ENGLISH.get(plain(word[0]), word[0]), text)
     text = re.sub(r"\bfood custard\b", "fruit custard", text, flags=re.IGNORECASE)
+    text = re.sub(r"[A-Za-z]+", lambda word: SPELLINGS.get(word[0].lower(), word[0]), text)
     return text.replace("make ए ", "make it ")  # these two are how "fruit custard" and "make it" can be heard

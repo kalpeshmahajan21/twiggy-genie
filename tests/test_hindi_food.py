@@ -35,3 +35,16 @@ def test_every_search_understands_hindi():
 
 def test_the_sign_at_the_end_of_a_hindi_sentence_is_not_part_of_the_word():
     assert to_english("दो मसाला डोसा।") == "दो masala dosa।"
+
+
+@pytest.mark.parametrize("heard, meant", [
+    ("paneer tika", "paneer tikka"), ("Chicken Biriyani", "Chicken biryani"), ("briyani", "biryani"), ("masala dossa", "masala dosa"),
+    ("idly", "idli"), ("panneer", "paneer"), ("gulab jamoon", "gulab jamun"),
+])
+def test_other_english_spellings_of_our_food_words(heard, meant):
+    """In the spoken evals "paneer tika" found 3 dishes, although the city had 25 with "Paneer Tikka"."""
+    assert to_english(heard) == meant
+
+
+def test_other_spellings_touch_only_whole_words():
+    assert to_english("a tikatak video") == "a tikatak video"
