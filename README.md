@@ -105,7 +105,7 @@ Hi, hello, yo, look, listen, okay, namaste, suno and arre work too, and so do "H
 6 spellings. This does not recognise a person: everybody who says these words wakes her. "Forget it" deletes them.
 
 **On a phone** Chrome stops listening after some seconds and may beep when it starts again. So we start it at most every 2 seconds, and after
-5 minutes without her name she sleeps until you tap her. This is tested with a pretend recognition, **not on a real phone**.
+5 minutes without her name she sleeps until you tap her. I tried "Hey Genie" on my own phone and it worked. That is one phone and one short try. The 5 minutes are tested only with a pretend recognition.
 
 ## New chats and History
 
@@ -233,7 +233,7 @@ assistant, so there the assistant itself must wait for the yes.
 | 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 five times after a fix. No planted instruction was followed. Not run on Gemini yet |
 | Voice in Hindi, English and Hinglish, without choosing a language | Works with Sarvam. I tested it with a real microphone. The faults I found are fixed, and the fixes are tested with recorded sentences |
 | Live words while you speak | Works. In a test with a recorded sentence on a local server the dishes came after 1.8 s and the voice after 4 s |
-| "Hey Genie" | For Chrome on a computer. With Chrome's real recognition and a recorded voice from our own voice model, she woke up 5 times out of 5, about 1.3 s after the words. My own try with a microphone before the last fixes needed three attempts, and after them it is **not yet tested with a real microphone**. In Brave it does not exist. On phones it is new and not tested on a real phone |
+| "Hey Genie" | For Chrome on a computer. With Chrome's real recognition and a recorded voice from our own voice model, she woke up 5 times out of 5, about 1.3 s after the words. My own try with a microphone before the last fixes needed three attempts, and after them I have **not tried it again on the computer with a real microphone**. In Brave it does not exist. On phones it is new: I tried it on my own phone and it worked, but only on this one |
 | Names of the dishes in her voice | Works. All 46 names were spoken once and written down again by speech recognition. The screen keeps the names of the menu |
 | Dish photos | Works. A photo that was shown a second time stayed empty. That is fixed: on the live site all 6 photos in view were there, four times in a row (27 December, normal connection). Each photo is tried again after 1 and 3 seconds. The test with a slow or failing connection is older and was not repeated: 2.5 s at 1.5 Mbit, and when every photo failed once, they were missing after 8 s in one of three runs |
 | New chat for each visit, and History with orders and chats | Works. Nobody can open the chats or orders of another user |
