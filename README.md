@@ -1,7 +1,20 @@
 # CraveGenie, the AI ordering assistant for Twiggy
 
-Say what you want to eat, in English, Hindi or Hinglish. CraveGenie finds dishes that fit your diet, allergies, budget
-and time, shows the full bill, and orders only after a clear yes.
+Say what you want to eat. CraveGenie finds dishes that fit your diet, allergies, budget and time, shows the full bill, and orders only after a clear yes.
+
+![A real talk with Genie: "poha or upma", the cheapest one, "haan kar do", and the order is on its way](docs/demo.gif)
+
+*Recorded on the live site, shortened. No sound in a GIF.*
+
+**[Open the live app](https://cravegenie.vercel.app)** · **[Order from your own AI assistant, over MCP](#connect-your-ai-assistant)** · [What comes next](#next)
+
+## What makes it different
+
+- **Code, not the AI,** checks allergies, diet and the bill.
+- **Voice** in English, Hindi and Hinglish, also mixed.
+- **"Hey Genie"** opens the voice without a click, in Chrome.
+- **It works without the AI:** if the model fails, search, bill and order still work.
+- **39 of 40 evals** passed, with 0 violations.
 
 Built solo for India AI Open, Round 2, AI Engineer (Build).
 
@@ -29,8 +42,6 @@ made-up orders, always labelled as such, and never counted in the Why Engine. Op
 ## The design
 
 ![The entrance on a laptop: the logo and Genie on the left, the buttons on the right](docs/entrance.png)
-
-![A search on a laptop: the list of dishes, with the chat on the right](docs/home-laptop.png)
 
 ![The invitation to "Hey Genie": a woman calls and Genie wakes up](docs/invitation.png)
 
