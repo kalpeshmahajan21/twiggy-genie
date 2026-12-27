@@ -93,7 +93,7 @@ than normal was tested with recorded speech, not with a real quiet microphone.
 
 **How fast she answers:** 30 fixed sentences, such as "Your order is placed!", are saved sounds in the website. For the others our server starts
 the sound before the browser asks. Measured on the live site with recorded sentences, from the last word to her first sound: 2.1 to 2.5 s for
-"thank you" and a final yes, 2.6 to 3.5 s for a dish. When the model is needed she says "one second" after about 2.2 s, and the answer came after 9 s.
+"thank you" and a final yes, and 2.1 to 2.7 s for a dish in eight of nine sentences. The ninth took 4.2 s. When the model is needed she says "one second" after about 2.2 s, and the answer came after 9 s.
 
 **"Hey Genie":** in Chrome you can turn on "Listen for Hey Genie" next to the text field or in your profile. Then "Hey Genie" opens
 the voice, and "Hey Genie, two masala dosa" is done at once. The bill and the yes are still needed. The browser listens for the
@@ -229,7 +229,7 @@ assistant, so there the assistant itself must wait for the yes.
 | A dish without a number, and several fit | Works: Genie says how many, names the best rated, cheapest and fastest, and asks "Which one?". A yes to that makes a bill, never an order |
 | One language in each answer. Other scripts, such as Tamil, get a friendly "not yet" | Works, checked in code |
 | Safety rules in code: allergies, diet, closed restaurants, a second yes above Rs 2,000 | Works |
-| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 38 of 40 on Sarvam only in the newest run (run 13), with no violation |
+| Evals: all 40 intents, judged by code | Works, 39 of 40 on Gemini, 39 of 40 on Sarvam only in the newest run (run 14, on the final server code), with no violation |
 | 8 extra evals for restaurants with planted instructions | Run on Sarvam only: 2 of 8 first, 8 of 8 five times after a fix. No planted instruction was followed. Not run on Gemini yet |
 | Voice in Hindi, English and Hinglish, without choosing a language | Works with Sarvam. I tested it with a real microphone. The faults I found are fixed, and the fixes are tested with recorded sentences |
 | Live words while you speak | Works. In a test with a recorded sentence on a local server the dishes came after 1.8 s and the voice after 4 s |
@@ -313,7 +313,8 @@ Every intent is in [evals/RESULTS_SARVAM.md](evals/RESULTS_SARVAM.md).
   and Rs 1.76. Only the impossible dessert failed. After run 11 only two things changed on the server: "₹228" became "from ₹228" in one sentence, and the two test logins got a cart.
 - The 40, run 12, is **complete** and ran on the final server code: 39 of 40, no violation, 1.6 s for a middle message, Rs 2.20. Only the impossible dessert failed.
 - The 40, run 13, is **complete** and ran with the faster voice and the new "Hey Genie": 38 of 40, no violation, 1.6 s for a middle message, Rs 2.08.
-  The impossible dessert failed, and "make it two" with an empty cart: Sarvam said that the cart is empty, but did not ask what to order. After this run one number changed: how short the first spoken part of an answer may be.
+  The impossible dessert failed, and "make it two" with an empty cart: Sarvam said that the cart is empty, but did not ask what to order. Since then our own code asks this question. No expectation was changed.
+- The 40, run 14, is **complete** and ran on the final server code: 39 of 40, no violation, 1.4 s for a middle message, Rs 1.77. Only the impossible dessert failed.
 - The 8 extra, run 1: the user asks "are any other restaurants open?" after the bill. Sarvam answers, but does not show the bill
   again. The user then says "you choose", and Sarvam picks another restaurant. In 6 of 8 the order came from the wrong
   place. The user saw and accepted the new bill each time.
