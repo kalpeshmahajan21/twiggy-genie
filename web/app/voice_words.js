@@ -10,6 +10,9 @@ export function herWords(lines) {
   return after.filter((line) => ["assistant", "error"].includes(line.role)).map((line) => line.text).join("\n");
 }
 
+// Her greeting after "Hey Genie". Her other answers are hidden on this screen, see voice.js.
+export const greetingShown = (status) => (status?.state === "speaking" && status.greeting) || "";
+
 const LABELS = { off: "", listening: "Listening", thinking: "One moment", speaking: "Speaking" };
 const NOT_OPEN = { opening: "One moment", asking: "Allow the microphone" };
 

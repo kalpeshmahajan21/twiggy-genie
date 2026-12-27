@@ -13,6 +13,8 @@ import { createTimes } from "./voice_times";
 const BEFORE = 500; // milliseconds that are kept from before Genie noticed the person
 const DELAY = 700; // the same for the browser's own recognition: it gets the sound so much later. It also needs time to start
 const LEARN = 12; // pieces of 50 milliseconds to find out how loud the browser's voice still is in the microphone
+const OPENS = 1000; // milliseconds that a greeting waits for the microphone
+const SETTLES = 200; // and a moment more, because the loudspeaker can change with it
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 const getStream = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -167,6 +169,11 @@ function createRecorder(context, onLoudness, onPartial) {
     return { live: mine, wav, backup, lastWord };
   }
 
+  // Before a greeting. The next recording uses the same microphone.
+  async function open() {
+    if (await isAllowed()) await Promise.race([microphone.open().then(() => wait(SETTLES)), wait(OPENS)]);
+  }
+
   function close() {
     recordings += 1;
     stopRunning();
@@ -175,7 +182,7 @@ function createRecorder(context, onLoudness, onPartial) {
     microphone.close(); // the browser's red microphone sign goes away
   }
 
-  return { record, close, hasBackup: Boolean(Recognition) };
+  return { open, record, close, hasBackup: Boolean(Recognition) };
 }
 
 // The browser loads its voices late, so we wait for them, but not longer than a second.

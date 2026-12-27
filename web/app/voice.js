@@ -78,16 +78,18 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
   let mic = "opening"; // then "asking" while the browser asks for permission, and "open"
   let micChanges = 0;
   let asked = ""; // the message that the chat works on, until "one second" was said
+  let greeting = ""; // the one text that is on the voice screen while she says it
   let falseStops = 0; // how often a noise stopped her, one after the other
 
   function change(next, details) {
     if (state === "speaking") onSaid(1); // also if a person talks over her: the rest of the answer stays readable
     state = next;
+    if (next === "thinking" || next === "off") greeting = "";
     turn += 1;
     show(details);
     return turn;
   }
-  const show = (details) => onChange({ state, backup, mic, text: "", problem: "", ...details });
+  const show = (details) => onChange({ state, backup, mic, text: "", problem: "", greeting: state === "speaking" ? greeting : "", ...details });
 
   function turnOff(problem = "") {
     mic = "opening";
@@ -234,15 +236,19 @@ export function createVoice({ recorder, hear, speaker, hasBackup, isReady, onHea
     async start({ say, show = say, heard } = {}) {
       silences = 0;
       falseStops = 0;
-      if (!backup && isReady) { // know it before the first word, so that no sentence is lost
+      if (!backup && (isReady || (say && recorder.open))) { // know it before the first word, so that no sentence is lost
         const myTurn = change("thinking");
-        const ready = await isReady();
+        // A computer can be silent for a moment when its microphone opens. So that comes first, and then the greeting.
+        const [ready] = await Promise.all([isReady ? isReady() : true, say && recorder.open?.()?.catch(() => {})]);
         if (turn !== myTurn) return;
         backup = !ready;
       }
       if (backup && !hasBackup) return turnOff(NO_VOICE);
       change("listening");
-      if (say) speak(say, show);
+      if (say) {
+        greeting = show;
+        speak(say, show);
+      }
       else if (heard) pass(heard);
       else listen();
     },

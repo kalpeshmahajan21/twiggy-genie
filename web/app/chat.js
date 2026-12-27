@@ -8,6 +8,7 @@ import Conversation from "./conversation";
 import History from "./history";
 import { addNamed, cardsOnPage, dishNow, namedCards } from "./glow";
 import { wakeGreeting } from "./greeting";
+import NameCard from "./name_card";
 import { nameSound } from "./name_sound";
 import Home from "./home";
 import { Mic, Send, Stop } from "./icons";
@@ -393,7 +394,7 @@ export default function Chat({ page, invite, onInvited, onLogOut }) {
       <TopBar page={isLaptop() ? left : page === "history" ? "chat" : page} news={news} city={profile?.city} name={callName(profile)} onGo={go} />
       <main className={`stage on-${left}`}>
         <div className="view" key={left === "results" ? list.id : left} ref={slip}>
-          {left === "home" && <Home home={home} suggested={suggested} name={callName(profile)} hint={hint} problem={homeProblem} busy={busy} onAsk={send} onLocate={locate} locating={locating} />}
+          {left === "home" && <Home home={home} suggested={suggested} name={callName(profile)} hint={hint} problem={homeProblem} nameCard={<NameCard profile={profile} onSaved={setProfile} />} busy={busy} onAsk={send} onLocate={locate} locating={locating} />}
           {left === "results" && list.kinds && <Kinds list={list} glow={glow} busy={busy} hasAllergy={hasAllergy} onAsk={(name) => send(name)} onBack={() => go("home")} />}
           {left === "results" && !list.kinds && <Results key={list.id} list={list} glow={glow} busy={busy} onLocate={locate} locating={locating} hasAllergy={hasAllergy} onAsk={send} onBack={() => go("home")} />}
           {left === "order" && <OrderPage yes={yesWord(lines.findLast((line) => line.role === "assistant")?.text ?? "")} bill={bill} cart={cart} order={orders.at(-1)} city={profile?.city} busy={busy} onSend={send} onTrack={() => go("tracking")} />}

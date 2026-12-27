@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import Genie from "./genie";
 import { glow, mouthOpen, pieceSizes } from "./voice_level";
-import { labelOf, voiceNote } from "./voice_words";
+import { greetingShown, labelOf, voiceNote } from "./voice_words";
 
 const MOODS = { off: "hello", listening: "listen", thinking: "think", speaking: "speak" };
 
@@ -40,6 +40,7 @@ export default function VoiceLight({ on, status, loudness, mine, hers, onTap }) 
           <button type="button" className="tap" onClick={onTap} disabled={state !== "speaking"} aria-label="Stop Genie and speak"><Genie mood={MOODS[state]} /></button>
           <span className="grey" role="status">{[labelOf(state, status), voiceNote(status)].filter(Boolean).join(". ")}</span>
           <p className="my-words"><span>{mine.split(" ").map((word, i) => <Fragment key={`${i} ${word}`}><i>{word}</i> </Fragment>)}</span></p>
+          {greetingShown(status) && <p className="greeting">{greetingShown(status)}</p>}
           {showText && <p className="her-words">{hers}</p>}
           <button type="button" className="show-text" aria-pressed={showText} onClick={() => setShowText(!showText)}>{showText ? "Hide text" : "Show text"}</button>
         </div>

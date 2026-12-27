@@ -46,7 +46,7 @@ function Row({ title, places, items, children }) {
 }
 
 // home and suggested are null while they load. onAsk sends a normal chat message, so every check stays the same.
-export default function Home({ home, suggested, name, hint, problem, busy, onAsk, onLocate, locating }) {
+export default function Home({ home, suggested, name, hint, problem, nameCard, busy, onAsk, onLocate, locating }) {
   const [first, second] = greeting(name, suggested?.meal);
   const usual = suggested?.usual;
   const best = home?.best_price;
@@ -54,6 +54,7 @@ export default function Home({ home, suggested, name, hint, problem, busy, onAsk
     <>
       <h1>{first}<br />{second}</h1>
       {hint && <p role="status" className="call-her">{hint}</p>}
+      {nameCard}
       {home && !home.located && (
         <p className="locate">Turn on location to see what is near you. <button disabled={Boolean(locating)} onClick={onLocate}>Use my location</button></p>
       )}
