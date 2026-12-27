@@ -75,10 +75,10 @@ export const bubble = (x, y, width, text, k, colour = "#fff") => (k <= 0 ? "" : 
   <text y="-32" text-anchor="middle" font-size="33" fill="${INK}">${text}</text>`));
 
 // Seven lemon lines run from one place to another, like a voice.
-export const soundWave = (x0, y0, x1, y1, t) => Array.from({ length: 7 }, (_, i) => {
+export const soundWave = (x0, y0, x1, y1, t, width = 12) => Array.from({ length: 7 }, (_, i) => {
   const way = (t * 0.9 + i / 7) % 1;
   const height = (10 + 22 * Math.abs(Math.sin(i * 1.7 + t * 9))) * Math.sin(way * Math.PI);
-  return `<path d="M${mix(x0, x1, way)},${mix(y0, y1, way) - height}v${2 * height}" stroke="${LEMON}" stroke-width="12" stroke-linecap="round"/>`;
+  return `<path d="M${mix(x0, x1, way)},${mix(y0, y1, way) - height}v${2 * height}" stroke="${LEMON}" stroke-width="${width}" stroke-linecap="round"/>`;
 }).join("");
 
 const FOOD = [
@@ -104,6 +104,7 @@ const pen = `stroke="${INK}" stroke-width="4.5" stroke-linecap="round" fill="non
 const EYES = {
   open: (x) => `<ellipse cx="${x}" cy="-190" rx="5.5" ry="8" fill="${INK}"/>`,
   side: (x) => `<ellipse cx="${x + 5}" cy="-194" rx="5.5" ry="8" fill="${INK}"/>`,
+  shut: (x) => `<path d="M${x - 8},-191q8,7 16,0" ${pen}/>`,
   joy: (x) => `<path d="M${x - 8},-186q8,-11 16,0" ${pen}/>`,
 };
 const MOUTHS = {

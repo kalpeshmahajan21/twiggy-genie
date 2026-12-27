@@ -23,7 +23,7 @@ export function useWake({ quiet, onWake, onProblem }) {
 
   useEffect(() => {
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Recognition) return;
+    if (!Recognition || navigator.brave) return; // Brave has the class, but it never answers
     wake.current = createWake({
       Recognition,
       onWake: (text) => now.current.onWake(text),

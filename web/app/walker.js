@@ -17,20 +17,20 @@ function placeOf(part) {
   return words.getBoundingClientRect();
 }
 
-// Returns isFree(x, lift): is there nothing of this kind on the page behind her, if she stood there? low: her place above the bottom of the page.
-function freeOf(kind, genie, low = 0) {
+// Returns isFree(x, lift): is there nothing of this kind on the page behind her, if she stood there?
+function freeOf(kind, genie) {
   const page = genie.parentElement;
   const { left, bottom } = page.getBoundingClientRect();
   const boxes = [...page.querySelectorAll(".view *")].filter(kind).map(placeOf).filter((box) => box.width > 0);
   const { offsetWidth: width, offsetHeight: height } = genie;
   return (x, lift) => {
-    const feet = bottom - low - lift;
+    const feet = bottom - lift;
     const begin = left + x;
     return !boxes.some((box) => box.right > begin + width * SIDE && box.left < begin + width * (1 - SIDE) && box.bottom > feet - height && box.top < feet);
   };
 }
 
-// Genie walks along the bottom of the page. On a phone she stands small in the corner, see style.css. A tap starts talking.
+// Genie walks along the bottom of the page. On a phone she rests in the text box, see style.css. A tap starts talking.
 // heard: she nods, because she heard "Hey Genie". It writes CSS variables, so React does not draw anything again.
 export default function Walker({ mood, heard, disabled, onTalk }) {
   const button = useRef(null);
@@ -40,14 +40,9 @@ export default function Walker({ mood, heard, disabled, onTalk }) {
   useEffect(() => {
     const genie = button.current; // React empties button.current before the timers below end
     const { style, parentElement, offsetWidth } = genie;
+    if (!matchMedia("(min-width: 1100px)").matches) return; // on a phone she rests in the text box. The same number is in style.css
     // Over a button or a price a tap goes through her, so she never takes a tap that was for "Place order".
     const letThrough = (isTappable) => { style.pointerEvents = isTappable ? "" : "none"; };
-
-    if (!matchMedia("(min-width: 1100px)").matches) { // the same number is in style.css
-      const low = Number.parseFloat(getComputedStyle(genie).bottom);
-      const timer = setInterval(() => letThrough(freeOf(isButton, genie, low)(genie.offsetLeft, 0)), 200);
-      return () => clearInterval(timer);
-    }
 
     let lift = 0; // if the floor is full of names she stands above them, in front of the photos
     let x = 24;

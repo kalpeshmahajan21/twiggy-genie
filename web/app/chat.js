@@ -19,6 +19,7 @@ import TopBar from "./top_bar";
 import TrackingPage from "./tracking_page";
 import { callName } from "./steps";
 import { useGlow } from "./use_glow";
+import Invitation from "./invitation";
 import { useWake } from "./use_wake";
 import { withHerName } from "./wake";
 import { canUseVoice, createBrowserVoice } from "./voice_browser";
@@ -41,7 +42,7 @@ const TOOL_NAMES = {
 const isLaptop = () => window.matchMedia("(min-width: 1100px)").matches; // the same number is in style.css
 
 // The pages on the left and the chat on the right. page is the address, see pages.js. On a phone the chat is a page of its own.
-export default function Chat({ page, onLogOut }) {
+export default function Chat({ page, invite, onInvited, onLogOut }) {
   // Each line is {role: "user" | "assistant" | "tool" | "update" | "error" | "dishes", text, ...}
   const [lines, setLines] = useState([]);
   const [list, setList] = useState(null); // what the newest search found
@@ -62,6 +63,7 @@ export default function Chat({ page, onLogOut }) {
   const [partial, setPartial] = useState(""); // the user's words while they still speak. Never sent anywhere
   const [said, setSaid] = useState(1); // how much of the newest answer Genie has said, from 0 to 1
   const [spoken, setSpoken] = useState({ text: "", named: [] }); // the answer that Genie reads aloud, and which letters are about which dish
+  const [tried, setTried] = useState(false); // "Try it now" was pressed, and she was not called yet
   const log = useRef(null); // the part of the chat that scrolls
   const field = useRef(null); // the text field
   const slip = useRef(null); // the page with the bill
@@ -292,12 +294,25 @@ export default function Chat({ page, onLogOut }) {
     quiet: talking || busy,
     onProblem: (text) => showProblem(new Error(text)),
     async onWake(text) {
+      setTried(false);
       prepareVoice();
       if (await voice.current.mayPlay()) startTalking(text ? { heard: text } : { say: wakeGreeting(callName(profile), suggested?.meal) });
       else if (text) send(text); // without sound she answers in the chat
       else setLines((old) => [...old, { role: "update", text: "I heard you. Click the page once, so your browser lets me speak." }]);
     },
   });
+
+  // The invitation to "Hey Genie". On a phone there is no switch for it, so there she offers the normal voice.
+  const canWake = wake.can && isLaptop();
+  const invites = invite && page === "home" && !talking && !waits(bill);
+  useEffect(() => { if (invite && !invites) onInvited(); }, [invite, invites]); // something else is more important, so it does not come later
+  function tryVoice() {
+    onInvited();
+    if (!canWake) return startTalking();
+    setTried(true);
+    if (!wake.on) wake.toggle(); // the browser asks for the microphone now
+  }
+  const hint = tried && wake.listening && (wake.ready ? "Say: “Hey Genie”" : "One moment, the microphone opens.");
 
   function stopTalking() {
     voice.current?.stop();
@@ -370,7 +385,7 @@ export default function Chat({ page, onLogOut }) {
       <TopBar page={isLaptop() ? left : page === "history" ? "chat" : page} news={news} city={profile?.city} name={callName(profile)} onGo={go} />
       <main className={`stage on-${left}`}>
         <div className="view" key={left === "results" ? list.id : left} ref={slip}>
-          {left === "home" && <Home home={home} suggested={suggested} name={callName(profile)} problem={homeProblem} busy={busy} onAsk={send} onLocate={locate} locating={locating} />}
+          {left === "home" && <Home home={home} suggested={suggested} name={callName(profile)} hint={hint} problem={homeProblem} busy={busy} onAsk={send} onLocate={locate} locating={locating} />}
           {left === "results" && list.kinds && <Kinds list={list} glow={glow} busy={busy} hasAllergy={hasAllergy} onAsk={(name) => send(name)} onBack={() => go("home")} />}
           {left === "results" && !list.kinds && <Results key={list.id} list={list} glow={glow} busy={busy} onLocate={locate} locating={locating} hasAllergy={hasAllergy} onAsk={send} onBack={() => go("home")} />}
           {left === "order" && <OrderPage yes={yesWord(lines.findLast((line) => line.role === "assistant")?.text ?? "")} bill={bill} cart={cart} order={orders.at(-1)} city={profile?.city} busy={busy} onSend={send} onTrack={() => go("tracking")} />}
@@ -405,6 +420,7 @@ export default function Chat({ page, onLogOut }) {
           {draft.trim() ? <button className="round" disabled={busy} aria-label="Send"><Send /></button> : micButton}
         </form>
       </section>
+      {invites && <Invitation can={canWake} onTry={tryVoice} onClose={onInvited} />}
     </div>
   );
 }

@@ -461,3 +461,12 @@ Evals on the new code: 39 of 40 twice, no violation.
 - **Photos stayed empty.** I let every photo request fail once: after 9 seconds 0 of 27 photos were there. `onError` hid the photo for good. Now it is tried again after 1 and 3 seconds. The site also told the browser to keep no photo (`max-age=0`); now it keeps them for a year, with a version in the address. Rows and small cards use a photo of 160 pixels.
 - **The black frame.** Not the row had it, but the page area behind it: Chrome gives the focus also to parts that only scroll. These parts have no ring now. Buttons and fields keep theirs.
 - Changed on purpose in old tests: the voice no longer says "71" after "Tiffin Cafe", and the address of a photo has `?v=1`.
+
+## Round 6, part C: design (27 December)
+
+- **The film on a laptop** has 15% white space on each side. On a phone it fills the page as before.
+- **The invitation to "Hey Genie"** comes once in a browser, after "Welcome", and only on the home page. It is a normal `<dialog>`, so the browser itself keeps the focus inside, closes it with Escape and gives the focus back. Its film uses the drawings of the opening film. If a bill or a talk comes first, the invitation does not come at all.
+- "Try it now" turns the switch on, and only then the browser asks for the microphone. The line on the home page says "One moment" until the microphone is really open, then "Say: Hey Genie". So nobody calls her too early.
+- On phones and in Brave the window offers the normal voice. Brave has the class for listening, but it never answers, so the switch is hidden there now.
+- **On a phone she rests inside the text box**, 40 pixels wide. She no longer covers the name of a dish, so the code that let taps go through her is only for the laptop.
+- What broke: the class name `.say` was already used by the voice view, so the new line landed on top of the title. I saw it only in the picture, no test found it.

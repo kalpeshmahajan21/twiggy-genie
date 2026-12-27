@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import config from "../next.config.mjs";
 import { cardsOnPage, dishNow, namedCards } from "../app/glow.js";
+import { invitationText, inviteAt, markInvited, mayInvite } from "../app/invitation_film.js";
 import { photoOf, retryAfter } from "../app/photos.js";
 import { evenOut } from "../app/sound_level.js";
 import { HINDI_NAMES, spokenForm } from "../app/spelling.js";
@@ -138,4 +139,43 @@ test("a photo may be kept for a year", async () => {
 test("the parts that only scroll never have the black frame, and everything else keeps it", () => {
   assert.match(rule(":focus-visible"), /outline: 3px solid/);
   assert.match(rule(".view:focus-visible, .log:focus-visible, .chips:focus-visible"), /outline: none/);
+});
+
+// ---------- Part C ----------
+
+const store = (saved = {}) => ({ getItem: (key) => saved[key] ?? null, setItem: (key, value) => { saved[key] = value; } });
+
+test("the invitation comes once, only on the home page, and never to somebody who has Hey Genie on", () => {
+  const browser = store();
+  assert.equal(mayInvite("/", browser), true);
+  assert.equal(mayInvite("/order", browser), false);
+  markInvited(browser);
+  assert.equal(mayInvite("/", browser), false);
+  assert.equal(mayInvite("/", store({ cravegenie_wake: "on" })), false);
+  assert.equal(mayInvite("/", { getItem() { throw new Error("blocked"); } }), false);
+});
+
+test("in the picture she sleeps, a woman says Hey Genie, and she wakes up", () => {
+  const [asleep, called, awake] = [0.5, 1.8, 3.8].map(inviteAt);
+  assert.ok(asleep.includes(">z<") && !asleep.includes("Hey Genie") && !asleep.includes("Hungry"));
+  assert.ok(called.includes("Hey Genie") && !called.includes("Hungry"));
+  assert.ok(awake.includes("Hi! Hungry?") && !awake.includes(">z<"));
+  assert.equal(inviteAt(7.8), called); // it repeats
+});
+
+test("a browser that cannot wake her gets no promise, and the sentence about Google is there for the others", () => {
+  assert.match(invitationText(true).small, /Chrome sends this sound to Google/);
+  assert.match(invitationText(true).title, /Say “Hey Genie”/);
+  assert.match(invitationText(false).small, /cannot wake her by name/);
+  assert.doesNotMatch(invitationText(false).title + invitationText(false).small, /Hey Genie|Google/);
+});
+
+test("on a laptop the film has 15% white on each side, on a phone it fills the page", () => {
+  assert.match(rule(".film-frame"), /inset: 0;/);
+  assert.match(css, /@media \(min-width: 761px\) \{\s*\.film-frame \{ inset: 15%; \}/);
+});
+
+test("on a phone she rests inside the text box, and the words begin after her", () => {
+  assert.match(rule(".walker"), /left: 20px; bottom: 1\dpx; width: 40px;/);
+  assert.match(rule(".walker + .quick .bar"), /padding-left: 5\dpx;/);
 });
